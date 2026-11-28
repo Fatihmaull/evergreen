@@ -1873,10 +1873,59 @@ body.app {
   display: grid;
   gap: 6px;
 }
-.term {
+button.term {
+  position: relative;
+  display: inline;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
   text-decoration: underline dotted;
   text-underline-offset: 0.18em;
-  cursor: help;
+  cursor: pointer;
+}
+
+.term-pop {
+  display: none;
+  position: absolute;
+  z-index: 30;
+  left: 0;
+  bottom: calc(100% + 6px);
+  width: min(260px, 70vw);
+  padding: 8px 10px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+  font: 400 12px/1.4 var(--sans);
+  text-align: left;
+  white-space: normal;
+}
+
+button.term.is-open .term-pop {
+  display: block;
+}
+
+.sidebar #glossary-slot {
+  padding: 0 4px;
+  color: var(--surface);
+}
+
+.sidebar .term-pop {
+  width: min(220px, 68vw);
+}
+
+body.contract-hub .with-panel {
+  display: block;
+}
+
+body.contract-hub .panel-side {
+  position: static;
+  width: auto;
+  max-width: 40rem;
+  border-left: 0;
 }
 .checklist {
   margin: 0.5rem 0 0;
@@ -2929,9 +2978,12 @@ body.panel-open .with-panel {
     font-size: 56px;
   }
 
-  .sidebar .nav-section,
   .sidebar-foot {
     display: none;
+  }
+
+  .sidebar .nav-section {
+    display: block;
   }
 
   main.main.overview {
@@ -3781,7 +3833,14 @@ body.app .alerts .alerts-how .kv dd {
     grid-template-rows: auto minmax(0, 1fr);
   }
 }
-#al-facts[hidden] {
+#al-facts[hidden],
+body.allowance-signed-out #al-lead,
+body.allowance-signed-out #al-steps,
+body.allowance-signed-out #al-next,
+body.allowance-signed-out #al-facts,
+body.allowance-signed-out #al-flow,
+body.allowance-signed-out #al-note,
+body.allowance-signed-out #al-how {
   display: none;
 }
 body.app .al-how summary {
@@ -3790,7 +3849,8 @@ body.app .al-how summary {
 /* TTL decay: one reading, a dot, and a dashed projection; never a solid line. */
 #td-chart[hidden],
 #td-all[hidden],
-#td-status[hidden] {
+#td-status[hidden],
+#ct-status[hidden] {
   display: none;
 }
 .spark .proj {
@@ -3947,4 +4007,113 @@ dialog.extend-now .kv .total {
 .rename-form input {
   width: 100%;
   box-sizing: border-box;
+}
+
+/* A prompt: a message that blocks the next step, with its one action (DES,
+   /allowance/ fix spec A, 2026-11-28). Full ink, never muted; muted text
+   stays for explanations. */
+.prompt {
+  background: var(--paper);
+  border: 1px solid rgba(15, 15, 15, 0.16);
+  border-left: 3px solid var(--sage);
+  padding: 12px 16px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.prompt p {
+  margin: 0;
+  color: var(--ink);
+  flex: 1 1 240px;
+}
+.prompt-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.field-error {
+  color: var(--ink);
+  margin: 0;
+}
+.field-error:empty {
+  display: none;
+}
+.stepper {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+  border: 1px solid rgba(15, 15, 15, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.stepper button {
+  border: 0;
+  border-radius: 0;
+}
+.manual-rent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.stepper input {
+  width: 4ch;
+  text-align: center;
+  border-radius: 0;
+}
+.stepper button {
+  min-width: 44px;
+}
+.suffixed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cap-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+}
+.stepper output {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 11ch;
+  padding: 0 12px;
+  border-left: 1px solid rgba(15, 15, 15, 0.16);
+  border-right: 1px solid rgba(15, 15, 15, 0.16);
+  font-family: var(--mono);
+  color: var(--ink);
+}
+.cap-live {
+  display: flex;
+  flex-direction: column;
+}
+.cap-live-xlm {
+  font-family: var(--serif);
+  font-size: var(--step-2);
+  color: var(--ink);
+  line-height: 1.2;
+}
+.cap-live-stroops {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+body.contract-hub .with-panel,
+body.contract-hub.panel-open .with-panel {
+  display: block;
+}
+
+body.contract-hub .panel-side {
+  position: static;
+  width: auto;
+  max-width: 40rem;
+  border-left: 0;
 }

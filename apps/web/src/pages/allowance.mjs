@@ -27,16 +27,16 @@ export function render() {
         <h1>Set an allowance</h1>
       </div>
     </div>
-    <p class="lead wizard-lead">Autopilot can only extend a contract after you approve a cap. Three steps, then you sign in your wallet.</p>
+    <p class="lead wizard-lead" id="al-lead">Autopilot can only extend a contract after you approve a cap. Three steps, then you sign in your wallet.</p>
     <div id="al-signed-out"></div>
-    <div class="filters" role="tablist" aria-label="Setup steps">
+    <div class="filters" id="al-steps" role="tablist" aria-label="Setup steps">
       <button type="button" class="filter active" data-wizard="0" aria-selected="true">1. Wallet</button>
       <button type="button" class="filter" data-wizard="1" aria-selected="false">2. Set a limit</button>
       <button type="button" class="filter" data-wizard="2" aria-selected="false">3. Review and turn on</button>
     </div>
     <section class="next" id="al-next" aria-label="Left to pull"><div><p class="label">Left to pull</p><p class="caption">Reading the allowance…</p></div></section>
     <section class="facts" id="al-facts" aria-label="Allowance facts"></section>
-    <p class="note">Your wallet signs every allowance. Signing in with email cannot move XLM.</p>
+    <p class="note" id="al-note">Your wallet signs every allowance. Signing in with email cannot move XLM.</p>
     <details id="al-flow" class="block" open>
       <summary>Set the cap and sign</summary>
       <div class="stack al-flow-body">
@@ -49,17 +49,25 @@ export function render() {
       <div id="wallet-result" aria-live="polite"></div>
       <div class="actions"><button type="button" class="primary" data-wizard-go="1">Continue</button></div>
     </section>
-    <section class="stack wizard-step" id="al-cap" data-step="1" hidden>
+    <section class="stack wizard-step" id="step-2" data-step="1" hidden>
       <h2 class="section">2. Set a limit</h2>
-      <p class="small muted">One allowance covers every contract on your watchlist that this wallet pays for. A typical extend is a fraction of an XLM. The exact rent is simulated before you sign. <abbr class="term" title="The smallest unit of XLM. 1 XLM is 10,000,000 stroops.">Stroops</abbr> are that unit.</p>
-      <div id="cap-rows" aria-live="polite"><p class="small muted">Connect a wallet to list the contracts it can pay for.</p></div>
-      <label class="field-label" for="hosted-actions">Extends to cover, per contract</label>
-      <input id="hosted-actions" class="mono" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="2" />
-      <details>
-        <summary>Enter rent by hand</summary>
-        <p class="small muted">For a contract that is not on your watchlist. Estimated rent for one extend, in stroops, one contract per line.</p>
-        <textarea id="rent-lines" class="mono" rows="3" spellcheck="false" autocomplete="off"></textarea>
+      <p class="small muted">One allowance covers every contract on your watchlist that this wallet pays for.</p>
+      <div id="cap-rows" aria-live="polite"><div class="prompt" role="status"><p>Connect your wallet to see which contracts it can pay for.</p><div class="prompt-action"><button type="button" data-connect>Connect Freighter</button></div></div></div>
+      <details id="add-by-id">
+        <summary>Add a contract that is not on your watchlist</summary>
+        <form id="add-id-form" class="stack" novalidate>
+          <label class="field-label" for="add-id-input">Contract ID</label>
+          <div class="row"><input id="add-id-input" class="mono" type="text" placeholder="C…" autocomplete="off" spellcheck="false" size="40" /><button type="submit">Add</button></div>
+          <p id="add-id-error" class="small field-error" aria-live="polite"></p>
+        </form>
       </details>
+      <p class="field-label" id="hosted-actions-label">Extends to cover, per contract</p>
+      <div class="cap-line">
+        <div class="stepper" role="group" aria-labelledby="hosted-actions-label"><button type="button" class="secondary" data-step="-1" aria-label="One extend fewer">−</button><output id="hosted-actions-view" aria-live="polite">2 extends</output><button type="button" class="secondary" data-step="1" aria-label="One extend more">+</button></div>
+        <input id="hosted-actions" type="hidden" value="2" />
+        <div id="cap-live" class="cap-live" aria-live="polite"><span class="small muted">No cap yet. Choose or add a contract.</span></div>
+      </div>
+      <p class="small muted">The cap pays for this many extends of each chosen contract.</p>
       <div id="estimate-result" aria-live="polite"></div>
       <div class="actions"><button type="button" class="secondary" data-wizard-go="0">Back</button><button type="button" class="primary" data-wizard-go="2">Continue</button></div>
     </section>
@@ -67,8 +75,8 @@ export function render() {
       <h2 class="section">3. Review and turn on</h2>
       <div class="card card-pad stack">
         <div id="review" aria-live="polite"></div>
-        <div id="approve-disclosure" aria-live="polite"></div>
         <div id="sign-row" class="row"><button id="approve-button" type="button" disabled>Sign approve in Freighter →</button></div>
+        <div id="approve-disclosure" aria-live="polite"></div>
         <p id="sign-help" class="small muted">Your wallet shows the same amount and ledger. If it does not, reject it there.</p>
         <div id="approve-result" aria-live="polite"></div>
       </div>
@@ -88,7 +96,7 @@ export function render() {
       <div class="row"><button id="revoke-button" class="secondary" type="button" disabled>Revoke allowance</button></div>
       <div id="revoke-result" aria-live="polite"></div>
     </section>
-    <details class="block al-how">
+    <details class="block al-how" id="al-how">
       <summary>How this works</summary>
       <div class="stack">
         <div id="reminders" aria-live="polite">

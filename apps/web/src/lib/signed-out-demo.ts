@@ -7,6 +7,6 @@ export function signedOutDemoHtml(page: string): string {
     <p class="example-flag">Example layout, not a live account. Nothing here was read from the chain.</p>
     <p class="label">Example · ${page}</p>
     <p><span class="next-figure ink">—</span> <span class="next-unit">not a reading</span></p>
-    <p class="note">Sign in to see your own ${page}. <a href="/login/">Sign in</a>. <a href="/dashboard/scanner/">The scanner</a> needs no account.</p>
+    <p class="note"><a href="/login/">Sign in</a> to see your own ${page}. <a href="/dashboard/scanner/">The scanner</a> needs no account.</p>
   </section>`;
 }

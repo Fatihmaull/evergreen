@@ -136,6 +136,7 @@ export function shell({
           <span><span class="brand-name">Evergreen</span><span class="brand-sub">Soroban state</span></span>
         </a>
         <nav aria-label="Sections">${navHtml(active)}</nav>
+        <div id="glossary-slot"></div>
         <div class="sidebar-end">
           <div class="nav-group account-links">${ACCOUNT_NAV.map((item) => itemHtml(item, active)).join('')}</div>
           <p class="sidebar-foot mono">testnet only</p>
@@ -144,7 +145,6 @@ export function shell({
       <div class="content">
         ${statusBar(cadence)}
         <div class="with-panel">${main}${panel ? `<aside class="panel-side" id="side-panel" aria-label="Details" hidden></aside>` : ''}</div>
-        <div id="glossary-slot"></div>
         <footer class="site">
           <div class="foot-row">
             <p>Built for Stellar, backed by Instawards.</p>

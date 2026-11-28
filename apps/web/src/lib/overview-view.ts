@@ -287,7 +287,7 @@ export function listHtml(rows: readonly Row[], openId?: string, opts: ListOption
           : NONE;
       const id = esc(r.item.contractId);
       return `<tr data-open="${id}" tabindex="0"${r.item.contractId === openId ? ' class="open" aria-current="true"' : ''}>
-        <td><div class="name"><span>${esc(r.item.label ?? 'Unlabelled')}</span><span class="id">${esc(short(r.item.contractId, 4, 4))}</span></div></td>
+        <td><div class="name"><span>${esc(r.item.label ?? 'Unlabelled')}</span><span class="id">${esc(short(r.item.contractId, 4, 4))}</span> <a href="/dashboard/contract/?c=${id}">Details</a></div></td>
         <td>${stateChip(r)}</td>${opts.wide ? `\n        <td class="hide-m">${binds}</td>` : ''}
         <td class="num${left === undefined ? '' : ' mono'}">${left === undefined ? NONE : esc(formatCount(left))}</td>
         <td class="hide-m">${ends}</td>
@@ -483,7 +483,7 @@ export function panelHtml(
 
   const details =
     page === 'overview'
-      ? `<a href="/dashboard/watchlist/?c=${encodeURIComponent(item.contractId)}">Full details</a> · `
+      ? `<a href="/dashboard/contract/?c=${encodeURIComponent(item.contractId)}">Full details</a> · `
       : '';
   return `${top}
     ${kv(facts)}

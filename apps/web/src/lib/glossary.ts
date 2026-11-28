@@ -27,7 +27,7 @@ function esc(value: string): string {
 }
 
 export function term(word: GlossaryWord): string {
-  return `<abbr class="term" title="${esc(GLOSSARY[word])}">${esc(word)}</abbr>`;
+  return `<button type="button" class="term" aria-expanded="false">${esc(word)}<span class="term-pop" role="tooltip">${esc(GLOSSARY[word])}</span></button>`;
 }
 
 /** Every audited term, so a page can offer the full set without inventing copy. */

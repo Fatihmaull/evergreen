@@ -12,15 +12,17 @@
 import {
   PROVISIONAL_HOSTED_FEE,
   SECONDS_PER_LEDGER,
+  hostedFeeStroops,
   pullAmountStroops,
+  stroopsToXlm,
 } from '../../../../packages/core/src/index';
 import { nativeSac, type ReadResult } from './allowance';
-import type { CapEstimate } from './allowance-cap';
-import { settingsProblem, type CapRow } from './allowance-candidates';
+import { estimateAllowanceCap, type CapEstimate, type ContractRent } from './allowance-cap';
+import { promptHtml, settingsProblem, type CapRow } from './allowance-candidates';
 import type { AllowanceHistory } from './allowance-status';
 import { SPENDER_UNSET_TEXT } from './allowance-view';
 import type { ApiOutcome } from './api';
-import { esc, exactXlm, formatCount, short } from './format';
+import { esc, exactXlm, formatCount, parseXlmAmount, short } from './format';
 import { approxDateOfLedger } from './view';
 
 const UNDETERMINED_CHIP =
@@ -248,20 +250,114 @@ export function liveCovers(read: ReadResult, cap: CapEstimate | undefined): bool
   return BigInt(read.raw.amountStroops) >= cap.amountStroops;
 }
 
-/** Step D's two budget fields, prefilled. Undefined when the pull is not a number yet. */
+/**
+ * Headroom on today's simulated rent in the default per-job budget (DES spec
+ * F, 2026-11-28). PROVISIONAL: fatih's 28 Nov job pulled 410,752 stroops
+ * against a budget of exactly the simulated pull, 399,921, and would have
+ * failed preflight. CEF may set a different figure.
+ */
+export const BUDGET_HEADROOM_PERCENT = 25n;
+/** Budgets are rounded up to a whole 0.01 XLM. */
+const BUDGET_STEP_STROOPS = 100_000n;
+export const BUDGET_HEADROOM_TEXT = `Includes ${BUDGET_HEADROOM_PERCENT}% headroom in case rent rises.`;
+
+/** Today's rent plus the headroom, rounded up to a whole stroop. */
+export const withHeadroomStroops = (rent: bigint): bigint =>
+  (rent * (100n + BUDGET_HEADROOM_PERCENT) + 99n) / 100n;
+
+/**
+ * The cap, sized from the same per-extend figure as the per-job budget: rent
+ * plus headroom, fee and margin, per extend (DES, 28 Nov). Without it the
+ * second extend runs out of cap when rent rises, though the budget allows it.
+ */
+export function capWithHeadroom(
+  contracts: readonly ContractRent[],
+  retryMarginStroops: bigint | undefined,
+): CapEstimate {
+  return estimateAllowanceCap(
+    contracts.map((c) => ({
+      ...c,
+      simulatedRentStroops: withHeadroomStroops(c.simulatedRentStroops),
+    })),
+    retryMarginStroops,
+  );
+}
+
+const roundUp = (n: bigint, step: bigint): bigint => ((n + step - 1n) / step) * step;
+
+/** Today's rent plus the fee on it: a per-job budget below this fails the next extend. */
+export function budgetFloorStroops(rentStroops: bigint): bigint {
+  return rentStroops + hostedFeeStroops(rentStroops);
+}
+
+/**
+ * Step D's two budget fields, prefilled. Per job: the pull on today's rent
+ * plus headroom, rounded up to 0.01 XLM. Per 30 days: per job × extends,
+ * capped at the cap but never under per job (the API's own rule). Undefined
+ * when the pull is not a number yet.
+ */
 export function defaultBudget(
   rentStroops: bigint,
   extendsToCover: bigint,
   retryMarginStroops: bigint | undefined,
   capStroops: bigint | undefined,
 ): { readonly perJobMaxStroops: bigint; readonly per30DaysMaxStroops: bigint } | undefined {
-  const pull = pullAmountStroops({ simulatedRentStroops: rentStroops, retryMarginStroops });
+  const pull = pullAmountStroops({
+    simulatedRentStroops: withHeadroomStroops(rentStroops),
+    retryMarginStroops,
+  });
   if (pull === undefined || capStroops === undefined) return undefined;
-  const wanted = pull.totalStroops * extendsToCover;
-  return {
-    perJobMaxStroops: pull.totalStroops,
-    per30DaysMaxStroops: wanted > capStroops ? capStroops : wanted,
-  };
+  const perJob = roundUp(pull.totalStroops, BUDGET_STEP_STROOPS);
+  const wanted = perJob * extendsToCover;
+  const per30 = wanted > capStroops ? capStroops : wanted;
+  return { perJobMaxStroops: perJob, per30DaysMaxStroops: per30 < perJob ? perJob : per30 };
+}
+
+/**
+ * How long a per-30-days budget lasts at this row's cadence (CEF, 28 Nov): one
+ * extend adds about extendTo − actBelow ledgers, so jobs come that often. Said
+ * as a check, not a silent default: fatih's 1.2M per 30 days covered about 1.5
+ * days. Empty when the figures are not usable.
+ */
+export function per30CoverageText(
+  per30: bigint | undefined,
+  perJob: bigint | undefined,
+  thresholdLedgers: number,
+  extendToLedgers: number,
+): string {
+  const gap = extendToLedgers - thresholdLedgers;
+  if (per30 === undefined || perJob === undefined || perJob <= 0n || gap <= 0) return '';
+  const monthLedgers = Math.round((30 * 86_400) / SECONDS_PER_LEDGER);
+  const needed = Math.max(1, Math.ceil(monthLedgers / gap));
+  const jobs = Number(per30 / perJob);
+  if (jobs >= needed)
+    return `Covers 30 days at this cadence (about ${formatCount(needed)} extends).`;
+  const days = (jobs * gap * SECONDS_PER_LEDGER) / 86_400;
+  const said =
+    days < 1 ? 'less than a day' : `about ${days < 10 ? days.toFixed(1) : Math.floor(days)} days`;
+  return `Covers ${said} at this cadence: ${formatCount(jobs)} of about ${formatCount(needed)} extends in 30 days.`;
+}
+
+/** A budget typed in XLM, as whole stroops; undefined when it is not an amount. */
+export function parseBudgetXlm(text: string): bigint | undefined {
+  const parsed = parseXlmAmount(text);
+  return parsed.ok ? parsed.stroops : undefined;
+}
+
+/**
+ * Under a per-job budget below today's rent and fee: the next extend would
+ * fail. One action, the suggested amount (spec F). Empty otherwise.
+ */
+export function budgetLowHtml(
+  perJob: bigint | undefined,
+  floorStroops: bigint,
+  index: number,
+): string {
+  if (perJob === undefined || perJob >= floorStroops) return '';
+  return promptHtml(
+    `Below today's rent and fee (${formatCount(Number(floorStroops))} stroops). The next extend would fail.`,
+    `<button type="button" data-auto-use-suggested="${index}">Use suggested amount</button>`,
+  );
 }
 
 /** Whole stroops above zero, or undefined. Commas are accepted and nothing is coerced. */
@@ -288,6 +384,8 @@ export interface AutopilotRow {
   readonly extendToLedgers: number;
   readonly perJobMaxStroops: bigint;
   readonly per30DaysMaxStroops: bigint;
+  /** Today's rent plus fee: below it, the next extend fails. */
+  readonly floorStroops: bigint;
 }
 
 /**
@@ -297,14 +395,17 @@ export interface AutopilotRow {
  */
 export function budgetFigure(stroops: bigint | undefined): string {
   if (stroops === undefined || stroops < 0n) return '';
-  const exact = exactXlm(stroops);
-  return `${exact.stroops} · ${exact.xlm}`;
+  return `= ${exactXlm(stroops).stroops}`;
 }
+
+/** A stroops figure as the XLM an input shows, exact. */
+export const xlmValue = (stroops: bigint): string =>
+  stroopsToXlm(stroops.toString() as `${bigint}`);
 
 export function autopilotRowsHtml(rows: readonly AutopilotRow[]): string {
   return `<p class="small muted">${esc(BUDGET_RULE_TEXT)}</p>
     <div class="table-wrap"><table>
-      <thead><tr><th scope="col">Contract</th><th scope="col">Act below</th><th scope="col">Extend to</th><th scope="col">Per-job budget, stroops</th><th scope="col">Per 30 days, stroops</th></tr></thead>
+      <thead><tr><th scope="col">Contract</th><th scope="col">Act below</th><th scope="col">Extend to</th><th scope="col">Per-job budget, XLM</th><th scope="col">Per 30 days, XLM</th></tr></thead>
       <tbody>${rows
         .map((r, index) => {
           const who = r.label ?? r.contractId;
@@ -315,8 +416,8 @@ export function autopilotRowsHtml(rows: readonly AutopilotRow[]): string {
             <td data-label="Contract">${name}<br /><span class="small" data-auto-result aria-live="polite"></span></td>
             <td class="mono" data-label="Act below">${esc(formatCount(r.thresholdLedgers))}</td>
             <td class="mono" data-label="Extend to">${esc(formatCount(r.extendToLedgers))}</td>
-            <td data-label="Per-job budget, stroops"><input class="mono" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" size="10" data-auto-per-job="${index}" aria-label="Per-job budget, ${esc(who)}" value="${r.perJobMaxStroops.toString()}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.perJobMaxStroops))}</span></td>
-            <td data-label="Per 30 days, stroops"><input class="mono" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" size="10" data-auto-per-30="${index}" aria-label="Per 30 days, ${esc(who)}" value="${r.per30DaysMaxStroops.toString()}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.per30DaysMaxStroops))}</span></td>
+            <td data-label="Per-job budget, XLM"><input class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="10" data-auto-per-job="${index}" aria-label="Per-job budget in XLM, ${esc(who)}" value="${esc(xlmValue(r.perJobMaxStroops))}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.perJobMaxStroops))}</span><br /><span class="small muted">${esc(BUDGET_HEADROOM_TEXT)}</span><div data-auto-low>${budgetLowHtml(r.perJobMaxStroops, r.floorStroops, index)}</div></td>
+            <td data-label="Per 30 days, XLM"><input class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="10" data-auto-per-30="${index}" aria-label="Per 30 days in XLM, ${esc(who)}" value="${esc(xlmValue(r.per30DaysMaxStroops))}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.per30DaysMaxStroops))}</span><br /><span class="small" data-auto-cadence>${esc(per30CoverageText(r.per30DaysMaxStroops, r.perJobMaxStroops, r.thresholdLedgers, r.extendToLedgers))}</span></td>
           </tr>`;
         })
         .join('')}</tbody></table></div>`;
@@ -391,4 +492,56 @@ export function approveOffReasons(s: {
   if (s.marginSet && !s.capNamed)
     reasons.push('Choose at least one contract in step 2, or enter rent by hand, to name a cap.');
   return reasons;
+}
+
+/**
+ * Directly under a grey Sign button (DES spec D, 2026-11-28): the first thing
+ * missing, as a prompt with its fix. Empty when nothing is missing. While rent
+ * is still being simulated it says so, plainly, with no prompt border.
+ */
+export function signBlockHtml(s: {
+  readonly spenderSet: boolean;
+  readonly marginSet: boolean;
+  readonly connected: boolean;
+  readonly read: boolean;
+  readonly linked: boolean;
+  readonly capNamed: boolean;
+  readonly simulating: boolean;
+}): string {
+  if (!s.spenderSet) return promptHtml(SPENDER_UNSET_TEXT);
+  if (!s.marginSet) return promptHtml(MARGIN_UNSET_TEXT);
+  if (!s.connected)
+    return promptHtml(
+      'Connect your wallet first.',
+      '<button type="button" data-connect>Connect Freighter</button>',
+    );
+  if (!s.linked)
+    return promptHtml(
+      'This wallet is not linked to your account, so autopilot cannot use its allowance.',
+      '<a class="pill" href="/login/">Link it on Sign in</a>',
+    );
+  if (!s.capNamed && s.simulating)
+    return '<p class="small" role="status" data-sign-wait>Reading rent…</p>';
+  if (!s.capNamed)
+    return promptHtml(
+      'Choose or add at least one contract in step 2.',
+      '<button type="button" data-goto-step2>Go to step 2</button>',
+    );
+  if (!s.read)
+    return promptHtml(
+      'The allowance has not been read yet, so its expiry ledger is not known. Reload the page in a moment.',
+    );
+  return '';
+}
+
+/**
+ * Beside the stepper: the cap computed from the chosen rows, in XLM at display
+ * size and exact, stroops under it (DES spec F). Empty is said quietly.
+ */
+export function capLiveHtml(cap: CapEstimate | undefined): string {
+  const amount = cap?.amountStroops;
+  if (amount === undefined)
+    return '<span class="small muted">No cap yet. Choose or add a contract.</span>';
+  const exact = exactXlm(amount);
+  return `<span class="cap-live-xlm">Cap ${esc(exact.xlm)}</span><span class="cap-live-stroops mono">${esc(exact.stroops)}</span><span class="small muted">${esc(BUDGET_HEADROOM_TEXT)}</span>`;
 }

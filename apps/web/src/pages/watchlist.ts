@@ -116,7 +116,7 @@ async function load(): Promise<void> {
   );
   const status = $('cl-status');
   if (outcome.kind === 'error' && outcome.code === 'UNAUTHENTICATED') {
-    status.innerHTML = `${signedOutDemoHtml('Contracts')} Sign in to save contracts and turn on autopilot. You can <a href="/dashboard/scanner/">scan one now</a> with no account. <a href="/login/">Sign in</a>`;
+    status.innerHTML = signedOutDemoHtml('Contracts');
     return;
   }
   if (outcome.kind !== 'ok' || !Array.isArray(outcome.data?.items)) {

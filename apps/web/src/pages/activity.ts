@@ -163,7 +163,7 @@ async function load(): Promise<void> {
     const r = await page<ApiJob>('/jobs', jobsCursor);
     if (!r.ok) {
       status.innerHTML = r.signedOut
-        ? `${signedOutDemoHtml('Activity')} Sign in to see what Evergreen ran for your contracts. The scanner needs no account. <a href="/dashboard/scanner/">Scan a contract</a> · <a href="/login/">Sign in</a>`
+        ? signedOutDemoHtml('Activity')
         : 'The Evergreen API did not answer, so there is no activity to show. This says nothing about your contracts: it is about us.';
       return;
     }

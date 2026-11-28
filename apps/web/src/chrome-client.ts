@@ -111,6 +111,21 @@ function wireDrawer(): void {
 const glossary = document.getElementById('glossary-slot');
 if (glossary) glossary.innerHTML = glossaryHtml();
 
+document.addEventListener('click', (ev) => {
+  const t = ev.target;
+  if (!(t instanceof Element)) return;
+  const term = t.closest<HTMLButtonElement>('button.term');
+  document.querySelectorAll<HTMLButtonElement>('button.term.is-open').forEach((open) => {
+    if (open !== term) {
+      open.classList.remove('is-open');
+      open.setAttribute('aria-expanded', 'false');
+    }
+  });
+  if (term === null || t.closest('.term-pop') !== null) return;
+  const open = term.classList.toggle('is-open');
+  term.setAttribute('aria-expanded', String(open));
+});
+
 wireDrawer();
 revealActiveNavItem();
 void fillLiveLedger();

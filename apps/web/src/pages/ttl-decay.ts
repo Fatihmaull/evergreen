@@ -40,7 +40,7 @@ async function load(): Promise<void> {
   );
   const status = $('td-status');
   if (outcome.kind === 'error' && outcome.code === 'UNAUTHENTICATED') {
-    status.innerHTML = `${signedOutDemoHtml('Time left')} <a href="/login/">Sign in</a> to chart your watched contracts. <a href="/dashboard/scanner/">The scanner</a> needs no session.`;
+    status.innerHTML = signedOutDemoHtml('Time left');
     return;
   }
   if (outcome.kind !== 'ok' || !Array.isArray(outcome.data?.items)) {

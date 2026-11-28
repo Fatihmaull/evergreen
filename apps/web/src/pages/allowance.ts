@@ -24,16 +24,28 @@ import { esc, short } from '../lib/format';
 import { apiRequest } from '../lib/api';
 import { ENGINE_SPENDER, readAllowance, type ReadResult } from '../lib/allowance';
 import {
+  NO_ROWS_PROMPT,
+  addedRow,
   capContracts,
   capRows,
   capRowsHtml,
+  groupDigits,
+  manualRentStroops,
+  promptHtml,
+  rowRentStroops,
   parseLedgers,
   rowRentHtml,
   rowUsable,
   settingsProblem,
   type CapRow,
 } from '../lib/allowance-candidates';
-import { quoteRent, scanOne, verifiedServer, type ScanResult } from '../lib/evergreen';
+import {
+  isValidContractId,
+  quoteRent,
+  scanOne,
+  verifiedServer,
+  type ScanResult,
+} from '../lib/evergreen';
 import { readSession } from '../lib/login';
 import { signedOutDemoHtml } from '../lib/signed-out-demo';
 import type { WatchItem } from '../lib/watchlist-view';
@@ -45,25 +57,30 @@ import {
 } from '../lib/allowance-summary';
 import {
   ALLOWANCE_RETRY_MARGIN_STROOPS,
-  estimateAllowanceCap,
   maxLiveUntilLedger,
   parseHostedActions,
-  parseRentLines,
   refusalForApprove,
   type CapEstimate,
 } from '../lib/allowance-cap';
 import {
-  approveOffReasons,
   autopilotOnOutcomeHtml,
   autopilotRowsHtml,
   budgetProblem,
   coverageSentence,
   defaultBudget,
   liveCovers,
-  parseStroops,
   budgetFigure,
+  budgetFloorStroops,
+  BUDGET_HEADROOM_PERCENT,
+  capLiveHtml,
+  capWithHeadroom,
+  budgetLowHtml,
+  parseBudgetXlm,
+  per30CoverageText,
+  xlmValue,
   readBack,
   readBackHtml,
+  signBlockHtml,
   submittedHtml,
   reviewPanelHtml,
   standingLineHtml,
@@ -123,17 +140,16 @@ function syncApproveButton(): void {
 }
 
 function showWhyApproveIsOff(): void {
-  const reasons = approveOffReasons({
+  // Directly under the button: the first thing missing and its fix (DES spec D).
+  $('approve-disclosure').innerHTML = signBlockHtml({
     spenderSet: ENGINE_SPENDER !== undefined,
     marginSet: ALLOWANCE_RETRY_MARGIN_STROOPS !== undefined,
     connected: account !== undefined,
     read: observedAtLedger !== undefined,
     linked,
     capNamed: cap?.amountStroops !== undefined,
+    simulating: rows.some((r) => r.checked && r.rent.kind === 'simulating'),
   });
-  $('approve-disclosure').innerHTML = reasons
-    .map((reason) => `<p class="small muted">${esc(reason)}</p>`)
-    .join('');
 }
 
 /** The review panel and, under it, every reason the sign button is off. */
@@ -221,33 +237,43 @@ async function loadCapRows(connected: string): Promise<void> {
   ]);
   linked = false;
   if (session?.kind !== 'signed-in') {
-    rows = [];
-    out.innerHTML =
-      '<p class="small">This browser is not signed in, so no watchlist is listed. <a href="/login/">Sign in</a> to size the cap from your contracts, or enter rent by hand below.</p>';
+    rows = rows.filter((r) => r.added === true);
+    out.innerHTML = promptHtml(
+      'Sign in to list the contracts on your watchlist.',
+      '<a class="pill" href="/login/">Sign in</a>',
+    );
     estimate();
     return;
   }
   if (!session.me.wallets.some((w) => w.account === connected)) {
-    rows = [];
+    rows = rows.filter((r) => r.added === true);
     const why =
       'This wallet is not linked to your account, so autopilot cannot name it as payer. Link it on <a href="/login/">the Sign in page</a>.';
     // Step 1 stops here: an allowance from an unlinked wallet is one nothing can use.
     $('wallet-result').insertAdjacentHTML('beforeend', `<p class="small">${why}</p>`);
-    out.innerHTML = `<p class="small">${why}</p>`;
+    out.innerHTML = promptHtml(
+      'This wallet is not linked to your account, so autopilot cannot name it as payer.',
+      '<a class="pill" href="/login/">Link it on Sign in</a>',
+    );
     estimate();
     return;
   }
   linked = true;
   if (listed === undefined || listed.kind !== 'ok' || !Array.isArray(listed.data?.items)) {
-    rows = [];
-    out.innerHTML =
-      '<p class="small">The watchlist could not be read, so no contract is listed. You can enter rent by hand below.</p>';
+    rows = rows.filter((r) => r.added === true);
+    out.innerHTML = promptHtml(
+      'Your watchlist could not be read.',
+      '<button type="button" data-retry>Try again</button>',
+    );
     estimate();
     return;
   }
-  rows = capRows(listed.data.items as WatchItem[], connected, forContract);
-  out.innerHTML = capRowsHtml(rows);
-  await Promise.all(rows.map((_, index) => simulate(index)));
+  const watched = capRows(listed.data.items as WatchItem[], connected, forContract);
+  rows = [...watched, ...rows.filter((r) => r.added === true)];
+  drawRows();
+  // A wallet with nothing to pay for goes straight to adding one by ID (spec B, E).
+  if (watched.length === 0) $<HTMLDetailsElement>('add-by-id').open = true;
+  await Promise.all(rows.map((r, index) => (r.rent.kind === 'ok' ? undefined : simulate(index))));
 }
 
 function extendsToCover(): bigint | undefined {
@@ -274,6 +300,15 @@ function refreshRow(index: number): void {
   }
 }
 
+/** The whole table. Only on load, add and remove: typing never redraws it. */
+function drawRows(): void {
+  const watched = rows.some((r) => r.added !== true);
+  $('cap-rows').innerHTML = `${watched || !linked ? '' : NO_ROWS_PROMPT}${
+    rows.length === 0 ? '' : capRowsHtml(rows)
+  }`;
+  refreshAllRows();
+}
+
 function refreshAllRows(): void {
   rows.forEach((_, index) => refreshRow(index));
 }
@@ -291,10 +326,10 @@ async function simulate(index: number): Promise<void> {
     return;
   }
   rows[index] = { ...row, rent: { kind: 'simulating' } };
+  const id = row.item.contractId;
   refreshRow(index);
   let rent: CapRow['rent'];
   try {
-    const id = row.item.contractId;
     if (!scans.has(id)) {
       const keys = 'dataKeys' in row.item.scope ? row.item.scope.dataKeys : [];
       scans.set(id, scanOne(id, keys));
@@ -305,11 +340,12 @@ async function simulate(index: number): Promise<void> {
         ? { kind: 'partial', excluded: quote.excluded.length }
         : { kind: 'ok', stroops: BigInt(quote.totalRentStroops), atLedger: quote.pricedAtLedger };
   } catch {
-    scans.delete(row.item.contractId);
+    scans.delete(id);
     rent = { kind: 'failed' };
   }
   // A newer Extend to may have been typed while this one was pricing.
-  if (rows[index]?.extendToLedgers !== extendTo) return;
+  // Or the row was removed, moving another into this index.
+  if (rows[index]?.extendToLedgers !== extendTo || rows[index]?.item.contractId !== id) return;
   rows[index] = { ...rows[index]!, rent };
   refreshRow(index);
   estimate();
@@ -327,27 +363,15 @@ function estimate(): void {
     return;
   }
   const contracts = capContracts(rows, actions);
-  const typed = $<HTMLTextAreaElement>('rent-lines').value;
-  if (typed.trim() !== '') {
-    const rents = parseRentLines(typed);
-    if (!rents.ok) {
-      cap = undefined;
-      result.innerHTML = `<p class="small">${esc(rents.detail)}</p>`;
-      afterEstimate();
-      return;
-    }
-    for (const simulatedRentStroops of rents.rents)
-      contracts.push({ simulatedRentStroops, hostedActions: actions });
-  }
   if (contracts.length === 0) {
     cap = undefined;
-    result.innerHTML =
-      '<p class="small muted">Choose at least one contract, or enter rent by hand, to see the estimate.</p>';
+    result.innerHTML = promptHtml('Choose or add at least one contract to see the cap.');
     afterEstimate();
     return;
   }
-  cap = estimateAllowanceCap(contracts, ALLOWANCE_RETRY_MARGIN_STROOPS);
-  result.innerHTML = capHtml(cap);
+  cap = capWithHeadroom(contracts, ALLOWANCE_RETRY_MARGIN_STROOPS);
+  // The rent lines below are the simulated rent plus headroom, so they read higher than the rows.
+  result.innerHTML = `${capHtml(cap)}<p class="small muted">Rent below includes ${BUDGET_HEADROOM_PERCENT}% headroom on the simulated rent in the rows above.</p>`;
   afterEstimate();
 }
 
@@ -362,7 +386,13 @@ function syncSignControls(): void {
   $('sign-help').hidden = done;
 }
 
+/** Beside the stepper: the cap in XLM at display size, exact, stroops under it (spec F). */
+function showCapLive(): void {
+  $('cap-live').innerHTML = capLiveHtml(cap);
+}
+
 function afterEstimate(): void {
+  showCapLive();
   syncApproveButton();
   syncSignControls();
   showReview();
@@ -396,13 +426,108 @@ $('cap-rows').addEventListener('change', (ev) => {
     if (row === undefined) return;
     rows[index] = { ...row, extendToLedgers: parseLedgers(field.value) };
     void simulate(index);
+    return;
+  }
+  // Leaving the typed rent of an added row: show its error, if any.
+  if (field.dataset.capManual !== undefined) {
+    const index = rows.findIndex((r) => r.item.contractId === field.dataset.capManual);
+    if (index >= 0) refreshRow(index);
   }
 });
+
+/** Typing a fallback rent: grouped as typed, the box and the cap follow; the cell stays. */
+$('cap-rows').addEventListener('input', (ev) => {
+  const field = ev.target;
+  if (!(field instanceof HTMLInputElement) || field.dataset.capManual === undefined) return;
+  const index = rows.findIndex((r) => r.item.contractId === field.dataset.capManual);
+  const row = rows[index];
+  if (row === undefined) return;
+  const grouped = groupDigits(field.value);
+  if (grouped !== field.value) field.value = grouped;
+  rows[index] = { ...row, manualText: field.value };
+  const box = field.closest('tr')?.querySelector<HTMLInputElement>('input[data-cap-row]');
+  if (box) {
+    box.disabled = manualRentStroops(rows[index]!) === undefined;
+    box.checked = !box.disabled && rows[index]!.checked;
+  }
+  estimate();
+});
+
+$('cap-rows').addEventListener('click', (ev) => {
+  const t = ev.target;
+  if (!(t instanceof Element)) return;
+  const remove = t.closest<HTMLElement>('[data-cap-remove]');
+  if (remove !== null) {
+    rows.splice(Number(remove.dataset.capRemove), 1);
+    drawRows();
+    estimate();
+    return;
+  }
+  if (t.closest('[data-retry]') !== null && account !== undefined) void loadCapRows(account);
+});
+
+/** Actions inside prompts anywhere on the page (spec A, D). */
+document.addEventListener('click', (ev) => {
+  const t = ev.target;
+  if (!(t instanceof Element)) return;
+  if (t.closest('[data-connect]') !== null) {
+    $('connect-button').click();
+    return;
+  }
+  if (t.closest('[data-open-add]') !== null) {
+    $<HTMLDetailsElement>('add-by-id').open = true;
+    $<HTMLInputElement>('add-id-input').focus();
+    return;
+  }
+  if (t.closest('[data-goto-step2]') !== null) {
+    if (walletReady()) wizardUnlocked = Math.max(wizardUnlocked, 1);
+    showWizard(walletReady() ? 1 : 0);
+    $('step-2').scrollIntoView({ block: 'start' });
+    const first =
+      $('cap-rows').querySelector<HTMLInputElement>('input[data-cap-row]:not([disabled])') ??
+      (($<HTMLDetailsElement>('add-by-id').open = true), $<HTMLInputElement>('add-id-input'));
+    first.focus();
+  }
+});
+
+$('add-id-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const input = $<HTMLInputElement>('add-id-input');
+  const error = $('add-id-error');
+  const id = input.value.trim();
+  if (!isValidContractId(id)) {
+    error.textContent =
+      'That is not a contract ID. A contract ID starts with C and is 56 characters.';
+    return;
+  }
+  if (rows.some((r) => r.item.contractId === id)) {
+    error.textContent = 'That contract is already in the list above.';
+    return;
+  }
+  error.textContent = '';
+  input.value = '';
+  rows.push(addedRow(id));
+  drawRows();
+  void simulate(rows.length - 1);
+});
+
+$('hosted-actions')
+  .parentElement!.querySelectorAll<HTMLButtonElement>('[data-step]')
+  .forEach((b) =>
+    b.addEventListener('click', () => {
+      const field = $<HTMLInputElement>('hosted-actions');
+      const now = Number(field.value);
+      const base = Number.isInteger(now) && now >= 1 ? now : 2;
+      const next = Math.min(10, Math.max(1, base + Number(b.dataset.step)));
+      field.value = String(next);
+      $('hosted-actions-view').textContent = `${next} ${next === 1 ? 'extend' : 'extends'}`;
+      field.dispatchEvent(new Event('input'));
+    }),
+  );
 $('hosted-actions').addEventListener('input', () => {
   refreshAllRows();
   estimate();
 });
-$('rent-lines').addEventListener('input', estimate);
 
 $('approve-button').addEventListener('click', async () => {
   if (
@@ -462,13 +587,10 @@ function syncAutopilotStep(): void {
   }
   const next: typeof autopilotRows = [];
   rows.forEach((r, capIndex) => {
-    if (!r.checked || !rowUsable(r) || r.rent.kind !== 'ok') return;
-    const budget = defaultBudget(
-      r.rent.stroops,
-      actions,
-      ALLOWANCE_RETRY_MARGIN_STROOPS,
-      cap?.amountStroops,
-    );
+    // Added by ID: not on the watchlist, so autopilot has no row to turn on.
+    const rent = rowRentStroops(r);
+    if (!r.checked || r.added === true || !rowUsable(r) || rent === undefined) return;
+    const budget = defaultBudget(rent, actions, ALLOWANCE_RETRY_MARGIN_STROOPS, cap?.amountStroops);
     if (budget === undefined) return;
     next.push({
       capIndex,
@@ -479,6 +601,7 @@ function syncAutopilotStep(): void {
         thresholdLedgers: r.thresholdLedgers!,
         extendToLedgers: r.extendToLedgers!,
         ...budget,
+        floorStroops: budgetFloorStroops(rent),
       },
     });
   });
@@ -491,6 +614,24 @@ function syncAutopilotStep(): void {
   $('autopilot-rows').innerHTML = autopilotRowsHtml(next.map((n) => n.row));
   $('autopilot-result').innerHTML = '';
   section.hidden = false;
+  syncAutopilotButton();
+}
+
+/** A row's typed per-job budget, in stroops. */
+function perJobAt(index: number): bigint | undefined {
+  return parseBudgetXlm(
+    $('autopilot-rows').querySelector<HTMLInputElement>(`input[data-auto-per-job="${index}"]`)
+      ?.value ?? '',
+  );
+}
+
+/** Off while any per-job budget is below today's rent and fee (spec F). */
+function syncAutopilotButton(): void {
+  const low = autopilotRows.some((e, index) => {
+    const perJob = perJobAt(index);
+    return perJob !== undefined && perJob < e.row.floorStroops;
+  });
+  $<HTMLButtonElement>('autopilot-button').disabled = low;
 }
 
 $('autopilot-button').addEventListener('click', async () => {
@@ -504,13 +645,16 @@ $('autopilot-button').addEventListener('click', async () => {
   for (const [index, entry] of autopilotRows.entries()) {
     const tr = table.querySelector<HTMLElement>(`tr[data-auto-index="${index}"]`);
     const out = tr?.querySelector<HTMLElement>('[data-auto-result]');
-    const perJob = parseStroops(
+    const perJob = parseBudgetXlm(
       tr?.querySelector<HTMLInputElement>(`input[data-auto-per-job]`)?.value ?? '',
     );
-    const per30 = parseStroops(
+    const per30 = parseBudgetXlm(
       tr?.querySelector<HTMLInputElement>(`input[data-auto-per-30]`)?.value ?? '',
     );
-    const problem = budgetProblem(perJob, per30);
+    const problem =
+      perJob !== undefined && perJob < entry.row.floorStroops
+        ? "The per-job budget is below today's rent and fee, so the next extend would fail."
+        : budgetProblem(perJob, per30);
     if (problem !== undefined || perJob === undefined || per30 === undefined) {
       if (out) out.innerHTML = `<span class="crit-ink">${esc(problem ?? '')}</span>`;
       failed += 1;
@@ -543,7 +687,43 @@ $('autopilot-rows').addEventListener('input', (ev) => {
   if (!(field instanceof HTMLInputElement)) return;
   if (field.dataset.autoPerJob === undefined && field.dataset.autoPer30 === undefined) return;
   const line = field.parentElement?.querySelector<HTMLElement>('[data-auto-fmt]');
-  if (line) line.textContent = budgetFigure(parseStroops(field.value));
+  if (line) line.textContent = budgetFigure(parseBudgetXlm(field.value));
+  if (field.dataset.autoPerJob !== undefined) {
+    const index = Number(field.dataset.autoPerJob);
+    const entry = autopilotRows[index];
+    const low = field.parentElement?.querySelector<HTMLElement>('[data-auto-low]');
+    if (entry !== undefined && low)
+      low.innerHTML = budgetLowHtml(parseBudgetXlm(field.value), entry.row.floorStroops, index);
+  }
+  const tr = field.closest<HTMLElement>('tr[data-auto-index]');
+  const entry = autopilotRows[Number(tr?.dataset.autoIndex)];
+  const cadence = tr?.querySelector<HTMLElement>('[data-auto-cadence]');
+  if (entry !== undefined && tr && cadence) {
+    const per30 = tr.querySelector<HTMLInputElement>('input[data-auto-per-30]')?.value ?? '';
+    const perJob = tr.querySelector<HTMLInputElement>('input[data-auto-per-job]')?.value ?? '';
+    cadence.textContent = per30CoverageText(
+      parseBudgetXlm(per30),
+      parseBudgetXlm(perJob),
+      entry.row.thresholdLedgers,
+      entry.row.extendToLedgers,
+    );
+  }
+  syncAutopilotButton();
+});
+
+/** `Use suggested amount`: the default per-job budget, back in the field (spec F). */
+$('autopilot-rows').addEventListener('click', (ev) => {
+  const t = ev.target;
+  if (!(t instanceof HTMLButtonElement) || t.dataset.autoUseSuggested === undefined) return;
+  const index = Number(t.dataset.autoUseSuggested);
+  const entry = autopilotRows[index];
+  const field = $('autopilot-rows').querySelector<HTMLInputElement>(
+    `input[data-auto-per-job="${index}"]`,
+  );
+  if (entry === undefined || field === null) return;
+  field.value = xlmValue(entry.row.perJobMaxStroops);
+  field.dispatchEvent(new Event('input', { bubbles: true }));
+  field.focus();
 });
 
 /**
@@ -628,39 +808,72 @@ $('al-next').addEventListener('click', (ev) => {
 
 $('al-facts').innerHTML = allowanceFactsHtml(ENGINE_SPENDER);
 
+let wizardUnlocked = 0;
+
+function walletReady(): boolean {
+  return account !== undefined;
+}
+
+function limitReady(): boolean {
+  return document.querySelector('#cap-rows input[data-cap-row]:checked') !== null;
+}
+
 function showWizard(step: number): void {
-  const n = Math.min(2, Math.max(0, step));
+  const n = Math.min(wizardUnlocked, Math.min(2, Math.max(0, step)));
   document.querySelectorAll<HTMLElement>('.wizard-step').forEach((el) => {
     const on = el.dataset.step === String(n);
     el.hidden = !on;
     el.classList.toggle('is-active', on);
   });
   document.querySelectorAll<HTMLButtonElement>('[data-wizard]').forEach((button) => {
-    const on = button.dataset.wizard === String(n);
+    const index = Number(button.dataset.wizard);
+    const on = index === n;
     button.classList.toggle('active', on);
+    button.disabled = index > wizardUnlocked;
     button.setAttribute('aria-selected', String(on));
   });
+  // "No wallet linked" is the summary above the steps. It belongs on Wallet only.
+  $('al-next').hidden = n !== 0;
+}
+
+function goWizard(step: number): void {
+  if (step > wizardUnlocked) {
+    if (step !== wizardUnlocked + 1) return;
+    if (wizardUnlocked === 0 && !walletReady()) return;
+    if (wizardUnlocked === 1 && !limitReady()) return;
+    wizardUnlocked = step;
+  }
+  showWizard(step);
 }
 
 document.querySelectorAll<HTMLElement>('[data-wizard], [data-wizard-go]').forEach((button) => {
   button.addEventListener('click', () => {
     const raw = button.dataset.wizard ?? button.dataset.wizardGo;
     if (raw === undefined) return;
-    showWizard(Number(raw));
+    goWizard(Number(raw));
   });
 });
 showWizard(0);
 
+function showSignedOut(): void {
+  document.body.classList.add('allowance-signed-out');
+  $('al-signed-out').innerHTML = signedOutDemoHtml('Allowance');
+  for (const id of ['al-lead', 'al-steps', 'al-next', 'al-facts', 'al-flow', 'al-note', 'al-how']) {
+    const el = document.getElementById(id);
+    if (el) el.hidden = true;
+  }
+}
+
 void readSession()
   .then((session) => {
     if (session.kind !== 'signed-in') {
-      $('al-signed-out').innerHTML = signedOutDemoHtml('Allowance');
+      showSignedOut();
       return undefined;
     }
     return session.me.wallets[0]?.account;
   })
   .catch(() => {
-    $('al-signed-out').innerHTML = signedOutDemoHtml('Allowance');
+    showSignedOut();
     return undefined;
   })
   .then(async (wallet) => {
