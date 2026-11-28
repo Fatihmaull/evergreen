@@ -53,6 +53,47 @@ export interface CapRow {
    * wallet instead, so the payer moves here (a lost or replaced wallet).
    */
   readonly movesFrom?: string;
+  /**
+   * Added on this page by contract ID, not on the watchlist (DES spec B,
+   * 2026-11-28). It sizes the cap; autopilot needs it on the watchlist.
+   */
+  readonly added?: boolean;
+  /** An added row whose rent could not be simulated: the stroops the person typed. */
+  readonly manualText?: string;
+}
+
+/** A row for a contract added by ID. Checked: adding it is choosing it. */
+export function addedRow(contractId: string): CapRow {
+  const item = {
+    network: 'testnet',
+    contractId,
+    addedAt: '',
+    scope: { noDataKeys: true },
+    autopilot: { enabled: false },
+    extendNow: { limitPerDay: 0, usedToday: 0, resetsAt: '' },
+    lastObservation: null,
+  } as unknown as WatchItem;
+  return {
+    item,
+    checked: true,
+    rent: { kind: 'simulating' },
+    thresholdLedgers: DEFAULT_THRESHOLD_LEDGERS,
+    extendToLedgers: DEFAULT_EXTEND_TO_LEDGERS,
+    added: true,
+  };
+}
+
+/** The typed fallback rent of an added row: whole stroops above zero, separators allowed. */
+export function manualRentStroops(row: CapRow): bigint | undefined {
+  if (row.added !== true || row.rent.kind !== 'failed' || row.manualText === undefined)
+    return undefined;
+  const t = row.manualText.trim().replace(/[,\s]/g, '');
+  return /^[1-9]\d*$/.test(t) ? BigInt(t) : undefined;
+}
+
+/** The rent one extend of this row costs: simulated, or typed for an added row. */
+export function rowRentStroops(row: CapRow): bigint | undefined {
+  return row.rent.kind === 'ok' ? row.rent.stroops : manualRentStroops(row);
 }
 
 /** A whole number of ledgers above zero, or undefined. Nothing is coerced. */
@@ -121,12 +162,12 @@ export function capRows(
 
 /** What goes into `estimateAllowanceCap`: checked rows whose rent was fully simulated. */
 export function capContracts(rows: readonly CapRow[], extendsToCover: bigint): ContractRent[] {
-  return rows
-    .filter((r) => r.checked && r.rent.kind === 'ok' && settingsProblem(r) === undefined)
-    .map((r) => ({
-      simulatedRentStroops: (r.rent as { stroops: bigint }).stroops,
-      hostedActions: extendsToCover,
-    }));
+  return rows.flatMap((r) => {
+    const rent = rowRentStroops(r);
+    return r.checked && rent !== undefined && settingsProblem(r) === undefined
+      ? [{ simulatedRentStroops: rent, hostedActions: extendsToCover }]
+      : [];
+  });
 }
 
 function rentCell(rent: RentState): string {
@@ -153,7 +194,7 @@ function ledgersField(
 
 /** Whether a row's box can be ticked: fully simulated rent and usable settings. */
 export function rowUsable(row: CapRow): boolean {
-  return row.rent.kind === 'ok' && settingsProblem(row) === undefined;
+  return rowRentStroops(row) !== undefined && settingsProblem(row) === undefined;
 }
 
 /**
@@ -170,13 +211,49 @@ export function rowRentHtml(row: CapRow, cover?: string): string {
     cover === undefined
       ? ''
       : `<br /><span class="small muted" data-cap-cover>${esc(cover)}</span>`;
+  if (row.added === true && row.rent.kind === 'failed') {
+    const id = row.item.contractId;
+    const typed = row.manualText ?? '';
+    const bad = typed.trim() !== '' && manualRentStroops(row) === undefined;
+    return `<span class="small">Rent could not be simulated for this contract.</span>
+      <label class="field-label" for="cap-manual-${esc(id)}">Rent per extend</label>
+      <span class="suffixed"><input id="cap-manual-${esc(id)}" class="mono" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" size="12" data-cap-manual="${esc(id)}" value="${esc(typed)}" /><span class="suffix">stroops</span></span>
+      <span class="small muted">Copy "Rent for one extend" from <a href="/dashboard/scanner/?id=${encodeURIComponent(id)}">Scanner</a>.</span>${
+        bad
+          ? '<span class="small field-error" data-cap-manual-error>Enter a whole number of stroops above zero.</span>'
+          : ''
+      }`;
+  }
   return `${rentCell(row.rent)}${line}`;
 }
 
+/**
+ * A message that blocks the next step (DES spec A, 2026-11-28: fatih missed
+ * the grey lines). Full ink, a sage rule, at most one action. `text` is
+ * escaped; `action` is the page's own HTML.
+ */
+export function promptHtml(text: string, action = ''): string {
+  return `<div class="prompt" role="status"><p>${esc(text)}</p>${
+    action === '' ? '' : `<div class="prompt-action">${action}</div>`
+  }</div>`;
+}
+
+/** The empty state: this wallet pays for no watched contract (spec A, E). */
+export const NO_ROWS_PROMPT = promptHtml(
+  'This wallet pays for none of your watched contracts yet.',
+  '<button type="button" data-open-add>Add a contract by ID</button> <a href="/dashboard/scanner/">or find one in Scanner</a>',
+);
+
+/** Thousands separators while typing a stroops figure; anything else is left as typed. */
+export function groupDigits(text: string): string {
+  const digits = text.replace(/[,\s]/g, '');
+  return /^\d+$/.test(digits) && Number.isSafeInteger(Number(digits))
+    ? formatCount(Number(digits))
+    : text;
+}
+
 export function capRowsHtml(rows: readonly CapRow[]): string {
-  if (rows.length === 0) {
-    return '<p class="small muted">No contract on your watchlist can be paid for by this wallet. Add one from <a href="/dashboard/scanner/">the scanner</a>, or enter rent by hand below.</p>';
-  }
+  if (rows.length === 0) return NO_ROWS_PROMPT;
   return `<div class="table-wrap"><table>
       <thead><tr><th scope="col">Include</th><th scope="col">Contract</th><th scope="col">Act below, ledgers left</th><th scope="col">Extend to, ledgers</th><th scope="col">Rent, one extend</th></tr></thead>
       <tbody>${rows
@@ -186,13 +263,17 @@ export function capRowsHtml(rows: readonly CapRow[]): string {
           const name = r.item.label
             ? `${esc(r.item.label)} <span class="small muted mono">${esc(short(r.item.contractId))}</span>`
             : `<span class="mono" title="${esc(r.item.contractId)}">${esc(short(r.item.contractId))}</span>`;
+          const added =
+            r.added === true
+              ? `<br /><span class="small muted">Added here, not on your watchlist. Autopilot needs it <a href="/dashboard/?add=1">on the watchlist</a>.</span> <button type="button" class="linkish" data-cap-remove="${index}" aria-label="Remove ${esc(short(r.item.contractId))}">× Remove</button>`
+              : '';
           const moves =
             r.movesFrom === undefined
               ? ''
               : `<br /><span class="small" data-cap-moves>Paid by <span class="mono">${esc(short(r.movesFrom, 4, 4))}</span> now. The payer moves to this wallet when you turn autopilot on in step D.</span>`;
           return `<tr data-cap-index="${index}">
             <td><input type="checkbox" data-cap-row="${index}" aria-label="Include ${esc(who)}"${r.checked && usable ? ' checked' : ''}${usable ? '' : ' disabled'} /></td>
-            <td>${name}${moves}</td>
+            <td>${name}${moves}${added}</td>
             <td>${ledgersField('threshold', index, r.thresholdLedgers, `Act below, ${who}`)}</td>
             <td>${ledgersField('extend-to', index, r.extendToLedgers, `Extend to, ${who}`)}</td>
             <td data-cap-rent>${rowRentHtml(r)}</td>

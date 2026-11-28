@@ -3866,3 +3866,87 @@ dialog.extend-now .kv .total {
   width: 100%;
   box-sizing: border-box;
 }
+
+/* A prompt: a message that blocks the next step, with its one action (DES,
+   /allowance/ fix spec A, 2026-11-28). Full ink, never muted; muted text
+   stays for explanations. */
+.prompt {
+  background: var(--paper);
+  border: 1px solid rgba(15, 15, 15, 0.16);
+  border-left: 3px solid var(--sage);
+  padding: 12px 16px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.prompt p {
+  margin: 0;
+  color: var(--ink);
+  flex: 1 1 240px;
+}
+.prompt-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.field-error {
+  color: var(--ink);
+  margin: 0;
+}
+.field-error:empty {
+  display: none;
+}
+.stepper {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+}
+.stepper input {
+  width: 4ch;
+  text-align: center;
+  border-radius: 0;
+}
+.stepper button {
+  min-width: 44px;
+}
+.suffixed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cap-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+}
+.stepper output {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 11ch;
+  padding: 0 12px;
+  border-top: 1px solid rgba(15, 15, 15, 0.16);
+  border-bottom: 1px solid rgba(15, 15, 15, 0.16);
+  font-family: var(--mono);
+  color: var(--ink);
+}
+.cap-live {
+  display: flex;
+  flex-direction: column;
+}
+.cap-live-xlm {
+  font-family: var(--serif);
+  font-size: var(--step-2);
+  color: var(--ink);
+  line-height: 1.2;
+}
+.cap-live-stroops {
+  font-size: 12px;
+  color: var(--ink-2);
+}

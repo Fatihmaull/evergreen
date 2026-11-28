@@ -41,25 +41,33 @@ export function render() {
       <div class="row"><button id="connect-button" class="secondary" type="button">Connect Freighter</button></div>
       <div id="wallet-result" aria-live="polite"></div>
     </section>
-    <section class="stack">
+    <section class="stack" id="step-2">
       <h2 class="section">2 · Cap</h2>
       <p class="small muted">One allowance covers every contract on your watchlist that this wallet pays for.</p>
-      <div id="cap-rows" aria-live="polite"><p class="small muted">Connect a wallet to list the contracts it can pay for.</p></div>
-      <label class="field-label" for="hosted-actions">Extends to cover, per contract</label>
-      <input id="hosted-actions" class="mono" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" value="2" />
-      <details>
-        <summary>Enter rent by hand</summary>
-        <p class="small muted">For a contract that is not on your watchlist. Estimated rent for one extend, in stroops, one contract per line.</p>
-        <textarea id="rent-lines" class="mono" rows="3" spellcheck="false" autocomplete="off"></textarea>
+      <div id="cap-rows" aria-live="polite"><div class="prompt" role="status"><p>Connect your wallet to see which contracts it can pay for.</p><div class="prompt-action"><button type="button" data-connect>Connect Freighter</button></div></div></div>
+      <details id="add-by-id">
+        <summary>Add a contract that is not on your watchlist</summary>
+        <form id="add-id-form" class="stack" novalidate>
+          <label class="field-label" for="add-id-input">Contract ID</label>
+          <div class="row"><input id="add-id-input" class="mono" type="text" placeholder="C…" autocomplete="off" spellcheck="false" size="40" /><button type="submit">Add</button></div>
+          <p id="add-id-error" class="small field-error" aria-live="polite"></p>
+        </form>
       </details>
+      <p class="field-label" id="hosted-actions-label">Extends to cover, per contract</p>
+      <div class="cap-line">
+        <div class="stepper" role="group" aria-labelledby="hosted-actions-label"><button type="button" class="secondary" data-step="-1" aria-label="One extend fewer">−</button><output id="hosted-actions-view" aria-live="polite">2 extends</output><button type="button" class="secondary" data-step="1" aria-label="One extend more">+</button></div>
+        <input id="hosted-actions" type="hidden" value="2" />
+        <div id="cap-live" class="cap-live" aria-live="polite"><span class="cap-live-xlm">Cap not set yet</span></div>
+      </div>
+      <p class="small muted">The cap pays for this many extends of each chosen contract.</p>
       <div id="estimate-result" aria-live="polite"></div>
     </section>
     <section class="stack">
       <h2 class="section">3 · Review and sign</h2>
       <div class="card card-pad stack">
         <div id="review" aria-live="polite"></div>
-        <div id="approve-disclosure" aria-live="polite"></div>
         <div id="sign-row" class="row"><button id="approve-button" type="button" disabled>Sign approve in Freighter →</button></div>
+        <div id="approve-disclosure" aria-live="polite"></div>
         <p id="sign-help" class="small muted">Your wallet shows the same amount and ledger. If it does not, reject it there.</p>
         <div id="approve-result" aria-live="polite"></div>
       </div>

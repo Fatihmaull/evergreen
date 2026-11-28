@@ -11,11 +11,14 @@ import {
   autopilotOnOutcomeHtml,
   autopilotRowsHtml,
   budgetFigure,
+  budgetFloorStroops,
+  budgetLowHtml,
   budgetProblem,
   coverageSentence,
   defaultBudget,
   floorFrom,
   liveCovers,
+  parseBudgetXlm,
   parseStroops,
   readBack,
   readBackHtml,
@@ -205,12 +208,14 @@ describe('read-back', () => {
 });
 
 describe('step D', () => {
-  test('per job is the pull; per 30 days is per job × extends, capped at the cap', () => {
+  test('🔴 per job is the pull on rent + 25%, rounded up to 0.01 XLM; per 30 days follows', () => {
+    // 103,849 × 1.25 = 129,812; + 25,000 fee + 100,000 margin = 254,812, up to 300,000.
     expect(defaultBudget(103_849n, 2n, 100_000n, 457_698n)).toEqual({
-      perJobMaxStroops: 228_849n,
+      perJobMaxStroops: 300_000n,
       per30DaysMaxStroops: 457_698n,
     });
-    expect(defaultBudget(103_849n, 2n, 100_000n, 300_000n)?.per30DaysMaxStroops).toBe(300_000n);
+    // Capped at the cap, but never under per job (the API's rule).
+    expect(defaultBudget(103_849n, 2n, 100_000n, 200_000n)?.per30DaysMaxStroops).toBe(300_000n);
     expect(defaultBudget(103_849n, 2n, undefined, 457_698n)).toBeUndefined();
   });
 
@@ -223,8 +228,26 @@ describe('step D', () => {
     expect(autopilotRowsHtml([])).toContain(BUDGET_RULE_TEXT);
   });
 
-  test('each budget field says its stroops grouped and in XLM', () => {
-    expect(budgetFigure(8_749_852n)).toBe('8,749,852 stroops · 0.8749852 XLM');
+  test('🔴 fatih, 28 Nov: the default covers the real pull that the old one did not', () => {
+    // Simulated 274,921; the old default 399,921; the 05:00 job pulled 410,752.
+    const perJob = defaultBudget(274_921n, 2n, 100_000n, 10_000_000n)!.perJobMaxStroops;
+    expect(perJob).toBe(500_000n);
+    expect(perJob).toBeGreaterThan(410_752n);
+  });
+
+  test('🔴 a per-job budget below rent + fee is a prompt with the suggested amount', () => {
+    expect(budgetFloorStroops(274_921n)).toBe(299_921n);
+    const low = budgetLowHtml(200_000n, 299_921n, 0);
+    expect(low).toContain('class="prompt"');
+    expect(low).toContain('299,921 stroops');
+    expect(low).toContain('data-auto-use-suggested="0"');
+    expect(budgetLowHtml(299_921n, 299_921n, 0)).toBe('');
+    expect(parseBudgetXlm('0.5')).toBe(5_000_000n);
+    expect(parseBudgetXlm('abc')).toBeUndefined();
+  });
+
+  test('each budget field leads with XLM, stroops under it', () => {
+    expect(budgetFigure(8_749_852n)).toBe('= 8,749,852 stroops');
     expect(budgetFigure(undefined)).toBe('');
     const html = autopilotRowsHtml([
       {
@@ -234,10 +257,13 @@ describe('step D', () => {
         extendToLedgers: 120_000,
         perJobMaxStroops: 8_749_852n,
         per30DaysMaxStroops: 17_499_704n,
+        floorStroops: 1n,
       },
     ]);
-    expect(html).toContain('8,749,852 stroops · 0.8749852 XLM');
-    expect(html).toContain('17,499,704 stroops · 1.7499704 XLM');
+    expect(html).toContain('value="0.8749852"');
+    expect(html).toContain('= 17,499,704 stroops');
+    expect(html).toContain('Per-job budget, XLM');
+    expect(html).toContain('25% headroom');
     // Every cell carries its column name, for the stacked phone layout.
     expect(html.match(/<td [^>]*data-label="/g)?.length).toBe(5);
   });
