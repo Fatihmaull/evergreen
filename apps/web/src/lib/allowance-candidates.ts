@@ -48,6 +48,11 @@ export interface CapRow {
   readonly thresholdLedgers: number | undefined;
   /** Extend to, ledgers. The rent is simulated to this. `undefined` as above. */
   readonly extendToLedgers: number | undefined;
+  /**
+   * Autopilot is on with another wallet as payer. Step D's PATCH names this
+   * wallet instead, so the payer moves here (a lost or replaced wallet).
+   */
+  readonly movesFrom?: string;
 }
 
 /** A whole number of ledgers above zero, or undefined. Nothing is coerced. */
@@ -85,9 +90,11 @@ export function extendToFor(item: WatchItem): number {
 }
 
 /**
- * Rows this wallet can pay for: testnet only, and either autopilot is off or
- * this wallet is already its payer. The `?for=` contract comes first and is
- * the only one checked to start with.
+ * Rows this wallet can pay for: every testnet row with autopilot settings.
+ * Off, or already paid by this wallet, as before; on with another payer, the
+ * row says the payer moves here when autopilot is turned on in step D. Each
+ * item is the account's own, so moving its payer is the account's choice.
+ * The `?for=` contract comes first and is the only one checked to start with.
  */
 export function capRows(
   items: readonly WatchItem[],
@@ -95,21 +102,21 @@ export function capRows(
   forContract: string | undefined,
 ): CapRow[] {
   const eligible = items.filter(
-    (i) =>
-      i.network === 'testnet' &&
-      i.autopilot !== undefined &&
-      i.autopilot !== null &&
-      (i.autopilot.enabled === false || i.autopilot.payerWallet === account),
+    (i) => i.network === 'testnet' && i.autopilot !== undefined && i.autopilot !== null,
   );
   const first = eligible.filter((i) => i.contractId === forContract);
   const rest = eligible.filter((i) => i.contractId !== forContract);
-  return [...first, ...rest].map((item) => ({
-    item,
-    checked: item.contractId === forContract,
-    rent: { kind: 'simulating' },
-    thresholdLedgers: thresholdFor(item),
-    extendToLedgers: extendToFor(item),
-  }));
+  return [...first, ...rest].map((item) => {
+    const payer = item.autopilot?.enabled === true ? item.autopilot.payerWallet : undefined;
+    return {
+      item,
+      checked: item.contractId === forContract,
+      rent: { kind: 'simulating' },
+      thresholdLedgers: thresholdFor(item),
+      extendToLedgers: extendToFor(item),
+      ...(typeof payer === 'string' && payer !== account ? { movesFrom: payer } : {}),
+    };
+  });
 }
 
 /** What goes into `estimateAllowanceCap`: checked rows whose rent was fully simulated. */
@@ -179,9 +186,13 @@ export function capRowsHtml(rows: readonly CapRow[]): string {
           const name = r.item.label
             ? `${esc(r.item.label)} <span class="small muted mono">${esc(short(r.item.contractId))}</span>`
             : `<span class="mono" title="${esc(r.item.contractId)}">${esc(short(r.item.contractId))}</span>`;
+          const moves =
+            r.movesFrom === undefined
+              ? ''
+              : `<br /><span class="small" data-cap-moves>Paid by <span class="mono">${esc(short(r.movesFrom, 4, 4))}</span> now. The payer moves to this wallet when you turn autopilot on in step D.</span>`;
           return `<tr data-cap-index="${index}">
             <td><input type="checkbox" data-cap-row="${index}" aria-label="Include ${esc(who)}"${r.checked && usable ? ' checked' : ''}${usable ? '' : ' disabled'} /></td>
-            <td>${name}</td>
+            <td>${name}${moves}</td>
             <td>${ledgersField('threshold', index, r.thresholdLedgers, `Act below, ${who}`)}</td>
             <td>${ledgersField('extend-to', index, r.extendToLedgers, `Extend to, ${who}`)}</td>
             <td data-cap-rent>${rowRentHtml(r)}</td>
