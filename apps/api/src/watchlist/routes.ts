@@ -107,6 +107,8 @@ const iso = (seconds: number): string => new Date(seconds * 1000).toISOString();
 
 /** The §6 `WatchItem`. `lastObservation` carries its own ledger and time (§2). */
 function itemJson(r: WatchRecord, limitPerDay: number, now: number, enabled = false) {
+  // Present on or off: a user turning autopilot back on needs it to size per30DaysMaxStroops.
+  const spent = r.spent30dStroops === undefined ? {} : { spent30dStroops: r.spent30dStroops };
   return {
     network: r.network,
     contractId: r.contractId,
@@ -115,9 +117,10 @@ function itemJson(r: WatchRecord, limitPerDay: number, now: number, enabled = fa
     scope: r.scope,
     autopilot:
       r.autopilot === undefined
-        ? { enabled: false }
+        ? { enabled: false, ...spent }
         : {
             enabled: true,
+            ...spent,
             payerWallet: r.autopilot.payerWallet,
             thresholdLedgers: r.autopilot.thresholdLedgers,
             extendToLedgers: r.autopilot.extendToLedgers,
