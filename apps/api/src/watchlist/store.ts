@@ -51,6 +51,12 @@ export interface WatchRecord {
   readonly autopilot?: AutopilotSettings;
   /** The caller's "Extend now" uses of this contract in the rolling 24 hours before `now`. */
   readonly extendNow: { readonly usedToday: number; readonly oldestUseAt?: number };
+  /**
+   * Net autopilot spend on this contract in the last 30 days (pulled minus refunded), the figure
+   * the engine's budget check subtracts from `per30DaysMaxStroops`. Decimal stroops. Absent when
+   * it is unknown (a pulled job has no pull row in the fee ledger); never read as 0.
+   */
+  readonly spent30dStroops?: string;
   /** The engine's latest observation of the contract, or null before the first one. */
   readonly lastObservation: {
     readonly observedAtLedger: number;

@@ -49,7 +49,7 @@ const SELECT_ITEMS = `SELECT w.network::text AS network, w.contract_id::text AS 
   w.budget_per_30d_max::text AS budget_per_30d_max,
   u.used_today, u.oldest_use,
   o.observed_at_ledger::text AS observed_at_ledger, extract(epoch from o.observed_at)::int8 AS observed_at,
-  o.scan, o.health
+  o.scan, o.health, sp.spent, sp.missing_pull
 FROM watch_items w
 LEFT JOIN LATERAL (
   SELECT count(*)::int AS used_today, extract(epoch from min(j.pulled_at))::int8 AS oldest_use
@@ -63,6 +63,22 @@ LEFT JOIN LATERAL (
   WHERE ob.network = w.network AND ob.contract_id = w.contract_id
   ORDER BY ob.observed_at_ledger DESC LIMIT 1
 ) o ON true
+LEFT JOIN LATERAL (
+  -- The engine's 30-day spend (packages/engine/src/pg-tenant-store.ts SPENT_LAST_30D_SQL), same
+  -- definition: pulled minus refunded, per job that pulled in the last 720 hours, plus a count of
+  -- pulled jobs with no pull row, which makes the sum incomplete.
+  SELECT coalesce(sum(s.net), 0)::text AS spent,
+    count(*) FILTER (WHERE NOT s.has_pull)::int AS missing_pull
+  FROM (
+    SELECT j.id,
+      coalesce(sum(CASE WHEN f.kind = 'pull' THEN f.amount WHEN f.kind = 'refund' THEN -f.amount END), 0) AS net,
+      coalesce(bool_or(f.kind = 'pull'), false) AS has_pull
+    FROM jobs j LEFT JOIN fee_ledger f ON f.job_id = j.id AND f.kind IN ('pull', 'refund')
+    WHERE j.user_id = w.user_id AND j.network = w.network AND j.contract_id = w.contract_id
+      AND j.pulled_at > to_timestamp($2) - interval '720 hours'
+    GROUP BY j.id
+  ) s
+) sp ON true
 WHERE w.user_id = $1::uuid AND w.removed_at IS NULL`;
 
 function recordFromRow(r: SqlRow): WatchRecord {
@@ -89,6 +105,9 @@ function recordFromRow(r: SqlRow): WatchRecord {
       usedToday: used,
       ...(used === 0 || r['oldest_use'] === null ? {} : { oldestUseAt: num(r['oldest_use']) }),
     },
+    ...(typeof r['spent'] === 'string' && num(r['missing_pull']) === 0
+      ? { spent30dStroops: r['spent'] }
+      : {}),
     lastObservation:
       r['observed_at_ledger'] === null || r['observed_at_ledger'] === undefined
         ? null

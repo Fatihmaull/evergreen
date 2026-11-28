@@ -147,9 +147,16 @@ type WatchItem = {
   /** What the scan covers. Without declared data keys a scan is incomplete, and says so. */
   scope: { dataKeys: LedgerKey[] } | { noDataKeys: true };
   autopilot:
-    | { enabled: false }
+    | { enabled: false; spent30dStroops?: Stroops }
     | {
         enabled: true;
+        /**
+         * Net autopilot spend on this contract in the last 30 days: pulled minus refunded, per job
+         * that pulled in the last 720 hours. The engine's budget check subtracts this from
+         * per30DaysMaxStroops, so a budget at or below it leaves nothing and the item is skipped.
+         * Absent when unknown (a pulled job has no pull row); never read absence as "0".
+         */
+        spent30dStroops?: Stroops;
         payerWallet: string; // a linked G-account holding the allowance
         thresholdLedgers: number; // act below this many ledgers left
         extendToLedgers: number;
