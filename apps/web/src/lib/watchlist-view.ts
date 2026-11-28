@@ -32,12 +32,17 @@ export interface WatchItem {
   readonly addedAt: string;
   readonly scope: { readonly dataKeys: readonly LedgerKey[] } | { readonly noDataKeys: true };
   readonly autopilot:
-    | { readonly enabled: false }
+    | { readonly enabled: false; readonly spent30dStroops?: string }
     | {
         readonly enabled: true;
         readonly payerWallet?: string;
         readonly thresholdLedgers?: number;
         readonly extendToLedgers?: number;
+        /**
+         * Net 30-day spend the engine's budget check subtracts (stroops, as a
+         * string). Absent from APIs that do not send it: then unknown, never 0.
+         */
+        readonly spent30dStroops?: string;
       };
   readonly extendNow: {
     /** `EXTEND_NOW_ENABLED` on the API. Absent from older APIs: then off. */

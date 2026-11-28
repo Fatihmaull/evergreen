@@ -17,7 +17,17 @@ import {
   rowRentHtml,
   rowUsable,
 } from '../src/lib/allowance-candidates';
-import { capLiveHtml, capWithHeadroom, signBlockHtml } from '../src/lib/allowance-review';
+import {
+  capLastsHtml,
+  capLiveHtml,
+  capWithHeadroom,
+  defaultBudget,
+  per30CoverageText,
+  per30Short,
+  signBlockHtml,
+  spentHtml,
+  stepExtends,
+} from '../src/lib/allowance-review';
 
 const ID = 'C' + 'A'.repeat(55);
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -112,4 +122,65 @@ test('🔴 the live cap is computed from the rows: one added row at 274,921, 2 e
   expect(capLiveHtml(cap)).toContain('25% headroom');
   expect(capLiveHtml(undefined)).toContain('No cap yet');
   expect(capLiveHtml(undefined)).not.toContain('cap-live-xlm');
+});
+
+describe('30-day spend and how long the cap lasts (CEF and fatih, 28 Nov)', () => {
+  test('🔴 per 30 days defaults to the spend plus a month at this cadence', () => {
+    // fatih: 274,921 rent → 500,000 per job; every 10,000 ledgers → 52 extends; spent 13,390,160.
+    const b = defaultBudget(274_921n, 2n, 100_000n, 1_000_000n, {
+      gapLedgers: 10_000,
+      spent30Stroops: 13_390_160n,
+    })!;
+    expect(b.perJobMaxStroops).toBe(500_000n);
+    expect(b.per30DaysMaxStroops).toBe(39_400_000n);
+    // Spend unknown: a month of extends alone, never "spend 0" said aloud.
+    const unknown = defaultBudget(274_921n, 2n, 100_000n, 1_000_000n, {
+      gapLedgers: 10_000,
+      spent30Stroops: undefined,
+    })!;
+    expect(unknown.per30DaysMaxStroops).toBe(26_000_000n);
+  });
+  test('🔴 a budget at or below what was spent is a prompt, and blocks', () => {
+    // 0.48 XLM against 1.34 XLM spent.
+    const html = spentHtml(4_800_000n, 500_000n, 13_390_160n, 0);
+    expect(html).toContain('class="prompt"');
+    expect(html).toContain('1.3390160 XLM spent in the last 30 days');
+    expect(html).toContain('data-auto-use-suggested-30="0"');
+    expect(per30Short(4_800_000n, 500_000n, 13_390_160n)).toBe(true);
+    expect(per30Short(40_000_000n, 500_000n, 13_390_160n)).toBe(false);
+    expect(per30Short(1n, 500_000n, undefined)).toBe(false);
+    expect(spentHtml(1n, 1n, undefined, 0)).toContain('not known here');
+    expect(spentHtml(40_000_000n, 500_000n, 13_390_160n, 0)).not.toContain('class="prompt"');
+  });
+  test('the cadence line counts only what is left after the spend', () => {
+    expect(per30CoverageText(40_000_000n, 500_000n, 10_000, 20_000, 13_390_160n)).toContain(
+      'Covers 30 days',
+    );
+    expect(per30CoverageText(14_390_160n, 500_000n, 10_000, 20_000, 13_390_160n)).toContain(
+      '2 of about 52 extends',
+    );
+  });
+  test('🔴 the cap says how long it lasts, flagged under 30 days', () => {
+    const rows = [{ thresholdLedgers: 10_000, extendToLedgers: 20_000 }];
+    // 10 extends × 10,000 ledgers × 5 s ≈ 5.8 days.
+    expect(capLastsHtml(rows, 10n)).toContain('about 5.8 days');
+    expect(capLastsHtml(rows, 10n)).toContain('runs out within 30 days');
+    expect(capLastsHtml(rows, 60n)).not.toContain('runs out');
+    expect(capLastsHtml([], 10n)).toBe('');
+  });
+});
+
+test('🔴 the stepper reaches 30 and up to 100 (fatih, 28 Nov: 10 was the max)', () => {
+  let n = 2;
+  let clicks = 0;
+  while (n < 30) {
+    n = stepExtends(n, 1);
+    clicks += 1;
+  }
+  expect(n).toBe(30);
+  expect(clicks).toBe(12);
+  expect(stepExtends(100, 1)).toBe(100);
+  expect(stepExtends(15, -1)).toBe(10);
+  expect(stepExtends(10, -1)).toBe(9);
+  expect(stepExtends(1, -1)).toBe(1);
 });

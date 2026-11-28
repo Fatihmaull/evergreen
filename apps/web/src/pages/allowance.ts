@@ -71,7 +71,11 @@ import {
   budgetFigure,
   budgetFloorStroops,
   BUDGET_HEADROOM_PERCENT,
+  capLastsHtml,
+  stepExtends,
   capLiveHtml,
+  per30Short,
+  spentHtml,
   capWithHeadroom,
   budgetLowHtml,
   parseBudgetXlm,
@@ -387,7 +391,13 @@ function syncSignControls(): void {
 
 /** Beside the stepper: the cap in XLM at display size, exact, stroops under it (spec F). */
 function showCapLive(): void {
-  $('cap-live').innerHTML = capLiveHtml(cap);
+  $('cap-live').innerHTML = capLiveHtml(
+    cap,
+    capLastsHtml(
+      rows.filter((r) => r.checked && rowUsable(r)),
+      extendsToCover(),
+    ),
+  );
 }
 
 function afterEstimate(): void {
@@ -515,7 +525,7 @@ $('hosted-actions')
       const field = $<HTMLInputElement>('hosted-actions');
       const now = Number(field.value);
       const base = Number.isInteger(now) && now >= 1 ? now : 2;
-      const next = Math.min(10, Math.max(1, base + Number(b.dataset.step)));
+      const next = stepExtends(base, Number(b.dataset.step) === 1 ? 1 : -1);
       field.value = String(next);
       $('hosted-actions-view').textContent = `${next} ${next === 1 ? 'extend' : 'extends'}`;
       field.dispatchEvent(new Event('input'));
@@ -587,7 +597,20 @@ function syncAutopilotStep(): void {
     // Added by ID: not on the watchlist, so autopilot has no row to turn on.
     const rent = rowRentStroops(r);
     if (!r.checked || r.added === true || !rowUsable(r) || rent === undefined) return;
-    const budget = defaultBudget(rent, actions, ALLOWANCE_RETRY_MARGIN_STROOPS, cap?.amountStroops);
+    // Sent whether autopilot is on or off (API #700): the engine counts it either way.
+    const spent = r.item.autopilot.spent30dStroops;
+    const spent30Stroops =
+      typeof spent === 'string' && /^\d+$/.test(spent) ? BigInt(spent) : undefined;
+    const budget = defaultBudget(
+      rent,
+      actions,
+      ALLOWANCE_RETRY_MARGIN_STROOPS,
+      cap?.amountStroops,
+      {
+        gapLedgers: r.extendToLedgers! - r.thresholdLedgers!,
+        spent30Stroops,
+      },
+    );
     if (budget === undefined) return;
     next.push({
       capIndex,
@@ -599,6 +622,7 @@ function syncAutopilotStep(): void {
         extendToLedgers: r.extendToLedgers!,
         ...budget,
         floorStroops: budgetFloorStroops(rent),
+        ...(spent30Stroops === undefined ? {} : { spent30Stroops }),
       },
     });
   });
@@ -626,7 +650,14 @@ function perJobAt(index: number): bigint | undefined {
 function syncAutopilotButton(): void {
   const low = autopilotRows.some((e, index) => {
     const perJob = perJobAt(index);
-    return perJob !== undefined && perJob < e.row.floorStroops;
+    const per30 = parseBudgetXlm(
+      $('autopilot-rows').querySelector<HTMLInputElement>(`input[data-auto-per-30="${index}"]`)
+        ?.value ?? '',
+    );
+    return (
+      (perJob !== undefined && perJob < e.row.floorStroops) ||
+      per30Short(per30, perJob, e.row.spent30Stroops)
+    );
   });
   $<HTMLButtonElement>('autopilot-button').disabled = low;
 }
@@ -703,7 +734,16 @@ $('autopilot-rows').addEventListener('input', (ev) => {
       parseBudgetXlm(perJob),
       entry.row.thresholdLedgers,
       entry.row.extendToLedgers,
+      entry.row.spent30Stroops,
     );
+    const spentBox = tr.querySelector<HTMLElement>('[data-auto-spent]');
+    if (spentBox)
+      spentBox.innerHTML = spentHtml(
+        parseBudgetXlm(per30),
+        parseBudgetXlm(perJob),
+        entry.row.spent30Stroops,
+        Number(tr.dataset.autoIndex),
+      );
   }
   syncAutopilotButton();
 });
@@ -711,14 +751,16 @@ $('autopilot-rows').addEventListener('input', (ev) => {
 /** `Use suggested amount`: the default per-job budget, back in the field (spec F). */
 $('autopilot-rows').addEventListener('click', (ev) => {
   const t = ev.target;
-  if (!(t instanceof HTMLButtonElement) || t.dataset.autoUseSuggested === undefined) return;
-  const index = Number(t.dataset.autoUseSuggested);
+  if (!(t instanceof HTMLButtonElement)) return;
+  const per30 = t.dataset.autoUseSuggested30 !== undefined;
+  if (t.dataset.autoUseSuggested === undefined && !per30) return;
+  const index = Number(per30 ? t.dataset.autoUseSuggested30 : t.dataset.autoUseSuggested);
   const entry = autopilotRows[index];
   const field = $('autopilot-rows').querySelector<HTMLInputElement>(
-    `input[data-auto-per-job="${index}"]`,
+    `input[data-auto-${per30 ? 'per-30' : 'per-job'}="${index}"]`,
   );
   if (entry === undefined || field === null) return;
-  field.value = xlmValue(entry.row.perJobMaxStroops);
+  field.value = xlmValue(per30 ? entry.row.per30DaysMaxStroops : entry.row.perJobMaxStroops);
   field.dispatchEvent(new Event('input', { bubbles: true }));
   field.focus();
 });
