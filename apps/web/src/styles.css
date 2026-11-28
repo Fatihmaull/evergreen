@@ -4105,6 +4105,10 @@ dialog.extend-now .kv .total {
   font-size: 12px;
   color: var(--ink-2);
 }
+.cap-short {
+  color: var(--ink);
+  font-weight: 500;
+}
 
 body.contract-hub .with-panel,
 body.contract-hub.panel-open .with-panel {

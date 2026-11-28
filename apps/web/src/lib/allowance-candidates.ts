@@ -12,7 +12,7 @@
  */
 import { needsAction } from '../../../../packages/core/src/index';
 import type { ContractRent } from './allowance-cap';
-import { esc, formatCount, short } from './format';
+import { esc, exactXlm, formatCount, short } from './format';
 import type { WatchItem } from './watchlist-view';
 
 /**
@@ -175,7 +175,7 @@ function rentCell(rent: RentState): string {
     case 'simulating':
       return '<span class="small muted">simulating…</span>';
     case 'ok':
-      return `<span class="mono">${esc(formatCount(Number(rent.stroops)))} stroops</span><br /><span class="small muted">simulated at ledger <span class="mono">${esc(formatCount(rent.atLedger))}</span></span>`;
+      return `<span class="mono">${esc(exactXlm(rent.stroops).xlm)}</span><br /><span class="small muted mono">${esc(formatCount(Number(rent.stroops)))} stroops</span><br /><span class="small muted">simulated at ledger <span class="mono">${esc(formatCount(rent.atLedger))}</span></span>`;
     case 'partial':
       return `<span class="small">Rent could only be simulated for part of this contract (${rent.excluded} entr${rent.excluded === 1 ? 'y' : 'ies'} left out), so it is left out of the cap.</span>`;
     case 'failed':
@@ -203,7 +203,7 @@ export function rowUsable(row: CapRow): boolean {
  * typed in another row keeps its value and its focus (DES review, #651).
  * `cover` is the row's coverage sentence (`coverageSentence`), when there is one.
  */
-export function rowRentHtml(row: CapRow, cover?: string): string {
+export function rowRentHtml(row: CapRow, cover?: string, warning = ''): string {
   const problem = settingsProblem(row);
   if (problem !== undefined)
     return `<span class="small">${esc(problem)} This contract is left out of the cap.</span>`;
@@ -224,7 +224,7 @@ export function rowRentHtml(row: CapRow, cover?: string): string {
           : ''
       }</span>`;
   }
-  return `${rentCell(row.rent)}${line}`;
+  return `${rentCell(row.rent)}${line}${warning}`;
 }
 
 /**
