@@ -665,3 +665,21 @@ export function staleSettingsProblem(
     fresh.extendToLedgers !== sent.extendToLedgers
   );
 }
+
+/**
+ * Under a row's rent: when one extend at this Extend to costs more than the
+ * allowance on chain, say so before anything is signed (fatih, 28 Nov: Extend
+ * to 5,000,000 is about 4.7 XLM an extend against a 0.48 XLM allowance).
+ */
+export function costWarningHtml(
+  rentStroops: bigint | undefined,
+  retryMarginStroops: bigint | undefined,
+  allowanceStroops: bigint | undefined,
+): string {
+  if (rentStroops === undefined || allowanceStroops === undefined) return '';
+  const pull = budgetFloorStroops(rentStroops) + (retryMarginStroops ?? 0n);
+  if (pull <= allowanceStroops) return '';
+  return promptHtml(
+    `One extend at this Extend to pulls about ${exactXlm(pull).xlm}, more than your allowance of ${exactXlm(allowanceStroops).xlm}. Lower Extend to, or sign the larger cap in step 3.`,
+  );
+}

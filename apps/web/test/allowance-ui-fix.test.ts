@@ -21,6 +21,7 @@ import {
   capLastsHtml,
   capLiveHtml,
   capWithHeadroom,
+  costWarningHtml,
   defaultBudget,
   per30CoverageText,
   per30Short,
@@ -193,4 +194,15 @@ test('🔴 Turn on refuses a row whose Extend to changed after its budgets were 
   expect(staleSettingsProblem({ ...ok, extendToLedgers: 3_110_000 }, sent)).toBe(true);
   expect(staleSettingsProblem({ ...ok, rent: { kind: 'simulating' } }, sent)).toBe(true);
   expect(staleSettingsProblem(undefined, sent)).toBe(true);
+});
+
+test('🔴 a row whose one extend costs more than the allowance says so (fatih, 28 Nov)', () => {
+  // About 4.7 XLM an extend against a 0.48 XLM allowance.
+  const html = costWarningHtml(47_000_000n, 100_000n, 4_800_000n);
+  expect(html).toContain('class="prompt"');
+  expect(html).toContain('more than your allowance of 0.4800000 XLM');
+  expect(costWarningHtml(274_921n, 100_000n, 4_800_000n)).toBe('');
+  expect(costWarningHtml(47_000_000n, 100_000n, undefined)).toBe('');
+  const row = { ...addedRow(ID), rent: { kind: 'ok', stroops: 274_921n, atLedger: 1 } } as const;
+  expect(rowRentHtml(row)).toMatch(/0\.0274921 XLM[\s\S]*274,921 stroops/);
 });

@@ -72,6 +72,7 @@ import {
   budgetFloorStroops,
   BUDGET_HEADROOM_PERCENT,
   STALE_SETTINGS_TEXT,
+  costWarningHtml,
   capLastsHtml,
   staleSettingsProblem,
   stepExtends,
@@ -296,7 +297,15 @@ function refreshRow(index: number): void {
   const cell = tr.querySelector<HTMLElement>('[data-cap-rent]');
   const ends = observedAtLedger === undefined ? undefined : liveUntilFor(observedAtLedger);
   if (cell !== null)
-    cell.innerHTML = rowRentHtml(row, coverageSentence(row, extendsToCover(), ends));
+    cell.innerHTML = rowRentHtml(
+      row,
+      coverageSentence(row, extendsToCover(), ends),
+      costWarningHtml(
+        rowRentStroops(row),
+        ALLOWANCE_RETRY_MARGIN_STROOPS,
+        currentAmountStroops === undefined ? undefined : BigInt(currentAmountStroops),
+      ),
+    );
   const box = tr.querySelector<HTMLInputElement>('input[data-cap-row]');
   if (box !== null) {
     const usable = rowUsable(row);
