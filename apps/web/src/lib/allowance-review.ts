@@ -17,7 +17,7 @@ import {
   stroopsToXlm,
 } from '../../../../packages/core/src/index';
 import { nativeSac, type ReadResult } from './allowance';
-import type { CapEstimate } from './allowance-cap';
+import { estimateAllowanceCap, type CapEstimate, type ContractRent } from './allowance-cap';
 import { promptHtml, settingsProblem, type CapRow } from './allowance-candidates';
 import type { AllowanceHistory } from './allowance-status';
 import { SPENDER_UNSET_TEXT } from './allowance-view';
@@ -261,6 +261,28 @@ export const BUDGET_HEADROOM_PERCENT = 25n;
 const BUDGET_STEP_STROOPS = 100_000n;
 export const BUDGET_HEADROOM_TEXT = `Includes ${BUDGET_HEADROOM_PERCENT}% headroom in case rent rises.`;
 
+/** Today's rent plus the headroom, rounded up to a whole stroop. */
+export const withHeadroomStroops = (rent: bigint): bigint =>
+  (rent * (100n + BUDGET_HEADROOM_PERCENT) + 99n) / 100n;
+
+/**
+ * The cap, sized from the same per-extend figure as the per-job budget: rent
+ * plus headroom, fee and margin, per extend (DES, 28 Nov). Without it the
+ * second extend runs out of cap when rent rises, though the budget allows it.
+ */
+export function capWithHeadroom(
+  contracts: readonly ContractRent[],
+  retryMarginStroops: bigint | undefined,
+): CapEstimate {
+  return estimateAllowanceCap(
+    contracts.map((c) => ({
+      ...c,
+      simulatedRentStroops: withHeadroomStroops(c.simulatedRentStroops),
+    })),
+    retryMarginStroops,
+  );
+}
+
 const roundUp = (n: bigint, step: bigint): bigint => ((n + step - 1n) / step) * step;
 
 /** Today's rent plus the fee on it: a per-job budget below this fails the next extend. */
@@ -280,8 +302,10 @@ export function defaultBudget(
   retryMarginStroops: bigint | undefined,
   capStroops: bigint | undefined,
 ): { readonly perJobMaxStroops: bigint; readonly per30DaysMaxStroops: bigint } | undefined {
-  const withHeadroom = (rentStroops * (100n + BUDGET_HEADROOM_PERCENT) + 99n) / 100n;
-  const pull = pullAmountStroops({ simulatedRentStroops: withHeadroom, retryMarginStroops });
+  const pull = pullAmountStroops({
+    simulatedRentStroops: withHeadroomStroops(rentStroops),
+    retryMarginStroops,
+  });
   if (pull === undefined || capStroops === undefined) return undefined;
   const perJob = roundUp(pull.totalStroops, BUDGET_STEP_STROOPS);
   const wanted = perJob * extendsToCover;
@@ -519,5 +543,5 @@ export function capLiveHtml(cap: CapEstimate | undefined): string {
   if (amount === undefined)
     return '<span class="small muted">No cap yet. Choose or add a contract.</span>';
   const exact = exactXlm(amount);
-  return `<span class="cap-live-xlm">Cap ${esc(exact.xlm)}</span><span class="cap-live-stroops mono">${esc(exact.stroops)}</span>`;
+  return `<span class="cap-live-xlm">Cap ${esc(exact.xlm)}</span><span class="cap-live-stroops mono">${esc(exact.stroops)}</span><span class="small muted">${esc(BUDGET_HEADROOM_TEXT)}</span>`;
 }

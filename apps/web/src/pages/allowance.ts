@@ -56,7 +56,6 @@ import {
 } from '../lib/allowance-summary';
 import {
   ALLOWANCE_RETRY_MARGIN_STROOPS,
-  estimateAllowanceCap,
   maxLiveUntilLedger,
   parseHostedActions,
   refusalForApprove,
@@ -71,7 +70,9 @@ import {
   liveCovers,
   budgetFigure,
   budgetFloorStroops,
+  BUDGET_HEADROOM_PERCENT,
   capLiveHtml,
+  capWithHeadroom,
   budgetLowHtml,
   parseBudgetXlm,
   per30CoverageText,
@@ -367,8 +368,9 @@ function estimate(): void {
     afterEstimate();
     return;
   }
-  cap = estimateAllowanceCap(contracts, ALLOWANCE_RETRY_MARGIN_STROOPS);
-  result.innerHTML = capHtml(cap);
+  cap = capWithHeadroom(contracts, ALLOWANCE_RETRY_MARGIN_STROOPS);
+  // The rent lines below are the simulated rent plus headroom, so they read higher than the rows.
+  result.innerHTML = `${capHtml(cap)}<p class="small muted">Rent below includes ${BUDGET_HEADROOM_PERCENT}% headroom on the simulated rent in the rows above.</p>`;
   afterEstimate();
 }
 
