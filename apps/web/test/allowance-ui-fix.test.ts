@@ -26,6 +26,7 @@ import {
   per30Short,
   signBlockHtml,
   spentHtml,
+  staleSettingsProblem,
   stepExtends,
 } from '../src/lib/allowance-review';
 
@@ -183,4 +184,13 @@ test('🔴 the stepper reaches 30 and up to 100 (fatih, 28 Nov: 10 was the max)'
   expect(stepExtends(15, -1)).toBe(10);
   expect(stepExtends(10, -1)).toBe(9);
   expect(stepExtends(1, -1)).toBe(1);
+});
+
+test('🔴 Turn on refuses a row whose Extend to changed after its budgets were set (CEF, 28 Nov)', () => {
+  const sent = { thresholdLedgers: 3_100_000, extendToLedgers: 5_000_000 };
+  const ok = { thresholdLedgers: 3_100_000, extendToLedgers: 5_000_000, rent: { kind: 'ok' } };
+  expect(staleSettingsProblem(ok, sent)).toBe(false);
+  expect(staleSettingsProblem({ ...ok, extendToLedgers: 3_110_000 }, sent)).toBe(true);
+  expect(staleSettingsProblem({ ...ok, rent: { kind: 'simulating' } }, sent)).toBe(true);
+  expect(staleSettingsProblem(undefined, sent)).toBe(true);
 });

@@ -639,3 +639,29 @@ export function capLiveHtml(cap: CapEstimate | undefined, lasts = ''): string {
   const exact = exactXlm(amount);
   return `<span class="cap-live-xlm">Cap ${esc(exact.xlm)}</span><span class="cap-live-stroops mono">${esc(exact.stroops)}</span><span class="small muted">${esc(BUDGET_HEADROOM_TEXT)}</span>${lasts}`;
 }
+
+export const STALE_SETTINGS_TEXT =
+  'Act below or Extend to changed after these budgets were set, so nothing was saved for this contract. Check the row, then press Turn on again.';
+
+/**
+ * Whether step 2's row no longer matches the step D row about to be sent:
+ * changed settings, or a rent still being read. Sending then would save
+ * values the person no longer sees (CEF, 28 Nov).
+ */
+export function staleSettingsProblem(
+  fresh:
+    | {
+        readonly thresholdLedgers: number | undefined;
+        readonly extendToLedgers: number | undefined;
+        readonly rent: { readonly kind: string };
+      }
+    | undefined,
+  sent: { readonly thresholdLedgers: number; readonly extendToLedgers: number },
+): boolean {
+  return (
+    fresh === undefined ||
+    fresh.rent.kind === 'simulating' ||
+    fresh.thresholdLedgers !== sent.thresholdLedgers ||
+    fresh.extendToLedgers !== sent.extendToLedgers
+  );
+}

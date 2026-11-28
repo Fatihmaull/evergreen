@@ -71,7 +71,9 @@ import {
   budgetFigure,
   budgetFloorStroops,
   BUDGET_HEADROOM_PERCENT,
+  STALE_SETTINGS_TEXT,
   capLastsHtml,
+  staleSettingsProblem,
   stepExtends,
   capLiveHtml,
   per30Short,
@@ -331,6 +333,10 @@ async function simulate(index: number): Promise<void> {
   rows[index] = { ...row, rent: { kind: 'simulating' } };
   const id = row.item.contractId;
   refreshRow(index);
+  // At once, not after the read: step D must not keep the old Extend to while the
+  // new one is priced. A blur's change and the click on Turn on land in one tick,
+  // and the click used to send the stale row (CEF, 28 Nov: 5,000,000 saved, 3,110,000 shown).
+  estimate();
   let rent: CapRow['rent'];
   try {
     if (!scans.has(id)) {
@@ -679,8 +685,9 @@ $('autopilot-button').addEventListener('click', async () => {
     const per30 = parseBudgetXlm(
       tr?.querySelector<HTMLInputElement>(`input[data-auto-per-30]`)?.value ?? '',
     );
-    const problem =
-      perJob !== undefined && perJob < entry.row.floorStroops
+    const problem = staleSettingsProblem(rows[entry.capIndex], entry.row)
+      ? STALE_SETTINGS_TEXT
+      : perJob !== undefined && perJob < entry.row.floorStroops
         ? "The per-job budget is below today's rent and fee, so the next extend would fail."
         : budgetProblem(perJob, per30);
     if (problem !== undefined || perJob === undefined || per30 === undefined) {
