@@ -20,7 +20,7 @@
  * what was signed, or reads a live allowance at least the cap. Both need the
  * spender, which only a testnet build has.
  */
-import { esc, exactXlm, short } from '../lib/format';
+import { esc, short } from '../lib/format';
 import { apiRequest } from '../lib/api';
 import { ENGINE_SPENDER, readAllowance, type ReadResult } from '../lib/allowance';
 import {
@@ -71,8 +71,10 @@ import {
   liveCovers,
   budgetFigure,
   budgetFloorStroops,
+  capLiveHtml,
   budgetLowHtml,
   parseBudgetXlm,
+  per30CoverageText,
   xlmValue,
   readBack,
   readBackHtml,
@@ -383,13 +385,7 @@ function syncSignControls(): void {
 
 /** Beside the stepper: the cap in XLM at display size, exact, stroops under it (spec F). */
 function showCapLive(): void {
-  const amount = cap?.amountStroops;
-  $('cap-live').innerHTML =
-    amount === undefined
-      ? '<span class="cap-live-xlm">Cap not set yet</span>'
-      : `<span class="cap-live-xlm">Cap ${esc(exactXlm(amount).xlm)}</span><span class="cap-live-stroops mono">${esc(
-          exactXlm(amount).stroops,
-        )}</span>`;
+  $('cap-live').innerHTML = capLiveHtml(cap);
 }
 
 function afterEstimate(): void {
@@ -693,6 +689,19 @@ $('autopilot-rows').addEventListener('input', (ev) => {
     const low = field.parentElement?.querySelector<HTMLElement>('[data-auto-low]');
     if (entry !== undefined && low)
       low.innerHTML = budgetLowHtml(parseBudgetXlm(field.value), entry.row.floorStroops, index);
+  }
+  const tr = field.closest<HTMLElement>('tr[data-auto-index]');
+  const entry = autopilotRows[Number(tr?.dataset.autoIndex)];
+  const cadence = tr?.querySelector<HTMLElement>('[data-auto-cadence]');
+  if (entry !== undefined && tr && cadence) {
+    const per30 = tr.querySelector<HTMLInputElement>('input[data-auto-per-30]')?.value ?? '';
+    const perJob = tr.querySelector<HTMLInputElement>('input[data-auto-per-job]')?.value ?? '';
+    cadence.textContent = per30CoverageText(
+      parseBudgetXlm(per30),
+      parseBudgetXlm(perJob),
+      entry.row.thresholdLedgers,
+      entry.row.extendToLedgers,
+    );
   }
   syncAutopilotButton();
 });

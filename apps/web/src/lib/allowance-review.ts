@@ -289,6 +289,31 @@ export function defaultBudget(
   return { perJobMaxStroops: perJob, per30DaysMaxStroops: per30 < perJob ? perJob : per30 };
 }
 
+/**
+ * How long a per-30-days budget lasts at this row's cadence (CEF, 28 Nov): one
+ * extend adds about extendTo − actBelow ledgers, so jobs come that often. Said
+ * as a check, not a silent default: fatih's 1.2M per 30 days covered about 1.5
+ * days. Empty when the figures are not usable.
+ */
+export function per30CoverageText(
+  per30: bigint | undefined,
+  perJob: bigint | undefined,
+  thresholdLedgers: number,
+  extendToLedgers: number,
+): string {
+  const gap = extendToLedgers - thresholdLedgers;
+  if (per30 === undefined || perJob === undefined || perJob <= 0n || gap <= 0) return '';
+  const monthLedgers = Math.round((30 * 86_400) / SECONDS_PER_LEDGER);
+  const needed = Math.max(1, Math.ceil(monthLedgers / gap));
+  const jobs = Number(per30 / perJob);
+  if (jobs >= needed)
+    return `Covers 30 days at this cadence (about ${formatCount(needed)} extends).`;
+  const days = (jobs * gap * SECONDS_PER_LEDGER) / 86_400;
+  const said =
+    days < 1 ? 'less than a day' : `about ${days < 10 ? days.toFixed(1) : Math.floor(days)} days`;
+  return `Covers ${said} at this cadence: ${formatCount(jobs)} of about ${formatCount(needed)} extends in 30 days.`;
+}
+
 /** A budget typed in XLM, as whole stroops; undefined when it is not an amount. */
 export function parseBudgetXlm(text: string): bigint | undefined {
   const parsed = parseXlmAmount(text);
@@ -368,7 +393,7 @@ export function autopilotRowsHtml(rows: readonly AutopilotRow[]): string {
             <td class="mono" data-label="Act below">${esc(formatCount(r.thresholdLedgers))}</td>
             <td class="mono" data-label="Extend to">${esc(formatCount(r.extendToLedgers))}</td>
             <td data-label="Per-job budget, XLM"><input class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="10" data-auto-per-job="${index}" aria-label="Per-job budget in XLM, ${esc(who)}" value="${esc(xlmValue(r.perJobMaxStroops))}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.perJobMaxStroops))}</span><br /><span class="small muted">${esc(BUDGET_HEADROOM_TEXT)}</span><div data-auto-low>${budgetLowHtml(r.perJobMaxStroops, r.floorStroops, index)}</div></td>
-            <td data-label="Per 30 days, XLM"><input class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="10" data-auto-per-30="${index}" aria-label="Per 30 days in XLM, ${esc(who)}" value="${esc(xlmValue(r.per30DaysMaxStroops))}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.per30DaysMaxStroops))}</span></td>
+            <td data-label="Per 30 days, XLM"><input class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="10" data-auto-per-30="${index}" aria-label="Per 30 days in XLM, ${esc(who)}" value="${esc(xlmValue(r.per30DaysMaxStroops))}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.per30DaysMaxStroops))}</span><br /><span class="small" data-auto-cadence>${esc(per30CoverageText(r.per30DaysMaxStroops, r.perJobMaxStroops, r.thresholdLedgers, r.extendToLedgers))}</span></td>
           </tr>`;
         })
         .join('')}</tbody></table></div>`;
@@ -483,4 +508,16 @@ export function signBlockHtml(s: {
       'The allowance has not been read yet, so its expiry ledger is not known. Reload the page in a moment.',
     );
   return '';
+}
+
+/**
+ * Beside the stepper: the cap computed from the chosen rows, in XLM at display
+ * size and exact, stroops under it (DES spec F). Empty is said quietly.
+ */
+export function capLiveHtml(cap: CapEstimate | undefined): string {
+  const amount = cap?.amountStroops;
+  if (amount === undefined)
+    return '<span class="small muted">No cap yet. Choose or add a contract.</span>';
+  const exact = exactXlm(amount);
+  return `<span class="cap-live-xlm">Cap ${esc(exact.xlm)}</span><span class="cap-live-stroops mono">${esc(exact.stroops)}</span>`;
 }

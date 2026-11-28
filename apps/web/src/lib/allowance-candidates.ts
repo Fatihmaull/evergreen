@@ -215,14 +215,14 @@ export function rowRentHtml(row: CapRow, cover?: string): string {
     const id = row.item.contractId;
     const typed = row.manualText ?? '';
     const bad = typed.trim() !== '' && manualRentStroops(row) === undefined;
-    return `<span class="small">Rent could not be simulated for this contract.</span>
+    return `<span class="manual-rent"><span class="small">Rent could not be simulated for this contract.</span>
       <label class="field-label" for="cap-manual-${esc(id)}">Rent per extend</label>
       <span class="suffixed"><input id="cap-manual-${esc(id)}" class="mono" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" size="12" data-cap-manual="${esc(id)}" value="${esc(typed)}" /><span class="suffix">stroops</span></span>
       <span class="small muted">Copy "Rent for one extend" from <a href="/dashboard/scanner/?id=${encodeURIComponent(id)}">Scanner</a>.</span>${
         bad
           ? '<span class="small field-error" data-cap-manual-error>Enter a whole number of stroops above zero.</span>'
           : ''
-      }`;
+      }</span>`;
   }
   return `${rentCell(row.rent)}${line}`;
 }

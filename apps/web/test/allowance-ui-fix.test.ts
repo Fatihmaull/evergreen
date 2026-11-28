@@ -17,7 +17,8 @@ import {
   rowRentHtml,
   rowUsable,
 } from '../src/lib/allowance-candidates';
-import { signBlockHtml } from '../src/lib/allowance-review';
+import { estimateAllowanceCap } from '../src/lib/allowance-cap';
+import { capLiveHtml, signBlockHtml } from '../src/lib/allowance-review';
 
 const ID = 'C' + 'A'.repeat(55);
 const ROOT = fileURLToPath(new URL('../../../', import.meta.url));
@@ -99,4 +100,15 @@ describe('why Sign is grey', () => {
     expect(wait).not.toContain('class="prompt"');
     expect(signBlockHtml(all)).toBe('');
   });
+});
+
+test('🔴 the live cap is computed from the rows: one added row at 274,921, 2 extends', () => {
+  const row = { ...addedRow(ID), rent: { kind: 'ok', stroops: 274_921n, atLedger: 1 } } as const;
+  const cap = estimateAllowanceCap(capContracts([row], 2n), 100_000n);
+  // 2 × (274,921 rent + 25,000 fee + 100,000 margin) = 799,842 (DES QA, 28 Nov).
+  expect(cap.amountStroops).toBe(799_842n);
+  expect(capLiveHtml(cap)).toContain('Cap 0.0799842 XLM');
+  expect(capLiveHtml(cap)).toContain('799,842 stroops');
+  expect(capLiveHtml(undefined)).toContain('No cap yet');
+  expect(capLiveHtml(undefined)).not.toContain('cap-live-xlm');
 });

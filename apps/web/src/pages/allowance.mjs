@@ -57,7 +57,7 @@ export function render() {
       <div class="cap-line">
         <div class="stepper" role="group" aria-labelledby="hosted-actions-label"><button type="button" class="secondary" data-step="-1" aria-label="One extend fewer">−</button><output id="hosted-actions-view" aria-live="polite">2 extends</output><button type="button" class="secondary" data-step="1" aria-label="One extend more">+</button></div>
         <input id="hosted-actions" type="hidden" value="2" />
-        <div id="cap-live" class="cap-live" aria-live="polite"><span class="cap-live-xlm">Cap not set yet</span></div>
+        <div id="cap-live" class="cap-live" aria-live="polite"><span class="small muted">No cap yet. Choose or add a contract.</span></div>
       </div>
       <p class="small muted">The cap pays for this many extends of each chosen contract.</p>
       <div id="estimate-result" aria-live="polite"></div>

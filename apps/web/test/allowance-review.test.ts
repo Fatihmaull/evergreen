@@ -20,6 +20,7 @@ import {
   liveCovers,
   parseBudgetXlm,
   parseStroops,
+  per30CoverageText,
   readBack,
   readBackHtml,
   reviewPanelHtml,
@@ -244,6 +245,15 @@ describe('step D', () => {
     expect(budgetLowHtml(299_921n, 299_921n, 0)).toBe('');
     expect(parseBudgetXlm('0.5')).toBe(5_000_000n);
     expect(parseBudgetXlm('abc')).toBeUndefined();
+  });
+
+  test("🔴 per 30 days says how long it lasts at the row's cadence (CEF, 28 Nov)", () => {
+    // fatih: extend every 10,000 ledgers ≈ 52 extends in 30 days; 1.2M at 400k per job is 3.
+    const short = per30CoverageText(1_200_000n, 400_000n, 10_000, 20_000);
+    expect(short).toContain('3 of about 52 extends');
+    expect(short).toContain('about 1.7 days');
+    expect(per30CoverageText(30_000_000n, 500_000n, 10_000, 20_000)).toContain('Covers 30 days');
+    expect(per30CoverageText(undefined, 1n, 1, 2)).toBe('');
   });
 
   test('each budget field leads with XLM, stroops under it', () => {
