@@ -89,3 +89,26 @@ export function exactXlm(stroops: string | bigint): { xlm: string; stroops: stri
     stroops: `${formatCount(BigInt(text))} ${text === '1' ? 'stroop' : 'stroops'}`,
   };
 }
+
+const STROOPS_PER_XLM = 10_000_000n;
+
+export type AmountParse = { ok: true; stroops: bigint } | { ok: false; reason: string };
+
+/**
+ * An amount the user typed, in XLM, as whole stroops. Exact: at most seven
+ * decimals, no rounding, no exponent, no sign, never zero.
+ */
+export function parseXlmAmount(input: string): AmountParse {
+  const text = input.trim();
+  if (text === '') return { ok: false, reason: 'Enter an amount in XLM.' };
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(text);
+  if (m === null)
+    return { ok: false, reason: 'Use digits and at most one decimal point, e.g. 5 or 2.5.' };
+  const frac = m[2] ?? '';
+  if (frac.length > 7) return { ok: false, reason: 'XLM has at most 7 decimal places.' };
+  const stroops = BigInt(m[1] ?? '0') * STROOPS_PER_XLM + BigInt(frac.padEnd(7, '0') || '0');
+  if (stroops === 0n) return { ok: false, reason: 'The amount must be more than zero.' };
+  // i128 holds far more than exists; a cap here only rejects nonsense input.
+  if (stroops > 2n ** 63n - 1n) return { ok: false, reason: 'That amount is too large.' };
+  return { ok: true, stroops };
+}
