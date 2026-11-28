@@ -301,6 +301,12 @@ export function defaultBudget(
   extendsToCover: bigint,
   retryMarginStroops: bigint | undefined,
   capStroops: bigint | undefined,
+  /**
+   * The row's cadence and what it already spent (CEF, 28 Nov): when given,
+   * per 30 days is the spend plus a month of extends at this cadence, since
+   * the engine subtracts the spend before it lets a job run.
+   */
+  cadence?: { readonly gapLedgers: number; readonly spent30Stroops: bigint | undefined },
 ): { readonly perJobMaxStroops: bigint; readonly per30DaysMaxStroops: bigint } | undefined {
   const pull = pullAmountStroops({
     simulatedRentStroops: withHeadroomStroops(rentStroops),
@@ -308,6 +314,11 @@ export function defaultBudget(
   });
   if (pull === undefined || capStroops === undefined) return undefined;
   const perJob = roundUp(pull.totalStroops, BUDGET_STEP_STROOPS);
+  if (cadence !== undefined && cadence.gapLedgers > 0) {
+    const month =
+      (cadence.spent30Stroops ?? 0n) + perJob * BigInt(extendsPerMonth(cadence.gapLedgers));
+    return { perJobMaxStroops: perJob, per30DaysMaxStroops: roundUp(month, BUDGET_STEP_STROOPS) };
+  }
   const wanted = perJob * extendsToCover;
   const per30 = wanted > capStroops ? capStroops : wanted;
   return { perJobMaxStroops: perJob, per30DaysMaxStroops: per30 < perJob ? perJob : per30 };
@@ -324,18 +335,99 @@ export function per30CoverageText(
   perJob: bigint | undefined,
   thresholdLedgers: number,
   extendToLedgers: number,
+  /** Already spent in the window: only what is left pays for jobs. */
+  spent30: bigint = 0n,
 ): string {
   const gap = extendToLedgers - thresholdLedgers;
   if (per30 === undefined || perJob === undefined || perJob <= 0n || gap <= 0) return '';
   const monthLedgers = Math.round((30 * 86_400) / SECONDS_PER_LEDGER);
   const needed = Math.max(1, Math.ceil(monthLedgers / gap));
-  const jobs = Number(per30 / perJob);
+  const left = per30 > spent30 ? per30 - spent30 : 0n;
+  const jobs = Number(left / perJob);
   if (jobs >= needed)
     return `Covers 30 days at this cadence (about ${formatCount(needed)} extends).`;
   const days = (jobs * gap * SECONDS_PER_LEDGER) / 86_400;
   const said =
     days < 1 ? 'less than a day' : `about ${days < 10 ? days.toFixed(1) : Math.floor(days)} days`;
   return `Covers ${said} at this cadence: ${formatCount(jobs)} of about ${formatCount(needed)} extends in 30 days.`;
+}
+
+/** The stepper's top (fatih, 28 Nov: 10 was too few to last through DoD-2). */
+export const MAX_EXTENDS = 100;
+
+/**
+ * The stepper's next value: by 1 up to 10, by 5 above it, within 1..MAX_EXTENDS,
+ * so 30 extends is a few clicks, not twenty-eight.
+ */
+export function stepExtends(now: number, direction: 1 | -1): number {
+  const by = (direction === 1 ? now >= 10 : now > 10) ? 5 : 1;
+  const next = now + direction * by;
+  const snapped = next > 10 ? Math.round(next / 5) * 5 : next;
+  return Math.min(MAX_EXTENDS, Math.max(1, snapped));
+}
+
+/** Extends in 30 days when each adds `gapLedgers` ledgers: at least 1. */
+export function extendsPerMonth(gapLedgers: number): number {
+  const monthLedgers = Math.round((30 * 86_400) / SECONDS_PER_LEDGER);
+  return Math.max(1, Math.ceil(monthLedgers / gapLedgers));
+}
+
+/**
+ * Under per 30 days: what was already spent, and a prompt when what is left
+ * is less than one job, so the engine would skip the contract (fatih, 28 Nov:
+ * 0.48 XLM against 1.34 XLM spent). Unknown spend is said, never taken as 0.
+ */
+export function spentHtml(
+  per30: bigint | undefined,
+  perJob: bigint | undefined,
+  spent30: bigint | undefined,
+  index: number,
+): string {
+  if (spent30 === undefined)
+    return '<span class="small muted">The last 30 days of spend for this contract is not known here, so this budget is not checked against it.</span>';
+  const spent = `${exactXlm(spent30).xlm} spent in the last 30 days.`;
+  if (per30 === undefined || perJob === undefined || per30 - spent30 >= perJob)
+    return `<span class="small muted">${esc(spent)}</span>`;
+  return promptHtml(
+    `${spent} This budget leaves less than one job, so the engine would skip this contract.`,
+    `<button type="button" data-auto-use-suggested-30="${index}">Use suggested amount</button>`,
+  );
+}
+
+/** Whether per 30 days leaves less than one job after what was spent. Unknown spend: no. */
+export function per30Short(
+  per30: bigint | undefined,
+  perJob: bigint | undefined,
+  spent30: bigint | undefined,
+): boolean {
+  return (
+    per30 !== undefined && perJob !== undefined && spent30 !== undefined && per30 - spent30 < perJob
+  );
+}
+
+/**
+ * How long the cap lasts at the chosen rows' cadence: extends × the ledgers
+ * one extend adds, for the row that runs out first (CEF, 28 Nov: 10 extends
+ * covered about 5 days). Flagged when it is under 30 days.
+ */
+export function capLastsHtml(
+  rows: readonly {
+    readonly thresholdLedgers?: number | undefined;
+    readonly extendToLedgers?: number | undefined;
+  }[],
+  extendsToCover: bigint | undefined,
+): string {
+  if (extendsToCover === undefined) return '';
+  const gaps = rows
+    .map((r) => (r.extendToLedgers ?? 0) - (r.thresholdLedgers ?? 0))
+    .filter((g) => g > 0);
+  if (gaps.length === 0) return '';
+  const days = (Number(extendsToCover) * Math.min(...gaps) * SECONDS_PER_LEDGER) / 86_400;
+  const said =
+    days < 1 ? 'less than a day' : `about ${days < 10 ? days.toFixed(1) : Math.floor(days)} days`;
+  return days < 30
+    ? `<span class="small cap-short">Lasts ${said} at this cadence, so it runs out within 30 days. Raise Extends to cover to last longer.</span>`
+    : `<span class="small muted">Lasts ${said} at this cadence.</span>`;
 }
 
 /** A budget typed in XLM, as whole stroops; undefined when it is not an amount. */
@@ -386,6 +478,8 @@ export interface AutopilotRow {
   readonly per30DaysMaxStroops: bigint;
   /** Today's rent plus fee: below it, the next extend fails. */
   readonly floorStroops: bigint;
+  /** The engine's net 30-day spend for this item; undefined when the API did not say. */
+  readonly spent30Stroops?: bigint;
 }
 
 /**
@@ -417,7 +511,7 @@ export function autopilotRowsHtml(rows: readonly AutopilotRow[]): string {
             <td class="mono" data-label="Act below">${esc(formatCount(r.thresholdLedgers))}</td>
             <td class="mono" data-label="Extend to">${esc(formatCount(r.extendToLedgers))}</td>
             <td data-label="Per-job budget, XLM"><input class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="10" data-auto-per-job="${index}" aria-label="Per-job budget in XLM, ${esc(who)}" value="${esc(xlmValue(r.perJobMaxStroops))}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.perJobMaxStroops))}</span><br /><span class="small muted">${esc(BUDGET_HEADROOM_TEXT)}</span><div data-auto-low>${budgetLowHtml(r.perJobMaxStroops, r.floorStroops, index)}</div></td>
-            <td data-label="Per 30 days, XLM"><input class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="10" data-auto-per-30="${index}" aria-label="Per 30 days in XLM, ${esc(who)}" value="${esc(xlmValue(r.per30DaysMaxStroops))}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.per30DaysMaxStroops))}</span><br /><span class="small" data-auto-cadence>${esc(per30CoverageText(r.per30DaysMaxStroops, r.perJobMaxStroops, r.thresholdLedgers, r.extendToLedgers))}</span></td>
+            <td data-label="Per 30 days, XLM"><input class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="10" data-auto-per-30="${index}" aria-label="Per 30 days in XLM, ${esc(who)}" value="${esc(xlmValue(r.per30DaysMaxStroops))}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.per30DaysMaxStroops))}</span><br /><div data-auto-spent>${spentHtml(r.per30DaysMaxStroops, r.perJobMaxStroops, r.spent30Stroops, index)}</div><span class="small" data-auto-cadence>${esc(per30CoverageText(r.per30DaysMaxStroops, r.perJobMaxStroops, r.thresholdLedgers, r.extendToLedgers, r.spent30Stroops))}</span></td>
           </tr>`;
         })
         .join('')}</tbody></table></div>`;
@@ -538,10 +632,54 @@ export function signBlockHtml(s: {
  * Beside the stepper: the cap computed from the chosen rows, in XLM at display
  * size and exact, stroops under it (DES spec F). Empty is said quietly.
  */
-export function capLiveHtml(cap: CapEstimate | undefined): string {
+export function capLiveHtml(cap: CapEstimate | undefined, lasts = ''): string {
   const amount = cap?.amountStroops;
   if (amount === undefined)
     return '<span class="small muted">No cap yet. Choose or add a contract.</span>';
   const exact = exactXlm(amount);
-  return `<span class="cap-live-xlm">Cap ${esc(exact.xlm)}</span><span class="cap-live-stroops mono">${esc(exact.stroops)}</span><span class="small muted">${esc(BUDGET_HEADROOM_TEXT)}</span>`;
+  return `<span class="cap-live-xlm">Cap ${esc(exact.xlm)}</span><span class="cap-live-stroops mono">${esc(exact.stroops)}</span><span class="small muted">${esc(BUDGET_HEADROOM_TEXT)}</span>${lasts}`;
+}
+
+export const STALE_SETTINGS_TEXT =
+  'Act below or Extend to changed after these budgets were set, so nothing was saved for this contract. Check the row, then press Turn on again.';
+
+/**
+ * Whether step 2's row no longer matches the step D row about to be sent:
+ * changed settings, or a rent still being read. Sending then would save
+ * values the person no longer sees (CEF, 28 Nov).
+ */
+export function staleSettingsProblem(
+  fresh:
+    | {
+        readonly thresholdLedgers: number | undefined;
+        readonly extendToLedgers: number | undefined;
+        readonly rent: { readonly kind: string };
+      }
+    | undefined,
+  sent: { readonly thresholdLedgers: number; readonly extendToLedgers: number },
+): boolean {
+  return (
+    fresh === undefined ||
+    fresh.rent.kind === 'simulating' ||
+    fresh.thresholdLedgers !== sent.thresholdLedgers ||
+    fresh.extendToLedgers !== sent.extendToLedgers
+  );
+}
+
+/**
+ * Under a row's rent: when one extend at this Extend to costs more than the
+ * allowance on chain, say so before anything is signed (fatih, 28 Nov: Extend
+ * to 5,000,000 is about 4.7 XLM an extend against a 0.48 XLM allowance).
+ */
+export function costWarningHtml(
+  rentStroops: bigint | undefined,
+  retryMarginStroops: bigint | undefined,
+  allowanceStroops: bigint | undefined,
+): string {
+  if (rentStroops === undefined || allowanceStroops === undefined) return '';
+  const pull = budgetFloorStroops(rentStroops) + (retryMarginStroops ?? 0n);
+  if (pull <= allowanceStroops) return '';
+  return promptHtml(
+    `One extend at this Extend to pulls about ${exactXlm(pull).xlm}, more than your allowance of ${exactXlm(allowanceStroops).xlm}. Lower Extend to, or sign the larger cap in step 3.`,
+  );
 }
