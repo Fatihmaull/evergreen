@@ -81,7 +81,8 @@ export function render(ctx) {
       If you want to know whether you can trust it, read the refusals above and then the exit
       codes — what a tool does when it cannot answer is more informative than what it prints when
       it can. An account is optional: <a href="/docs/account/">what signing in does today</a> says
-      what the email sign-in, the wallet link and the watchlist do, and what they do not.
+      what the email sign-in, the wallet link and the watchlist do, and what they do not. The
+      <a href="/docs/glossary/">glossary</a> defines the words the dashboard uses.
     </p>
     <p class="provenance">
       Package <span class="mono">${esc(ctx.cli.packageName)}@${esc(ctx.cli.version)}</span>, published to npm and

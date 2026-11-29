@@ -9,6 +9,11 @@
  * limits rather than custody words (#328 decision 2a). While the engine's
  * spender address is unpublished the page reads nothing and the revoke cannot
  * run; it says so (Rakha, 2026-10-31).
+ *
+ * The three steps are a wizard (Rakha, #697, taken 2026-11-29): tabs 1. Wallet,
+ * 2. Set a limit, 3. Review and turn on, each disabled until the one before is
+ * done. The tab names the step, so the step itself has no repeated heading
+ * (DES). Everything from #699 and #701 is unchanged inside the steps.
  */
 export const meta = {
   title: 'Allowance — Evergreen',
@@ -27,22 +32,26 @@ export function render() {
         <h1>Allowance</h1>
       </div>
     </div>
+    <div id="al-signed-out"></div>
     <section class="next" id="al-next" aria-label="Left to pull"><div><p class="label">Left to pull</p><p class="caption">Reading the allowance…</p></div></section>
     <section class="facts" id="al-facts" aria-label="Allowance facts"></section>
-    <p class="note">Your wallet signs every allowance. Signing in with email cannot move XLM.</p>
+    <p class="note" id="al-note">Your wallet signs every allowance. Signing in with email cannot move XLM.</p>
     <details id="al-flow" class="block">
       <summary>Change cap</summary>
       <div class="stack al-flow-body">
-    <section class="stack">
+    <p class="small muted wizard-lead">Autopilot can extend a contract only after you approve a cap. Three steps, then you sign in your wallet.</p>
+    <div class="filters wizard-tabs" id="al-steps" role="tablist" aria-label="Setup steps">
+      <button type="button" class="filter active" role="tab" data-wizard="0" aria-selected="true" aria-controls="al-wallet">1. Wallet</button>
+      <button type="button" class="filter" role="tab" data-wizard="1" aria-selected="false" aria-controls="step-2" disabled>2. Set a limit</button>
+      <button type="button" class="filter" role="tab" data-wizard="2" aria-selected="false" aria-controls="al-review" disabled>3. Review and turn on</button>
+    </div>
+    <section class="stack wizard-step" id="al-wallet" data-wizard-step="0" role="tabpanel" aria-label="1. Wallet">
       <div id="standing" aria-live="polite"><p class="standing-line">Connect a wallet to read its allowance.</p></div>
-    </section>
-    <section class="stack">
-      <h2 class="section">1 · Wallet</h2>
       <div class="row"><button id="connect-button" class="secondary" type="button">Connect Freighter</button></div>
       <div id="wallet-result" aria-live="polite"></div>
+      <div class="actions"><button type="button" data-wizard-go="1">Continue</button></div>
     </section>
-    <section class="stack" id="step-2">
-      <h2 class="section">2 · Cap</h2>
+    <section class="stack wizard-step" id="step-2" data-wizard-step="1" role="tabpanel" aria-label="2. Set a limit" hidden>
       <p class="small muted">One allowance covers every contract on your watchlist that this wallet pays for.</p>
       <div id="cap-rows" aria-live="polite"><div class="prompt" role="status"><p>Connect your wallet to see which contracts it can pay for.</p><div class="prompt-action"><button type="button" data-connect>Connect Freighter</button></div></div></div>
       <details id="add-by-id">
@@ -61,9 +70,9 @@ export function render() {
       </div>
       <p class="small muted">The cap pays for this many extends of each chosen contract.</p>
       <div id="estimate-result" aria-live="polite"></div>
+      <div class="actions"><button type="button" class="secondary" data-wizard-go="0">Back</button><button type="button" data-wizard-go="2">Continue</button></div>
     </section>
-    <section class="stack">
-      <h2 class="section">3 · Review and sign</h2>
+    <section class="stack wizard-step" id="al-review" data-wizard-step="2" role="tabpanel" aria-label="3. Review and turn on" hidden>
       <div class="card card-pad stack">
         <div id="review" aria-live="polite"></div>
         <div id="sign-row" class="row"><button id="approve-button" type="button" disabled>Sign approve in Freighter →</button></div>
@@ -71,12 +80,13 @@ export function render() {
         <p id="sign-help" class="small muted">Your wallet shows the same amount and ledger. If it does not, reject it there.</p>
         <div id="approve-result" aria-live="polite"></div>
       </div>
-    </section>
-    <section id="autopilot-step" class="stack" hidden>
-      <h2 class="section">Turn on autopilot</h2>
-      <div id="autopilot-rows" aria-live="polite"></div>
-      <div class="row"><button id="autopilot-button" type="button">Turn on autopilot for these contracts →</button></div>
-      <div id="autopilot-result" aria-live="polite"></div>
+      <section id="autopilot-step" class="stack" hidden>
+        <h2 class="section">Turn on autopilot</h2>
+        <div id="autopilot-rows" aria-live="polite"></div>
+        <div class="row"><button id="autopilot-button" type="button">Turn on autopilot for these contracts →</button></div>
+        <div id="autopilot-result" aria-live="polite"></div>
+      </section>
+      <div class="actions"><button type="button" class="secondary" data-wizard-go="1">Back</button></div>
     </section>
       </div>
     </details>
@@ -86,7 +96,7 @@ export function render() {
       <div class="row"><button id="revoke-button" class="secondary" type="button" disabled>Revoke allowance</button></div>
       <div id="revoke-result" aria-live="polite"></div>
     </section>
-    <details class="block al-how">
+    <details class="block al-how" id="al-how">
       <summary>How this works</summary>
       <div class="stack">
         <div id="reminders" aria-live="polite">

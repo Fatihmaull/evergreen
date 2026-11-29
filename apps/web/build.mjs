@@ -704,6 +704,12 @@ const PAGES = [
     to: 'dashboard/watchlist/index.html',
   },
   {
+    module: 'src/pages/contract.mjs',
+    entry: 'src/pages/contract.ts',
+    js: 'assets/contract.js',
+    to: 'dashboard/contract/index.html',
+  },
+  {
     module: 'src/pages/activity.mjs',
     entry: 'src/pages/activity.ts',
     js: 'assets/activity.js',

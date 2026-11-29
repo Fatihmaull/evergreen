@@ -57,6 +57,11 @@ export const DOC_NAV = [
         blurb: 'The archival settings this network is running, read live when the page loads.',
         live: true,
       },
+      {
+        route: '/docs/glossary/',
+        title: 'Glossary',
+        blurb: 'The words the dashboard uses: TTL, rent, allowance, cap, autopilot and more.',
+      },
     ],
   },
   {

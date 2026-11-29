@@ -90,6 +90,27 @@ async function labelAccountItem(): Promise<void> {
   }
 }
 
+/**
+ * Below 960px the sidebar is a drawer (Rakha, #697). Menu toggles it; the
+ * backdrop, Escape and following a link close it.
+ */
+function wireDrawer(): void {
+  const toggle = document.querySelector<HTMLButtonElement>('.nav-toggle');
+  const backdrop = document.querySelector<HTMLElement>('.nav-backdrop');
+  if (!toggle) return;
+  const set = (open: boolean): void => {
+    document.body.classList.toggle('nav-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    if (backdrop) backdrop.hidden = !open;
+  };
+  toggle.addEventListener('click', () => set(!document.body.classList.contains('nav-open')));
+  backdrop?.addEventListener('click', () => set(false));
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') set(false);
+  });
+}
+
+wireDrawer();
 revealActiveNavItem();
 void fillLiveLedger();
 void labelAccountItem();

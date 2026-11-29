@@ -47,6 +47,7 @@ import {
   type ScanResult,
 } from '../lib/evergreen';
 import { readSession } from '../lib/login';
+import { signedOutHtml } from '../lib/signed-out';
 import type { WatchItem } from '../lib/watchlist-view';
 import { createApprover } from '../lib/allowance-approve';
 import {
@@ -111,6 +112,53 @@ const wallet = createWallet(freighterPort());
 const revoker = createRevoker({ wallet });
 const approver = createApprover({ wallet });
 let account: string | undefined;
+
+/*
+ * The wizard (Rakha, #697): 1. Wallet, 2. Set a limit, 3. Review and turn on.
+ * A tab is disabled until the step before it is done: a connected wallet for
+ * step 2, a chosen contract for step 3. Going back is always allowed.
+ */
+let wizardUnlocked = 0;
+
+function limitReady(): boolean {
+  return document.querySelector('#cap-rows input[data-cap-row]:checked') !== null;
+}
+
+function showWizard(step: number): void {
+  const n = Math.min(wizardUnlocked, 2, Math.max(0, step));
+  document.querySelectorAll<HTMLElement>('[data-wizard-step]').forEach((el) => {
+    el.hidden = el.dataset.wizardStep !== String(n);
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-wizard]').forEach((tab) => {
+    const index = Number(tab.dataset.wizard);
+    tab.classList.toggle('active', index === n);
+    tab.setAttribute('aria-selected', String(index === n));
+    tab.disabled = index > wizardUnlocked;
+  });
+}
+
+/** Unlocks `step` when the step before it is done, then shows it. */
+function goWizard(step: number): void {
+  if (step > wizardUnlocked) {
+    if (step >= 1 && account === undefined) return showWizard(wizardUnlocked);
+    if (step >= 2 && !limitReady()) {
+      wizardUnlocked = Math.max(wizardUnlocked, 1);
+      showWizard(1);
+      $('cap-rows').querySelector<HTMLElement>('input[data-cap-row]:not([disabled])')?.focus();
+      return;
+    }
+    wizardUnlocked = Math.min(2, step);
+  }
+  showWizard(step);
+}
+
+document.addEventListener('click', (ev) => {
+  const t = ev.target;
+  if (!(t instanceof Element)) return;
+  const go = t.closest<HTMLElement>('[data-wizard], [data-wizard-go]');
+  if (go === null) return;
+  goWizard(Number(go.dataset.wizard ?? go.dataset.wizardGo));
+});
 let observedAtLedger: number | undefined;
 let currentAmountStroops: string | undefined;
 let cap: CapEstimate | undefined;
@@ -191,6 +239,7 @@ $('connect-button').addEventListener('click', async () => {
     account,
   )}">${esc(short(account))}</span>.</p>`;
   void loadCapRows(account);
+  goWizard(1);
   await readStanding(account);
 });
 
@@ -504,6 +553,7 @@ document.addEventListener('click', (ev) => {
     return;
   }
   if (t.closest('[data-goto-step2]') !== null) {
+    goWizard(1);
     $('step-2').scrollIntoView({ block: 'start' });
     const first =
       $('cap-rows').querySelector<HTMLInputElement>('input[data-cap-row]:not([disabled])') ??
@@ -862,8 +912,19 @@ $('al-next').addEventListener('click', (ev) => {
 });
 
 $('al-facts').innerHTML = allowanceFactsHtml(ENGINE_SPENDER);
+/** Signed out: the sentence and the scan box only; the allowance needs an account. */
+function showSignedOut(): void {
+  $('al-signed-out').innerHTML = signedOutHtml('allowance and turn on autopilot');
+  for (const id of ['al-next', 'al-facts', 'al-note', 'al-flow', 'al-how', 'stop-section'])
+    $(id).hidden = true;
+}
+
+showWizard(0);
 void readSession()
-  .then((session) => (session.kind === 'signed-in' ? session.me.wallets[0]?.account : undefined))
+  .then((session) => {
+    if (session.kind === 'signed-out') showSignedOut();
+    return session.kind === 'signed-in' ? session.me.wallets[0]?.account : undefined;
+  })
   .catch(() => undefined)
   .then(async (wallet) => {
     if (account !== undefined) return; // the connect flow already read it

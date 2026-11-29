@@ -40,6 +40,11 @@ export const ROUTES: readonly DashboardRoute[] = [
   },
   { route: '/dashboard/scanner/', does: 'The scan panel on its own page.', reads: 'live' },
   {
+    route: '/dashboard/contract/',
+    does: 'One watched contract as a page: time left, health, autopilot, and Extend now.',
+    reads: 'live',
+  },
+  {
     route: '/dashboard/watchlist/',
     does: "A signed-in user's watched contracts, binding expiry first, from the Evergreen API.",
     reads: 'live',
@@ -112,6 +117,11 @@ export const ROUTES: readonly DashboardRoute[] = [
   {
     route: '/docs/mental-model/',
     does: 'The four kinds of ledger entry, and which endings can be undone.',
+    reads: 'committed',
+  },
+  {
+    route: '/docs/glossary/',
+    does: 'The words the dashboard uses, one definition each.',
     reads: 'committed',
   },
   {
