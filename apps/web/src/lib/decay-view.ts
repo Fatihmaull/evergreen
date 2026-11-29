@@ -79,10 +79,17 @@ const compact = (n: number): string =>
       : `${n}`;
 
 /** The big chart for one row. */
-export function bigChartHtml(r: Row, now = new Date()): string {
-  const head = `<p class="label" id="sel-h">${esc(nameOf(r))}${
-    r.binding.state === 'live' ? ` · binds on ${esc(r.binding.kind)}` : ''
-  }</p>`;
+/** `withName: false` on the contract page, whose title already names the contract. */
+export function bigChartHtml(
+  r: Row,
+  now = new Date(),
+  opts: { readonly withName?: boolean } = {},
+): string {
+  const parts = [
+    ...(opts.withName === false ? [] : [esc(nameOf(r))]),
+    ...(r.binding.state === 'live' ? [`binds on ${esc(r.binding.kind)}`] : []),
+  ];
+  const head = parts.length === 0 ? '' : `<p class="label" id="sel-h">${parts.join(' · ')}</p>`;
   const reading = readingOf(r, now);
   if (reading === undefined) {
     const why =

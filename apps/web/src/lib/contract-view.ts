@@ -31,7 +31,7 @@ export function contractPageHtml(r: Row, jobs: JobsFact, now = new Date()): stri
       <div data-name-box>${panelNameHtml(item)}<p class="mono note addr">${esc(item.contractId)}</p></div>
       <p class="panel-state">${stateChip(r)}</p>
     </div>
-    <section class="ct-chart" aria-label="Time left">${bigChartHtml(r, now)}</section>
+    <section class="ct-chart" aria-label="Time left">${bigChartHtml(r, now, { withName: false })}</section>
     <div class="ct-cols">
       <section class="ct-col" aria-labelledby="ct-facts-h">
         <p class="panel-h" id="ct-facts-h">Facts</p>

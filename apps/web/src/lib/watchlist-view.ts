@@ -18,6 +18,7 @@ import type {
   LedgerKey,
   NetworkName,
 } from '../../../../packages/shared-types/src/index';
+import { SECONDS_PER_LEDGER } from '../../../../packages/core/src/index';
 import type { ApiOutcome } from './api';
 import type { AutopilotOffOutcome, RemoveOutcome } from './watchlist';
 import { report, type EntryHealth, type ScanResult } from './evergreen';
@@ -103,6 +104,22 @@ function hasObservation(
   );
 }
 
+/**
+ * The end-date estimate counts the ledgers left from when they were read, not
+ * from now: a 41-day-old reading counted from now put the date 41 days late
+ * (DES, 2026-11-29). Same estimate as the TTL decay chart (`readingOf`), so
+ * the list, the side panel, Overview and the contract page agree.
+ */
+export function fromObservationTime(binding: Binding, observedAt: string): Binding {
+  if (binding.state !== 'live' || binding.remainingLedgers === undefined) return binding;
+  const at = new Date(observedAt);
+  if (Number.isNaN(at.getTime())) return binding;
+  return {
+    ...binding,
+    endsAt: new Date(at.getTime() + binding.remainingLedgers * SECONDS_PER_LEDGER * 1000),
+  };
+}
+
 /** The binding expiry of one scan, through the same `bindingEntry` the scanner uses. */
 export function bindingFromScan(scan: ScanResult, now = new Date()): Binding {
   try {
@@ -160,7 +177,7 @@ export function rowFor(item: WatchItem, now = new Date(), browserScan?: ScanResu
     };
   }
   const obs = item.lastObservation;
-  const binding = bindingFromScan(obs.scan, now);
+  const binding = fromObservationTime(bindingFromScan(obs.scan, now), obs.observedAt);
 
   if (binding.state === 'expired')
     return { item, conclusion: 'at-risk', binding, bindingSource: 'engine' };

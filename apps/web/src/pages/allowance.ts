@@ -885,7 +885,10 @@ function showSummary(wallet: string | undefined, read: ReadResult | undefined): 
   // one the chain did not answer for (undetermined is not "none").
   $('stop-section').hidden = s.kind === 'no-wallet' || s.kind === 'none';
   const flow = $<HTMLDetailsElement>('al-flow');
-  if (s.kind === 'none' || new URLSearchParams(location.search).has('for')) flow.open = true;
+  // No allowance yet: "Set an allowance", open. An active one: "Change cap", closed (DES, 2026-11-29).
+  const first = s.kind === 'none' || s.kind === 'no-wallet';
+  flow.querySelector('summary')!.textContent = first ? 'Set an allowance' : 'Change cap';
+  if (first || new URLSearchParams(location.search).has('for')) flow.open = true;
   if (wallet !== undefined) void showBalance(wallet);
 }
 
