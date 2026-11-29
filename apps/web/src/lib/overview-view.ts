@@ -103,6 +103,82 @@ export function nextHtml(rows: readonly Row[]): string {
   return `<div>${who}<p>${figure}</p><p class="caption">${caption.join(' · ')}</p></div>${open}`;
 }
 
+/** One setup step's state. `undetermined` and `reading` are never Done or Now. */
+export type SetupState = 'done' | 'now' | 'waiting' | 'undetermined' | 'reading';
+
+const SETUP_WORD: Record<SetupState, string> = {
+  done: 'Done',
+  now: 'Now',
+  waiting: 'Waiting',
+  undetermined: 'undetermined',
+  reading: 'reading…',
+};
+
+/**
+ * The four setup steps, each from the one before it (Rakha's list, #697, with
+ * DES's fixes of 2026-11-29). A step is never Done while a step it depends on
+ * is Now, and an allowance the chain did not answer is "undetermined", never
+ * Now or Done.
+ */
+export function setupStates(input: {
+  readonly contracts: number;
+  readonly allowance: AllowanceFact;
+  readonly autopilotOn: number;
+}): readonly [SetupState, SetupState, SetupState, SetupState] {
+  const contract: SetupState = input.contracts > 0 ? 'done' : 'now';
+  const a = input.allowance.kind;
+  const allowance: SetupState =
+    contract !== 'done'
+      ? 'waiting'
+      : a === 'live'
+        ? 'done'
+        : a === 'unread'
+          ? 'undetermined'
+          : a === 'reading'
+            ? 'reading'
+            : 'now';
+  const autopilot: SetupState =
+    allowance === 'done' || allowance === 'undetermined' || allowance === 'reading'
+      ? input.autopilotOn > 0
+        ? 'done'
+        : allowance === 'done'
+          ? 'now'
+          : 'waiting'
+      : 'waiting';
+  return ['done', contract, allowance, autopilot];
+}
+
+/**
+ * "Set up · N of 4" above Needs attention first. Empty once all four are
+ * done, and while the allowance is still being read on an otherwise finished
+ * account, so a set-up account never flashes the list. Only the current step
+ * carries an action.
+ */
+export function setupStepsHtml(input: {
+  readonly contracts: number;
+  readonly allowance: AllowanceFact;
+  readonly autopilotOn: number;
+}): string {
+  const states = setupStates(input);
+  const done = states.filter((st) => st === 'done').length;
+  if (done === 4) return '';
+  if (states[2] === 'reading' && states[3] === 'done') return '';
+  const labels = ['Signed in', 'Add a contract', 'Set an allowance', 'Turn on autopilot'];
+  const hrefs = ['', '#add-id', '/allowance/', '/allowance/'];
+  const current = states.indexOf('now');
+  const rows = states
+    .map((st, i) => {
+      const action =
+        i === current ? `<a class="step-action" href="${hrefs[i]}">Continue</a>` : '<span></span>';
+      return `<li class="${st}"><span class="step-state">${SETUP_WORD[st]}</span><span>${labels[i]}</span>${action}</li>`;
+    })
+    .join('');
+  return `<section class="setup" aria-labelledby="setup-h">
+    <p class="setup-h" id="setup-h">Set up · ${done} of 4</p>
+    <ol class="steps setup-steps">${rows}</ol>
+  </section>`;
+}
+
 /** The allowance fact: read in the browser from the chain (SAC `allowance()`). */
 export type AllowanceFact =
   | { readonly kind: 'reading' }
@@ -290,7 +366,7 @@ export function filtersHtml(rows: readonly Row[], active: StateFilter): string {
     .join('');
 }
 
-const kv = (pairs: readonly (readonly [string, string])[]): string =>
+export const kv = (pairs: readonly (readonly [string, string])[]): string =>
   `<dl class="kv">${pairs.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 
 const EVENT_WORD: Record<ApiJob['kind'], string> = {
@@ -353,19 +429,13 @@ export function renameFormHtml(item: Row['item']): string {
   </form>`;
 }
 
-/** The side panel for one contract. Extend now is `extend-now.ts`'s block, under Autopilot. */
-export function panelHtml(
+/** The facts list (binding, ledgers left, ends, read at) and the fix for an undetermined row. */
+export function panelFacts(
   r: Row,
-  page: 'overview' | 'contracts' = 'overview',
-  jobs: JobsFact = { kind: 'unread' },
-): string {
+  endsAt: Date | undefined = r.binding.state === 'live' ? r.binding.endsAt : undefined,
+): { readonly facts: [string, string][]; readonly fix: string } {
   const { item } = r;
   const obs = item.lastObservation;
-  const top = `<div class="panel-top"><div data-name-box>${panelNameHtml(item)}<p class="mono note addr">${esc(
-    item.contractId,
-  )}</p></div><button class="close" type="button" data-panel-close>Close</button></div>
-    <p>${stateChip(r)}</p>`;
-
   const facts: [string, string][] = [];
   let fix = '';
   if (r.conclusion === 'undetermined') {
@@ -382,7 +452,7 @@ export function panelHtml(
       facts.push(['Ledgers left', `<span class="mono">${esc(formatCount(left))}</span>`]);
     facts.push([
       'Ends',
-      `ledger <span class="mono">${esc(formatCount(r.binding.endsAtLedger))}</span> · ${esc(approxDateShort(r.binding.endsAt))}`,
+      `ledger <span class="mono">${esc(formatCount(r.binding.endsAtLedger))}</span> · ${esc(approxDateShort(endsAt))}`,
     ]);
   }
   if (obs !== null && Number.isInteger(obs.observedAtLedger) && obs.observedAtLedger > 0)
@@ -400,7 +470,12 @@ export function panelHtml(
       `ledger <span class="mono">${esc(formatCount(r.binding.observedAtLedger))}</span> · by this browser, not an engine check`,
     ]);
   else facts.push(['Read at', 'not checked by the engine yet']);
+  return { facts, fix };
+}
 
+/** Autopilot: its state, threshold and target, and the actions for this page. */
+export function panelAutopilotHtml(r: Row, page: 'overview' | 'contracts'): string {
+  const { item } = r;
   const a = item.autopilot;
   const ap: [string, string][] = [];
   let actions = '';
@@ -424,7 +499,49 @@ export function panelHtml(
     if (item.network === 'testnet')
       actions = `<div class="actions"><a class="pill" href="${esc(forId)}">Turn on autopilot</a></div>`;
   }
+  return `<p class="panel-h">Autopilot</p>
+    ${kv(ap)}
+    ${actions}`;
+}
 
+/** "Last runs": this contract's latest three, from the jobs read once per page. */
+export function panelRunsHtml(r: Row, jobs: JobsFact): string {
+  const id = r.item.contractId;
+  return `<p class="panel-h">Last runs</p>
+    ${
+      jobs.kind === 'read' && !jobs.complete && !jobs.jobs.some((j) => j.contractId === id)
+        ? '<p class="note">None in your latest 100 runs. <a href="/dashboard/activity/">All activity</a></p>'
+        : jobs.kind === 'read'
+          ? recentJobsHtml(
+              jobs.jobs.filter((j) => j.contractId === id),
+              new Map(),
+              { limit: 3, showContract: false },
+            )
+          : jobs.kind === 'reading'
+            ? '<p class="note">reading…</p>'
+            : `<p class="note unavailable">${NOT_YET_AVAILABLE}</p>`
+    }`;
+}
+
+/** The contract page's address (DES, 2026-11-29). */
+export function contractPageHref(contractId: string): string {
+  return `/dashboard/contract/?c=${encodeURIComponent(contractId)}`;
+}
+
+/** The side panel for one contract. Extend now is `extend-now.ts`'s block, under Autopilot. */
+export function panelHtml(
+  r: Row,
+  page: 'overview' | 'contracts' = 'overview',
+  jobs: JobsFact = { kind: 'unread' },
+): string {
+  const { item } = r;
+  const top = `<div class="panel-top"><div data-name-box>${panelNameHtml(item)}<p class="mono note addr">${esc(
+    item.contractId,
+  )}</p></div><button class="close" type="button" data-panel-close>Close</button></div>
+    <p class="panel-state">${stateChip(r)}<a class="pill secondary small-pill" href="${esc(
+      contractPageHref(item.contractId),
+    )}">Open page →</a></p>`;
+  const { facts, fix } = panelFacts(r);
   const details =
     page === 'overview'
       ? `<a href="/dashboard/watchlist/?c=${encodeURIComponent(item.contractId)}">Full details</a> · `
@@ -432,26 +549,9 @@ export function panelHtml(
   return `${top}
     ${kv(facts)}
     ${fix}
-    <p class="panel-h">Autopilot</p>
-    ${kv(ap)}
-    ${actions}
+    ${panelAutopilotHtml(r, page)}
     ${extendNowPanelHtml(r)}
-    <p class="panel-h">Last runs</p>
-    ${
-      jobs.kind === 'read' &&
-      !jobs.complete &&
-      !jobs.jobs.some((j) => j.contractId === item.contractId)
-        ? '<p class="note">None in your latest 100 runs. <a href="/dashboard/activity/">All activity</a></p>'
-        : jobs.kind === 'read'
-          ? recentJobsHtml(
-              jobs.jobs.filter((j) => j.contractId === item.contractId),
-              new Map(),
-              { limit: 3, showContract: false },
-            )
-          : jobs.kind === 'reading'
-            ? '<p class="note">reading…</p>'
-            : `<p class="note unavailable">${NOT_YET_AVAILABLE}</p>`
-    }
+    ${panelRunsHtml(r, jobs)}
     <p class="panel-links">${details}<button type="button" class="linkish" data-remove="${esc(
       item.contractId,
     )}">Remove</button></p>

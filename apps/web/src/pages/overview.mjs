@@ -58,10 +58,12 @@ export function render() {
         <button type="submit" id="add-button">Add</button>
       </form>
       <div id="add-result" aria-live="polite"></div>
+      <div id="ov-add-setup"></div>
       <p class="note">Evergreen reads its expiry now and every few minutes after. Not sure of the ID? <a href="/dashboard/scanner/">Scan first</a>.</p>
     </section>
 
     <div id="ov-summary" hidden>
+      <div id="ov-setup" hidden></div>
       <section class="next" id="ov-next" aria-label="Needs attention first"></section>
       <section class="facts" id="ov-facts" aria-label="Summary"></section>
       <section class="block" aria-labelledby="contracts-h">

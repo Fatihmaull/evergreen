@@ -37,9 +37,19 @@ export function openIdFromUrl(): string | undefined {
   return new URLSearchParams(location.search).get('c') ?? undefined;
 }
 
-export function mountPanel(host: PanelHost): { render(): void; setOpen(id?: string): void } {
-  const panel = document.getElementById('side-panel');
-  if (panel === null) throw new Error('mountPanel: the page has no #side-panel');
+/**
+ * `elementId` lets the contract page (`/dashboard/contract/`) reuse Rename,
+ * Remove and Turn off on its own body instead of a side panel; `asPanel: false`
+ * then leaves `body.panel-open` alone.
+ */
+export function mountPanel(
+  host: PanelHost,
+  opts: { readonly elementId?: string; readonly asPanel?: boolean } = {},
+): { render(): void; setOpen(id?: string): void } {
+  const elementId = opts.elementId ?? 'side-panel';
+  const asPanel = opts.asPanel ?? true;
+  const panel = document.getElementById(elementId);
+  if (panel === null) throw new Error(`mountPanel: the page has no #${elementId}`);
 
   const render = (): void => {
     const open = openIdFromUrl();
@@ -48,13 +58,13 @@ export function mountPanel(host: PanelHost): { render(): void; setOpen(id?: stri
     if (row === undefined) {
       panel.hidden = true;
       panel.innerHTML = '';
-      document.body.classList.remove('panel-open');
+      if (asPanel) document.body.classList.remove('panel-open');
       return;
     }
     panel.innerHTML = host.panelHtml(row);
-    panel.setAttribute('aria-label', row.item.label ?? row.item.contractId);
+    if (asPanel) panel.setAttribute('aria-label', row.item.label ?? row.item.contractId);
     panel.hidden = false;
-    document.body.classList.add('panel-open');
+    if (asPanel) document.body.classList.add('panel-open');
   };
 
   const setOpen = (id?: string): void => {
@@ -174,7 +184,7 @@ export function mountPanel(host: PanelHost): { render(): void; setOpen(id?: stri
       panel.querySelector<HTMLElement>('[data-rename-cancel]')?.click();
       return;
     }
-    if (ev.key === 'Escape' && openIdFromUrl() !== undefined) {
+    if (ev.key === 'Escape' && asPanel && openIdFromUrl() !== undefined) {
       setOpen(undefined);
       return;
     }

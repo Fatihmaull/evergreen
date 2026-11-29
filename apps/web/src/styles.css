@@ -2218,53 +2218,64 @@ main.main,
   overflow-wrap: anywhere;
 }
 
-/* On a phone the sidebar stacks above the content, and twelve stacked links
-   filled the entire first screen: a visitor landed on a page whose content
-   began below the fold, on every route. Found in the visual pass, not by the
-   overflow check — nothing was overflowing, it was just all in the way.
-
-   Below the two-column breakpoint the nav becomes a compact horizontal strip
-   that scrolls sideways on its own. Every link stays reachable; none of them
-   stands between the visitor and the page they asked for. */
+/* Below the two-column breakpoint the sidebar is a drawer (Rakha, #697; taken
+   2026-11-29). The old horizontal tab row scrolled Tools and Settings off the
+   screen. Menu opens the drawer; the backdrop and Escape close it. Inside, the
+   groups and labels are the desktop sidebar's, every item visible. */
+.nav-toggle,
+.nav-backdrop {
+  display: none;
+}
 @media (max-width: 959px) {
-  .sidebar {
-    gap: 10px;
-    padding: 12px 0 8px;
-  }
-  .sidebar .brand {
-    padding: 0 16px;
-  }
-  .sidebar nav {
-    display: flex;
-    gap: 18px;
-    overflow-x: auto;
-    padding: 0 16px 4px;
-    scrollbar-width: thin;
-  }
-  .nav-group {
-    display: flex;
+  .nav-toggle {
+    display: inline-flex;
     align-items: center;
-    gap: 4px;
-    margin-bottom: 0;
+    justify-self: start;
+    margin: 12px 16px 0;
+    padding: 8px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 100vw;
+    background: var(--surface);
+    color: var(--ink);
+    font: 400 14px/1 var(--sans);
+    cursor: pointer;
   }
-  .nav-section {
-    margin: 0 4px 0 0;
-    white-space: nowrap;
-    /* NO `opacity` here. The colour already carries 0.55 alpha, and an opacity
-       on top of it multiplied to 0.30 — 2.48:1 against the pine, against 4.76:1
-       for the same label on a desktop. Measured, and the reason a phone user
-       could barely see the section headings at all. */
+  .nav-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(15, 15, 15, 0.4);
+  }
+  .nav-backdrop[hidden] {
+    display: none;
+  }
+  .sidebar {
+    position: fixed;
+    z-index: 21;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(280px, 86vw);
+    padding: 20px 16px;
+    overflow-y: auto;
+    transform: translateX(-105%);
+    transition: transform 160ms ease-out;
+    visibility: hidden;
+  }
+  body.nav-open .sidebar {
+    transform: none;
+    visibility: visible;
+  }
+  .sidebar nav,
+  .nav-group {
+    display: grid;
+    gap: 4px;
+  }
+  .sidebar .nav-section {
+    display: block;
   }
   .nav-item {
-    white-space: nowrap;
-    padding: 6px 10px;
-  }
-  .sidebar-foot {
-    padding: 0 16px;
-    font-size: 12px;
-  }
-  .sidebar-foot p:first-child {
-    display: none;
+    white-space: normal;
   }
 }
 
@@ -2883,7 +2894,6 @@ body.panel-open .with-panel {
     font-size: 56px;
   }
 
-  .sidebar .nav-section,
   .sidebar-foot {
     display: none;
   }
@@ -3966,4 +3976,131 @@ dialog.extend-now .kv .total {
 .cap-short {
   color: var(--ink);
   font-weight: 500;
+}
+
+/* Overview setup list (Rakha, #697; DES fixes 2026-11-29). Compact: one row
+   per step, only the current step has an action, so the dominant figure below
+   still shows on a 900px-tall screen. */
+.setup {
+  padding: 12px 0 4px;
+}
+#ov-setup[hidden] {
+  display: none;
+}
+.setup-h {
+  margin: 0 0 4px;
+  font: 400 12px/1.4 var(--sans);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.steps.setup-steps li {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  padding: 5px 0;
+  align-items: baseline;
+}
+.steps.setup-steps .step-state {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.steps.setup-steps li.done {
+  color: var(--ink-3);
+}
+.steps.setup-steps li.now .step-state {
+  color: var(--pine);
+  font-weight: 500;
+}
+.steps.setup-steps li.waiting {
+  color: var(--ink-3);
+}
+
+/* Side panel: the status chip with "Open page →" beside it (DES, 2026-11-29). */
+.panel-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+body.app a.pill.small-pill {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+/* /dashboard/contract/: a page, not a pasted panel. Headline and chart on top,
+   then facts | autopilot and Extend now in two columns, one on a phone. */
+#ct-status[hidden],
+#ct-body[hidden] {
+  display: none;
+}
+.contract-page {
+  display: grid;
+  gap: 20px;
+}
+.contract-page .ct-top {
+  display: grid;
+  gap: 6px;
+}
+.contract-page .ct-top .name-line h2 {
+  margin: 0;
+  font: 400 var(--step-3)/1.12 var(--serif);
+}
+.contract-page .ct-top .panel-state {
+  margin: 0;
+}
+.contract-page .ct-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+.contract-page .ct-runs {
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+.contract-page .ct-runs .panel-h {
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  .contract-page .ct-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+/* Allowance wizard (Rakha, #697): one step shown at a time; tabs are buttons. */
+.wizard-step[hidden],
+#al-next[hidden],
+#al-flow[hidden],
+#al-how[hidden],
+#al-note[hidden],
+#stop-section[hidden] {
+  display: none;
+}
+body.app button.filter {
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 14px;
+  border-radius: 100vw;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.app button.filter.active {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+body.app button.filter:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.wizard-tabs {
+  flex-wrap: wrap;
+}
+
+/* Signed-out views: one sentence and the scan box, never a figure. */
+.signed-out {
+  max-width: 44rem;
 }

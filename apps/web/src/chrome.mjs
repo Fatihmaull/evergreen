@@ -19,6 +19,9 @@
  * left the dashboard nav: they are public evidence, not the person's data,
  * and their pages stay reachable from the docs and /about/.
  *
+ * Below 960px the same sidebar is a drawer behind a Menu button (Rakha's
+ * #697, taken 2026-11-29): same groups, same labels, every item visible.
+ *
  * Activity lists the engine's jobs. Until the API serves them its page says
  * so in one line (components.md § "Where the data comes from today").
  */
@@ -126,8 +129,10 @@ export function shell({
   </head>
   <body class="app">
     <a class="skip" href="#main">Skip to content</a>
+    <button type="button" class="nav-toggle" aria-controls="dashboard-nav" aria-expanded="false">Menu</button>
+    <div class="nav-backdrop" hidden></div>
     <div class="shell">
-      <aside class="sidebar">
+      <aside class="sidebar" id="dashboard-nav">
         <a class="brand" href="/">
           <span class="brand-mark" aria-hidden="true"></span>
           <span><span class="brand-name">Evergreen</span><span class="brand-sub">Soroban state</span></span>

@@ -6,6 +6,7 @@
  * the wallet signs (components.md § A).
  */
 import { apiRequest } from '../lib/api';
+import { signedOutHtml } from '../lib/signed-out';
 import { scanOne, type ScanResult } from '../lib/evergreen';
 import { formatCount } from '../lib/format';
 import {
@@ -114,7 +115,7 @@ async function load(): Promise<void> {
   );
   const status = $('cl-status');
   if (outcome.kind === 'error' && outcome.code === 'UNAUTHENTICATED') {
-    status.innerHTML = 'Sign in to see your contracts. <a href="/login/">Sign in</a>';
+    status.innerHTML = signedOutHtml('contracts');
     return;
   }
   if (outcome.kind !== 'ok' || !Array.isArray(outcome.data?.items)) {

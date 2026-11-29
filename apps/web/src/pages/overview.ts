@@ -15,6 +15,7 @@ import {
   nextHtml,
   panelHtml,
   recentActivityHtml,
+  setupStepsHtml,
   type AllowanceFact,
   type JobsFact,
 } from '../lib/overview-view';
@@ -64,7 +65,7 @@ const panel = mountPanel({
     items = items.filter((i) => i.contractId !== id);
     if (items.length === 0) {
       $('ov-actions').hidden = true;
-      show('ov-add');
+      showEmpty();
     } else renderSummary();
   },
   // Not offered on the Overview panel; Contracts has it.
@@ -79,8 +80,25 @@ function show(id: 'ov-signed-out' | 'ov-add' | 'ov-summary' | undefined): void {
   for (const s of ['ov-signed-out', 'ov-add', 'ov-summary'] as const) $(s).hidden = s !== id;
 }
 
+/** Signed in with nothing watched: the setup list sits under the Add form. */
+function showEmpty(): void {
+  $('ov-add-setup').innerHTML = setupStepsHtml({
+    contracts: 0,
+    allowance,
+    autopilotOn: 0,
+  });
+  show('ov-add');
+}
+
 function renderSummary(): void {
   const all = rows();
+  const setup = setupStepsHtml({
+    contracts: all.length,
+    allowance,
+    autopilotOn: all.filter((r) => r.item.autopilot?.enabled === true).length,
+  });
+  $('ov-setup').hidden = setup === '';
+  $('ov-setup').innerHTML = setup;
   $('ov-next').innerHTML = nextHtml(all);
   $('ov-facts').innerHTML = factsHtml(all, allowance, new Date(), jobs);
   $('ov-activity').innerHTML = recentActivityHtml(jobs, namesOf(items));
@@ -118,7 +136,7 @@ async function load(): Promise<void> {
   status.hidden = true;
   items = outcome.data.items as WatchItem[];
   if (items.length === 0) {
-    show('ov-add');
+    showEmpty();
     return;
   }
   $('ov-actions').hidden = false;
