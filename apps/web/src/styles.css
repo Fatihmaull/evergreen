@@ -4090,7 +4090,9 @@ body.app button.filter {
 }
 body.app button.filter.active {
   border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
   color: var(--ink);
+  font-weight: 500;
 }
 body.app button.filter:disabled {
   opacity: 0.45;
@@ -4103,4 +4105,15 @@ body.app button.filter:disabled {
 /* Signed-out views: one sentence and the scan box, never a figure. */
 .signed-out {
   max-width: 44rem;
+}
+/* A grid item's min-width is its content's by default: the chart's SVG pushed
+   the contract page wider than a phone (QA, 2026-11-29). */
+.contract-page,
+.contract-page > *,
+.contract-page .ct-col {
+  min-width: 0;
+}
+.contract-page .chart {
+  width: 100%;
+  height: auto;
 }

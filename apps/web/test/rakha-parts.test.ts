@@ -134,3 +134,20 @@ describe('signed-out views', () => {
     expect(html).not.toContain('—');
   });
 });
+
+describe('one end date everywhere (DES, 2026-11-29)', () => {
+  // A reading taken on 2026-10-19, looked at 41 days later.
+  const later = new Date('2026-11-29T12:00:00Z');
+  const r = rowFor(item(A, { label: 'payments-v2' }), later);
+  test('🔴 the list and side panel count ledgers left from the reading, not from now', () => {
+    const chart = readingOf(r, later)!.ends;
+    expect(r.binding.state === 'live' && r.binding.endsAt?.getTime()).toBe(chart.getTime());
+    const date = approxDateShort(chart);
+    expect(panelHtml(r, 'contracts')).toContain(date);
+    expect(contractPageHtml(r, { kind: 'unread' }, later)).toContain(date);
+  });
+  test('the contract page chart label does not repeat the name', () => {
+    const html = contractPageHtml(r, { kind: 'unread' }, later);
+    expect(html).toContain('<p class="label" id="sel-h">binds on ');
+  });
+});
