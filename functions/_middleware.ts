@@ -15,6 +15,58 @@
 export interface MiddlewareContext {
   request: Request;
   next: () => Promise<Response>;
+  env?: { API?: { fetch(request: Request): Promise<Response> } };
+}
+
+/** The API's session cookie (apps/api/src/auth/sessions.ts, SESSION_COOKIE). */
+const SESSION_COOKIE = '__Host-evergreen_session';
+/** How long the sign-in page waits on `/me` before it just serves the form. */
+const SESSION_CHECK_MS = 1500;
+
+/** Where `/login/?next=` may send a visitor: the same rule as login.ts `nextPath()`. */
+export function safeNext(raw: string | null): string {
+  return raw !== null && /^\/(dashboard|allowance|account)\/[A-Za-z0-9/_-]*$/.test(raw)
+    ? raw
+    : '/dashboard/';
+}
+
+/**
+ * A visitor who is already signed in never sees the sign-in page (fatih,
+ * 2026-11-30: "Open dashboard" flashed /login/ for up to a second while the
+ * page's script asked `/me`). Every dashboard link from the website goes
+ * through `/login/?next=…`, so this is the one place to answer it: when the
+ * request carries the session cookie, ask the API (through the same `API`
+ * binding the `/api/*` proxy uses) and, on a 200, send the visitor straight to
+ * `next` before any HTML is served. No cookie, a 401, an error or a slow
+ * answer serves the sign-in page exactly as before.
+ */
+export async function signedInRedirect(
+  request: Request,
+  api: { fetch(request: Request): Promise<Response> } | undefined,
+): Promise<string | undefined> {
+  if (api === undefined) return undefined;
+  if (request.method !== 'GET' && request.method !== 'HEAD') return undefined;
+  const url = new URL(request.url);
+  if (url.pathname !== '/login/' && url.pathname !== '/login') return undefined;
+  const cookie = request.headers.get('cookie') ?? '';
+  if (!cookie.split(/;\s*/).some((c) => c.startsWith(`${SESSION_COOKIE}=`))) return undefined;
+  const me = new Request(`${url.origin}/api/v1/me`, {
+    method: 'GET',
+    headers: { cookie, accept: 'application/json' },
+  });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), SESSION_CHECK_MS);
+  });
+  try {
+    const res = await Promise.race([api.fetch(me), timeout]);
+    if (res === undefined || res.status !== 200) return undefined;
+    return safeNext(url.searchParams.get('next'));
+  } catch {
+    return undefined;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 const REDIRECT_HOSTS: Readonly<Record<string, string>> = {
@@ -35,7 +87,14 @@ export function redirectTarget(request: Request): string | undefined {
 
 export async function onRequest(context: MiddlewareContext): Promise<Response> {
   const target = redirectTarget(context.request);
-  if (target === undefined) return context.next();
+  if (target === undefined) {
+    const inside = await signedInRedirect(context.request, context.env?.API);
+    if (inside === undefined) return context.next();
+    return new Response(null, {
+      status: 302,
+      headers: { location: inside, 'cache-control': 'no-store' },
+    });
+  }
   return new Response(null, {
     status: 301,
     headers: { location: target, 'cache-control': 'public, max-age=3600' },
