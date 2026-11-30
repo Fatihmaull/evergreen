@@ -1,6 +1,6 @@
 # `@evergreen/dashboard`
 
-Public site on **Cloudflare Pages**, per [ADR-003](../../docs/adr/ADR-003-toolchain-hosting-persistence.md) (`W1-D5-02`). Live at [evergreen-stellar.pages.dev/dashboard/](https://evergreen-stellar.pages.dev/dashboard/).
+Public site on **Cloudflare Pages**, per [ADR-003](../../docs/adr/ADR-003-toolchain-hosting-persistence.md) (`W1-D5-02`). Live at [useevergreen.dev/dashboard/](https://useevergreen.dev/dashboard/).
 
 ## What it is
 
