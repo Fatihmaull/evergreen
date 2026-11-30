@@ -134,7 +134,7 @@ jobs:
         env:
           WANT: ${{ github.sha }}
         run: |
-          url=https://evergreen-stellar.pages.dev/api/v1/health
+          url=https://useevergreen.dev/api/v1/health
           body=$(mktemp)
           for i in 1 2 3 4 5; do
             out=$(curl -sS -o "$body" -w '%{http_code} %{content_type}' "$url" || true)

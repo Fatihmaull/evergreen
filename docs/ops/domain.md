@@ -1,0 +1,41 @@
+# Production domain: useevergreen.dev
+
+On 2026-11-30 Fatih bought `useevergreen.dev` and made it the production domain.
+
+## Hosts
+
+| Host | Serves | Notes |
+| --- | --- | --- |
+| `useevergreen.dev` | Pages project `evergreen-stellar`, production branch `main` | `/api/*` goes to Worker `evergreen-api` through `functions/api/[[path]].ts`. There is no API subdomain (Fatih, 2026-11-30). |
+| `preview.useevergreen.dev` | branch alias `preview` | `/api/*` goes to `evergreen-api-preview`. |
+| `www.useevergreen.dev` | 301 to `useevergreen.dev` | Done by `functions/_middleware.ts`. |
+| `evergreen-stellar.pages.dev` | 301 to `useevergreen.dev` (GET/HEAD pages only) | `/api/*` is not redirected, so old tabs, links and the CLI keep working. |
+| `preview.evergreen-stellar.pages.dev` | 301 to `preview.useevergreen.dev` (GET/HEAD pages only) | Same rule as above. |
+| `<branch>.evergreen-stellar.pages.dev` | unchanged | Branch previews, from [`pages-branch-preview.yml`](../../.github/workflows/pages-branch-preview.yml). |
+| `mail.useevergreen.dev` | Resend sending domain, region `ap-northeast-1`, verified 2026-11-30 | `EMAIL_FROM` is `alerts@mail.useevergreen.dev` on both API environments. The old domain `mail.evergreenstellar.biz.id` stays verified in Resend as a fallback. |
+
+## Configuration
+
+- **Zone:** `useevergreen.dev` is on the Cloudflare **Free** plan, in the same account as the Workers. Workers Paid is account-wide, so it covers this domain with no extra setup.
+- **API token:** `CLOUDFLARE_API_TOKEN` has these permissions on the zone:
+  - Zone Read
+  - DNS Edit
+  - Workers Routes Edit
+- **API origins:** `DASHBOARD_ORIGIN` is `https://useevergreen.dev` on production and `https://preview.useevergreen.dev` on preview. The old Pages hostnames stay in `DASHBOARD_EXTRA_ORIGINS` until nothing calls the API from them. Session cookies are host-only, so after the move every user signed in again once.
+- **DNS and Pages domains:** both are managed with the manual workflow [`domain-setup.yml`](../../.github/workflows/domain-setup.yml). It has three actions:
+  - `status` lists the Pages custom domains and the zone's DNS records.
+  - `attach` creates a proxied CNAME and adds the Pages custom domain.
+  - `dns-upsert` adds a DNS-only TXT, MX or CNAME record.
+
+## Applied 2026-11-30
+
+1. Fatih added the zone, moved the nameservers and edited the token.
+2. `attach` ran for `useevergreen.dev`, `www.useevergreen.dev` and `preview.useevergreen.dev`. Each certificate was issued by Google and became active within about 10 minutes.
+3. The Resend domain `mail.useevergreen.dev` was created through the Resend connector. Its 4 records were added with `dns-upsert`:
+   - DKIM TXT `resend._domainkey.mail`
+   - MX `send.mail`
+   - SPF TXT `send.mail`
+   - CNAME `rsend.mail`
+   Resend reported the domain verified a few minutes later.
+4. The preview API was deployed from #707. Fatih signed in by email on `preview.useevergreen.dev`: the code came from `alerts@mail.useevergreen.dev` and the session worked.
+5. #707 was merged (`991c88b`). `GET /api/v1/health` returned that commit on `useevergreen.dev`, `preview.useevergreen.dev` and `evergreen-stellar.pages.dev`.
