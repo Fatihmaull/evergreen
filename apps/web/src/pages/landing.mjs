@@ -17,7 +17,7 @@
  * `knownEnds`, never typed here.
  */
 import { dateLong, esc, fmt } from './_shared.mjs';
-import { ARROW, GITHUB, checks, eyebrow, signInFirst } from '../site.mjs';
+import { ARROW, GITHUB, NPM_PACKAGE, checks, eyebrow, signInFirst } from '../site.mjs';
 
 const B = 'CCYGO7KQ6FCAZBZAUWAPCAX4RBDIPZK4BJR2KGKISEIGARTJPB7KLTTQ';
 const IMG = '/assets/site';
@@ -108,7 +108,7 @@ export function render(ctx) {
   const hero = `<section class="hero" data-tone="dark"><div class="c">
         <div class="hcopy"><h1>Your contract expires. You just don't know when.</h1>
           <p class="sub">Soroban state runs on a timer measured in ledgers, about five seconds each, and nothing tells you it is running out.</p>
-          <div class="cta"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a><a class="btn s" href="${GITHUB}">The code on GitHub <span aria-hidden="true">→</span></a></div>
+          <div class="cta"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a><a class="btn s" href="${NPM_PACKAGE}">Download the CLI <span aria-hidden="true">→</span></a></div>
           ${checks(['No key and no account to scan', 'Stellar testnet', 'Public on GitHub under MIT'])}
         </div>
         <div class="shot"><div class="glass"><div class="photo" style="background-image:url(${IMG}/stock-office.jpg)">

@@ -2526,3 +2526,99 @@ body.v2 #email-result:empty {
 body.v2 #email-result .panel {
   margin: 20px 0 0;
 }
+
+/* "Use Evergreen" menu: two ways in, liquid glass like the navbar (fatih, 2026-11-30). */
+body.v2 .gnav .use .chev {
+  width: 16px;
+  height: 16px;
+  margin: 0 -4px 0 6px;
+  transition: transform 0.2s;
+}
+body.v2 .gnav .use[aria-expanded='true'] .chev {
+  transform: rotate(180deg);
+}
+body.v2 .usemenu {
+  position: fixed;
+  z-index: 51;
+  top: calc(max(14px, env(safe-area-inset-top, 0px)) + 70px);
+  right: calc(max(12px, (100% - 1160px) / 2) + 8px);
+  width: 300px;
+  padding: 8px;
+  border-radius: 24px;
+  display: grid;
+  gap: 4px;
+  color: #fff;
+  isolation: isolate;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+  -webkit-backdrop-filter: blur(18px) saturate(190%);
+  backdrop-filter: blur(18px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 0 24px rgba(255, 255, 255, 0.06),
+    0 16px 40px rgba(0, 0, 0, 0.28);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px) scale(0.98);
+  transform-origin: top right;
+  transition:
+    opacity 0.18s,
+    transform 0.18s,
+    visibility 0s 0.18s;
+}
+/* An invisible bridge over the gap, so the pointer can travel from the button. */
+body.v2 .usemenu::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12px;
+  height: 12px;
+}
+body.v2 .usemenu.open {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+body.v2 .usemenu a {
+  display: grid;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  transition: background 0.15s;
+}
+body.v2 .usemenu a:hover,
+body.v2 .usemenu a:focus-visible {
+  background: rgba(255, 255, 255, 0.14);
+}
+body.v2 .usemenu .t {
+  font: 600 15px/1.2 var(--sans);
+}
+body.v2 .usemenu .d {
+  font: 400 13.5px/1.35 var(--sans);
+  opacity: 0.72;
+}
+body.v2 .usemenu.light {
+  color: var(--ink);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.6));
+  border-color: rgba(255, 255, 255, 0.9);
+  box-shadow:
+    inset 0 1px 0 #fff,
+    0 16px 40px rgba(11, 31, 25, 0.16),
+    0 0 0 1px rgba(11, 31, 25, 0.05);
+}
+body.v2 .usemenu.light a:hover,
+body.v2 .usemenu.light a:focus-visible {
+  background: rgba(11, 31, 25, 0.06);
+}
+@media (max-width: 760px) {
+  body.v2 .usemenu {
+    display: none;
+  }
+  body.v2 .gnav .use .chev {
+    display: none;
+  }
+}

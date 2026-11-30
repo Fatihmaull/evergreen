@@ -54,13 +54,31 @@ const CENTRE = [
   { href: '/docs/', label: 'Docs' },
 ];
 
+const CHEVRON =
+  '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>';
+
+/**
+ * "Use Evergreen" opens two ways in on hover or focus (fatih, 2026-11-30): the
+ * dashboard, through sign-in, and the CLI on npm. A fixed sibling of the
+ * navbar rather than a child, because a backdrop filter inside another one
+ * blurs only the navbar and not the page. Clicking the button itself still
+ * goes to sign-in, so a touch screen loses nothing; the phone sheet lists both.
+ */
+function useMenu() {
+  return `<div class="usemenu" id="use-menu" aria-label="Use Evergreen">
+      <a href="${signInFirst()}"><span class="t">Dashboard</span><span class="d">Sign in and watch your contracts</span></a>
+      <a href="${NPM_PACKAGE}" target="_blank" rel="noopener"><span class="t">CLI</span><span class="d">Install @evergreen-stellar/cli from npm</span></a>
+    </div>`;
+}
+
 function nav(active) {
   const links = CENTRE.map(
     (item) =>
       `<a href="${item.href}"${active === item.href ? ' aria-current="page"' : ''}>${item.label}</a>`,
   ).join('');
-  return `<header class="gnav">${brand()}<nav class="links" aria-label="Site">${links}</nav><a class="use" href="${signInFirst()}">Use Evergreen</a><button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button></header>
-    <nav class="sheet" id="site-sheet" aria-label="Site menu">${links}</nav>`;
+  return `<header class="gnav">${brand()}<nav class="links" aria-label="Site">${links}</nav><a class="use" href="${signInFirst()}" aria-haspopup="true" aria-expanded="false" aria-controls="use-menu">Use Evergreen${CHEVRON}</a><button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button></header>
+    ${useMenu()}
+    <nav class="sheet" id="site-sheet" aria-label="Site menu">${links}<a href="${signInFirst()}">Sign in to the dashboard</a><a href="${NPM_PACKAGE}" target="_blank" rel="noopener">Install the CLI</a></nav>`;
 }
 
 const FOOTER_COLUMNS = [
@@ -133,6 +151,31 @@ const SHELL_SCRIPT = `<script>
         var nav = document.querySelector('.gnav');
         var sheet = document.getElementById('site-sheet');
         var burger = nav && nav.querySelector('.burger');
+        var menu = document.getElementById('use-menu');
+        var use = nav && nav.querySelector('.use');
+        if (menu && use) {
+          var timer;
+          var show = function (open) {
+            clearTimeout(timer);
+            menu.classList.toggle('open', open);
+            use.setAttribute('aria-expanded', String(open));
+          };
+          var later = function () { clearTimeout(timer); timer = setTimeout(function () { show(false); }, 160); };
+          [use, menu].forEach(function (el) {
+            el.addEventListener('mouseenter', function () { if (matchMedia('(hover: hover)').matches) show(true); });
+            el.addEventListener('mouseleave', later);
+            el.addEventListener('focusin', function () { show(true); });
+            el.addEventListener('focusout', function (e) {
+              if (!menu.contains(e.relatedTarget) && e.relatedTarget !== use) later();
+            });
+          });
+          use.addEventListener('keydown', function (e) {
+            if (e.key === 'ArrowDown') { e.preventDefault(); show(true); menu.querySelector('a').focus(); }
+          });
+          document.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape' && menu.classList.contains('open')) { show(false); use.focus(); }
+          });
+        }
         if (nav) {
           var dark = [].slice.call(document.querySelectorAll('[data-tone="dark"]'));
           var tone = function () {
@@ -142,6 +185,7 @@ const SHELL_SCRIPT = `<script>
               return r.top <= y && r.bottom >= y;
             });
             nav.classList.toggle('light', !over);
+            if (menu) menu.classList.toggle('light', !over);
           };
           tone();
           addEventListener('scroll', tone, { passive: true });
