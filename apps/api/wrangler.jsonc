@@ -80,8 +80,9 @@
         // Extra exact origins CSRF accepts besides DASHBOARD_ORIGIN (comma-separated, no
         // wildcard, no path). Preview only: the dashboard revamp branch (Fatih, 2026-11-24)
         // and the webr-preview Pages preview (PR #697), plus the old preview hostname during the
-        // move to useevergreen.dev (2026-11-30).
-        "DASHBOARD_EXTRA_ORIGINS": "https://preview.evergreen-stellar.pages.dev, https://revamp-dashboard.evergreen-stellar.pages.dev, https://webr-preview.evergreen-stellar.pages.dev",
+        // move to useevergreen.dev (2026-11-30), and the revamp-all branch (the new website,
+        // Fatih 2026-11-30) on its custom domain and its Pages alias.
+        "DASHBOARD_EXTRA_ORIGINS": "https://preview.evergreen-stellar.pages.dev, https://revamp-dashboard.evergreen-stellar.pages.dev, https://webr-preview.evergreen-stellar.pages.dev, https://revamp-all.useevergreen.dev, https://revamp-all.evergreen-stellar.pages.dev",
         "EMAIL_FROM": "alerts@mail.useevergreen.dev",
         // Extend now on preview testnet (Fatih, 2026-11-24, option A): queues an extend-now job
         // that the hosted engine runs through the autopilot money path. 1 per (user, contract)
