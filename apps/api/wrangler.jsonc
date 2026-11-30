@@ -7,8 +7,8 @@
 // Plain vars auth also needs (not secret):
 //   DASHBOARD_ORIGIN  set below per environment (one exact origin, no wildcard)
 //   DASHBOARD_EXTRA_ORIGINS  optional (exact origins, comma-separated); production only while moving domains
-//   EMAIL_FROM        alerts@mail.evergreenstellar.biz.id on both environments
-//                     (Resend domain mail.evergreenstellar.biz.id, verified)
+//   EMAIL_FROM        alerts@mail.useevergreen.dev on both environments
+//                     (Resend domain mail.useevergreen.dev, verified 2026-11-30)
 // Until all of these are set, the auth routes answer 503 UPSTREAM_UNAVAILABLE.
 // No account_id: wrangler reads it from CLOUDFLARE_ACCOUNT_ID or the
 // logged-in account.
@@ -49,7 +49,7 @@
     // once evergreen-stellar.pages.dev redirects to the new domain.
     "DASHBOARD_ORIGIN": "https://useevergreen.dev",
     "DASHBOARD_EXTRA_ORIGINS": "https://evergreen-stellar.pages.dev",
-    "EMAIL_FROM": "alerts@mail.evergreenstellar.biz.id",
+    "EMAIL_FROM": "alerts@mail.useevergreen.dev",
     // Extend now (POST /jobs): OFF in production until DoD-2 ends (Fatih, 2026-11-24).
     // Only the exact string "true" turns it on.
     "EXTEND_NOW_ENABLED": "false",
@@ -82,7 +82,7 @@
         // and the webr-preview Pages preview (PR #697), plus the old preview hostname during the
         // move to useevergreen.dev (2026-11-30).
         "DASHBOARD_EXTRA_ORIGINS": "https://preview.evergreen-stellar.pages.dev, https://revamp-dashboard.evergreen-stellar.pages.dev, https://webr-preview.evergreen-stellar.pages.dev",
-        "EMAIL_FROM": "alerts@mail.evergreenstellar.biz.id",
+        "EMAIL_FROM": "alerts@mail.useevergreen.dev",
         // Extend now on preview testnet (Fatih, 2026-11-24, option A): queues an extend-now job
         // that the hosted engine runs through the autopilot money path. 1 per (user, contract)
         // per rolling 24 h, the same as core's EXTEND_NOW_DAILY_LIMIT.
