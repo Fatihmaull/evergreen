@@ -1,4 +1,6 @@
 /** /dashboard/alerts/ — optional alert preferences for a signed-in account (PH2-E2-06). */
+import { skeleton } from '../skeleton.mjs';
+
 export const meta = {
   title: 'Alerts — Evergreen',
   description:
@@ -16,5 +18,5 @@ export function render() {
         <h1>Alerts</h1>
       </div>
     </div>
-    <div class="alerts stack" id="alerts" aria-live="polite"><p class="fine">reading…</p><noscript><p class="muted">This page needs JavaScript to ask the Evergreen API.</p></noscript></div>`;
+    <div class="alerts stack" id="alerts" aria-live="polite"><p class="fine">${skeleton('rows', 'reading…')}</p><noscript><p class="muted">This page needs JavaScript to ask the Evergreen API.</p></noscript></div>`;
 }

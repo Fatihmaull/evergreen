@@ -4220,3 +4220,146 @@ body.app #al-signed-out:empty {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Skeletons while the Evergreen API answers (fatih, 2026-11-30). They sketch
+   the layout that is about to land; see skeleton.mjs. */
+.skel {
+  display: grid;
+  gap: 28px;
+  padding: 8px 0 4px;
+}
+.skel .sk {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(11, 31, 25, 0.06) 0%,
+    rgba(11, 31, 25, 0.11) 40%,
+    rgba(11, 31, 25, 0.06) 80%
+  );
+  background-size: 300% 100%;
+  animation: sk-shimmer 1.4s ease-in-out infinite;
+}
+.skel .sk-block {
+  display: grid;
+  gap: 12px;
+}
+.skel .sk-label {
+  width: 96px;
+  height: 11px;
+}
+.skel .sk-title {
+  width: 180px;
+  height: 20px;
+}
+.skel .sk-figure {
+  width: min(380px, 80%);
+  height: 56px;
+  border-radius: 10px;
+}
+.skel .sk-num {
+  width: 72px;
+  height: 26px;
+}
+.skel .sk-line {
+  height: 13px;
+}
+.skel .sk-chart {
+  height: 260px;
+  border-radius: 12px;
+}
+.skel .w15 {
+  width: 15%;
+}
+.skel .w20 {
+  width: 20%;
+}
+.skel .w30 {
+  width: 30%;
+}
+.skel .w60 {
+  width: 60%;
+}
+.skel .w80 {
+  width: 80%;
+}
+.skel .sk-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  padding: 20px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.skel .sk-facts > span {
+  display: grid;
+  gap: 10px;
+}
+.skel .sk-rows {
+  display: grid;
+}
+.skel .sk-row {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.skel .sk-cell {
+  height: 13px;
+}
+@keyframes sk-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel .sk {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .skel .sk-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* "Try again" after the API did not answer, and the offline line. */
+button.retry {
+  margin-left: 6px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font: 500 13px/1.4 var(--sans);
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--rule-strong, rgba(11, 31, 25, 0.25));
+  cursor: pointer;
+}
+button.retry:hover {
+  background: rgba(11, 31, 25, 0.05);
+}
+.offline-bar {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font: 400 14px/1.4 var(--sans);
+  color: #fff;
+  background: rgba(11, 31, 25, 0.92);
+  box-shadow: 0 10px 30px rgba(11, 31, 25, 0.25);
+}
+.offline-bar .retry {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+.offline-bar .retry:hover {
+  background: rgba(255, 255, 255, 0.1);
+}

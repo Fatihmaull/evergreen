@@ -4,6 +4,8 @@
  * "Open page →" in the Overview and Contracts side panels; nothing else links
  * here. `contract.ts` draws it from `GET /watchlist` and the chain.
  */
+import { skeleton } from '../skeleton.mjs';
+
 export const meta = {
   title: 'Contract — Evergreen',
   description:
@@ -22,7 +24,7 @@ export function render() {
       </div>
       <div class="actions"><a class="pill secondary" href="/dashboard/watchlist/">All contracts</a></div>
     </div>
-    <p class="note" id="ct-status" role="status">Asking the Evergreen API…</p>
+    <p class="note" id="ct-status" role="status">${skeleton('detail')}</p>
     <noscript><p class="note">This page needs JavaScript to ask the Evergreen API.</p></noscript>
     <div id="ct-body" class="contract-page" hidden></div>`;
 }

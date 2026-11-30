@@ -5,6 +5,8 @@
  * 30 days, filter pills, one line per job, and a side panel with the job's
  * steps. Nothing here is a figure.
  */
+import { skeleton } from '../skeleton.mjs';
+
 export const meta = {
   title: 'Activity — Evergreen',
   description: 'The extends Evergreen ran for your contracts, with rent and fee on separate lines.',
@@ -22,7 +24,7 @@ export function render() {
         <h1>Activity</h1>
       </div>
     </div>
-    <p class="note" id="ac-status" role="status">Asking the Evergreen API…</p>
+    <p class="note" id="ac-status" role="status">${skeleton('list')}</p>
     <noscript><p class="note">This page needs JavaScript to ask the Evergreen API.</p></noscript>
     <div id="ac-body" hidden>
       <section class="facts" id="ac-facts" aria-label="Last 30 days"></section>

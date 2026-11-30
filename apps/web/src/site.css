@@ -2622,3 +2622,33 @@ body.v2 .usemenu.light a:focus-visible {
     display: none;
   }
 }
+
+/* 404 (fatih, 2026-11-30): the short dark hero, with the landing as the way back. */
+body.v2 .phero.nf {
+  min-height: 78vh;
+  display: flex;
+  align-items: center;
+}
+body.v2 .nf-cta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 36px;
+}
+body.v2 .nf-cta .btn svg {
+  width: 18px;
+  height: 18px;
+}
+body.v2 .nf .btn.p {
+  background: #fff;
+  color: var(--g1);
+  border-color: #fff;
+  box-shadow:
+    0 0 0 3px var(--g1),
+    0 0 0 5px rgba(255, 255, 255, 0.6);
+}
+body.v2 .nf .btn.s {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.4);
+}

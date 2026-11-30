@@ -4,6 +4,8 @@
  * line per contract with filter pills and a name/ID filter, and the side
  * panel for detail. Every state is drawn by `watchlist.ts` from the API.
  */
+import { skeleton } from '../skeleton.mjs';
+
 export const meta = {
   title: 'Contracts — Evergreen',
   description:
@@ -23,7 +25,7 @@ export function render() {
       </div>
       <div class="actions"><a class="pill" href="/dashboard/?add=1">Add contract</a></div>
     </div>
-    <p class="note" id="cl-status" role="status">Asking the Evergreen API…</p>
+    <p class="note" id="cl-status" role="status">${skeleton('list')}</p>
     <noscript><p class="note">This page needs JavaScript to ask the Evergreen API.</p></noscript>
     <div id="cl-body" hidden>
       <div class="toolbar">

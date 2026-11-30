@@ -459,13 +459,19 @@ export function watchlistScreenHtml(
  * "signed out". One home for these sentences, so the watchlist screen and the
  * Overview's panel cannot disagree about it.
  */
+/**
+ * When the API did not answer or could not finish, the reader can ask again
+ * without hunting for the reload button. chrome.js reloads on `[data-retry]`.
+ */
+export const RETRY = '<button type="button" class="retry" data-retry>Try again</button>';
+
 export function noWatchlistSentence(outcome: ApiOutcome<{ items?: unknown }>): string {
   if (outcome.kind === 'ok') {
     return 'The API answered, but not with a watchlist this page can read. We could not establish this.';
   }
   if (outcome.kind === 'unavailable') {
     return outcome.reason === 'network'
-      ? 'The Evergreen API did not answer, so there is no watchlist to show. This says nothing about your contracts: it is about us.'
+      ? `The Evergreen API did not answer, so there is no watchlist to show. This says nothing about your contracts: it is about us. ${RETRY}`
       : 'The Evergreen API is not available on this site yet, so there is no watchlist to show. This says nothing about any contract. <a href="/dashboard/scanner/">The scanner</a> reads the chain directly and works now.';
   }
   if (outcome.code === 'NOT_FOUND' || outcome.code === 'METHOD_NOT_ALLOWED') {
@@ -473,7 +479,7 @@ export function noWatchlistSentence(outcome: ApiOutcome<{ items?: unknown }>): s
     // it says: no cause, no date for when the route will exist.
     return ROUTE_NOT_AVAILABLE;
   }
-  if (outcome.code === 'UPSTREAM_UNAVAILABLE') return GET_UPSTREAM_UNAVAILABLE_TEXT;
+  if (outcome.code === 'UPSTREAM_UNAVAILABLE') return `${GET_UPSTREAM_UNAVAILABLE_TEXT} ${RETRY}`;
   if (outcome.code === 'RATE_LIMITED') {
     const s = outcome.retryAfterSeconds;
     return s === undefined

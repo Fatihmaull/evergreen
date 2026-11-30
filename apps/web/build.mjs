@@ -746,6 +746,8 @@ const PAGES = [
     doc: '/docs/archival/',
   },
   { module: 'src/pages/about.mjs', to: 'about/index.html' },
+  // Served by Pages, with status 404, for any path the build did not write.
+  { module: 'src/pages/not-found.mjs', to: '404.html' },
   {
     module: 'src/pages/login.mjs',
     entry: 'src/pages/login.ts',

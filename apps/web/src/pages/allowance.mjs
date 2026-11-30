@@ -15,6 +15,8 @@
  * done. The tab names the step, so the step itself has no repeated heading
  * (DES). Everything from #699 and #701 is unchanged inside the steps.
  */
+import { skeleton } from '../skeleton.mjs';
+
 export const meta = {
   title: 'Allowance — Evergreen',
   description:
@@ -32,7 +34,7 @@ export function render() {
       </div>
     </div>
     <div id="al-signed-out"></div>
-    <section class="next" id="al-next" aria-label="Left to pull"><div><p class="label">Left to pull</p><p class="caption">Reading the allowance…</p></div></section>
+    <section class="next" id="al-next" aria-label="Left to pull"><div><p class="label">Left to pull</p><p class="caption">${skeleton('figure', 'Reading the allowance…')}</p></div></section>
     <section class="facts" id="al-facts" aria-label="Allowance facts"></section>
     <p class="note" id="al-note">Your wallet signs every allowance. Signing in with email cannot move XLM.</p>
     <details id="al-flow" class="block">

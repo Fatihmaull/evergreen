@@ -4,6 +4,8 @@
  * two-column map, the largest shared entry as the one figure, and a side
  * panel for the selected node. `blast-radius.ts` draws every state.
  */
+import { skeleton } from '../skeleton.mjs';
+
 export const meta = {
   title: 'Blast radius — Evergreen',
   description:
@@ -23,7 +25,7 @@ export function render() {
       </div>
       <div class="actions"><button class="secondary" type="button" id="br-add-toggle" aria-expanded="false" aria-controls="br-add">Add other contracts</button></div>
     </div>
-    <p class="note" id="br-status" role="status">Asking the Evergreen API…</p>
+    <p class="note" id="br-status" role="status">${skeleton('chart')}</p>
     <noscript><p class="note">This page needs JavaScript to read the chain.</p></noscript>
     <form class="stack" id="br-add" hidden>
       <label class="field-label" for="br-ids">Other contract IDs, one per line. They are drawn beside your watched contracts, not added to the watchlist.</label>

@@ -52,6 +52,41 @@ async function fillLiveLedger(): Promise<void> {
   }
 }
 
+/** "Try again" on a sentence about the API not answering: read the page again. */
+function wireRetry(): void {
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('[data-retry]')) location.reload();
+  });
+}
+
+/**
+ * A line at the foot of the window while the browser is offline, so an empty
+ * or failed read is not mistaken for the state of anyone's contracts. Coming
+ * back online offers to read again.
+ */
+function wireOffline(): void {
+  let bar: HTMLElement | null = null;
+  const show = (html: string): void => {
+    if (bar === null) {
+      bar = document.createElement('div');
+      bar.className = 'offline-bar';
+      bar.setAttribute('role', 'status');
+      document.body.append(bar);
+    }
+    bar.innerHTML = html;
+  };
+  addEventListener('offline', () =>
+    show('You are offline. Evergreen cannot read the chain or your account until you reconnect.'),
+  );
+  addEventListener('online', () => {
+    if (bar === null) return;
+    show('Back online. <button type="button" class="retry" data-retry>Read again</button>');
+  });
+  if (!navigator.onLine)
+    show('You are offline. Evergreen cannot read the chain or your account until you reconnect.');
+}
+
 /**
  * Below 960px the sidebar nav is one strip that scrolls sideways. It opened at
  * its left end on every page, so on Watchlist, Alerts or Allowance the item
@@ -110,6 +145,8 @@ function wireDrawer(): void {
 }
 
 wireDrawer();
+wireRetry();
+wireOffline();
 revealActiveNavItem();
 void fillLiveLedger();
 void labelAccountItem();

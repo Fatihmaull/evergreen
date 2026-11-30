@@ -9,6 +9,8 @@
  * the API's answer selects. Nothing here is a figure: the figures are drawn
  * from `GET /watchlist` and the chain in the browser.
  */
+import { skeleton } from '../skeleton.mjs';
+
 export const meta = {
   title: 'Overview — Evergreen',
   description:
@@ -31,7 +33,7 @@ export function render() {
         <button type="button" id="add-toggle" aria-controls="ov-add" aria-expanded="false">Add contract</button>
       </div>
     </div>
-    <p class="note" id="ov-status" role="status">Asking the Evergreen API…</p>
+    <p class="note" id="ov-status" role="status">${skeleton('overview')}</p>
     <noscript><p class="note">This page needs JavaScript to ask the Evergreen API. <a href="/dashboard/scanner/">The scanner</a> reads the chain directly.</p></noscript>
 
     <section id="ov-signed-out" class="stack" hidden aria-label="Scan">
@@ -77,7 +79,7 @@ export function render() {
           <h2 id="activity-h">Recent activity</h2>
           <a href="/dashboard/activity/">All activity</a>
         </div>
-        <div id="ov-activity"><p class="note">reading…</p></div>
+        <div id="ov-activity"><p class="note">${skeleton('rows', 'reading…')}</p></div>
       </section>
     </div>`;
 }

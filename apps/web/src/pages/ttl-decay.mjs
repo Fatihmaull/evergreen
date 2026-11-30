@@ -6,6 +6,8 @@
  * recorded evidence for our own test contracts moved to
  * /dashboard/decay/evidence/.
  */
+import { skeleton } from '../skeleton.mjs';
+
 export const meta = {
   title: 'TTL decay — Evergreen',
   description:
@@ -23,7 +25,7 @@ export function render() {
         <h1>TTL decay</h1>
       </div>
     </div>
-    <p class="note" id="td-status" role="status">Asking the Evergreen API…</p>
+    <p class="note" id="td-status" role="status">${skeleton('chart')}</p>
     <noscript><p class="note">This page needs JavaScript to ask the Evergreen API.</p></noscript>
     <section class="chart-card" id="td-chart" aria-labelledby="sel-h" hidden></section>
     <section class="block" id="td-all" aria-labelledby="all-h" hidden>
