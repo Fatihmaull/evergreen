@@ -53,21 +53,33 @@ export const NAV = [
       // /me answers 401. /account/ sends a visitor without a session through
       // /login/ first.
       { href: '/account/', label: 'Account' },
+    ],
+  },
+  {
+    // fatih, 2026-11-30: Documentation moves here from Settings, and a link
+    // out to Stellar's own developer docs sits beside it.
+    section: 'Learn',
+    items: [
       { href: '/docs/', label: 'Documentation' },
+      { href: 'https://developers.stellar.org/docs', label: 'Learn Stellar', external: true },
     ],
   },
 ];
+
+const OUT =
+  '<svg class="nav-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 7h8v8M17 7L7 17"/></svg>';
 
 function navHtml(active) {
   return NAV.map(
     (group) => `<div class="nav-group">
         ${group.section ? `<p class="nav-section">${group.section}</p>` : ''}
         ${group.items
-          .map(
-            (item) =>
-              `<a class="nav-item${item.href === active ? ' active' : ''}" href="${item.href}"${
-                item.href === active ? ' aria-current="page"' : ''
-              }>${item.label}</a>`,
+          .map((item) =>
+            item.external
+              ? `<a class="nav-item external" href="${item.href}" target="_blank" rel="noopener">${item.label}${OUT}<span class="visually-hidden"> (opens in a new tab)</span></a>`
+              : `<a class="nav-item${item.href === active ? ' active' : ''}" href="${item.href}"${
+                  item.href === active ? ' aria-current="page"' : ''
+                }>${item.label}</a>`,
           )
           .join('')}
       </div>`,

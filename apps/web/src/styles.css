@@ -4200,3 +4200,23 @@ body.app #al-flow > summary {
 body.app #al-signed-out:empty {
   display: none;
 }
+
+/* Learn › Learn Stellar leaves the site: a small out-arrow says so. */
+.nav-item.external {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nav-item.external .nav-out {
+  width: 14px;
+  height: 14px;
+  opacity: 0.6;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -111,9 +111,10 @@ describe('side panels link the contract page', () => {
 
 describe('sidebar and glossary', () => {
   test('🔴 the sidebar keeps its groups; Tools is a plain group', () => {
-    expect(NAV.map((g) => g.section)).toEqual(['', 'Tools', 'Settings']);
+    expect(NAV.map((g) => g.section)).toEqual(['', 'Tools', 'Settings', 'Learn']);
     expect(NAV[1]!.items.map((i) => i.label)).toEqual(['Scanner', 'Blast radius', 'TTL decay']);
-    expect(NAV[2]!.items.map((i) => i.label)).toEqual(['Alerts', 'Account', 'Documentation']);
+    expect(NAV[2]!.items.map((i) => i.label)).toEqual(['Alerts', 'Account']);
+    expect(NAV[3]!.items.map((i) => i.label)).toEqual(['Documentation', 'Learn Stellar']);
     const chrome = readFileSync(new URL('../src/chrome.mjs', import.meta.url), 'utf8');
     expect(chrome).not.toContain('<details');
     expect(chrome).not.toContain('glossary');
