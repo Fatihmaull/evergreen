@@ -3,6 +3,7 @@
  * the 503 without a database. Never touches the network: `fetch` is injected,
  * and the global one throws.
  */
+import { readFileSync } from 'node:fs';
 import { Keypair } from '@stellar/stellar-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -517,6 +518,17 @@ describe('Worker mount: each route requires only its own settings', () => {
     expect(parseExtraOrigins('https://a.pages.dev, https://b.pages.dev')).toEqual([
       'https://a.pages.dev',
       'https://b.pages.dev',
+    ]);
+    const wrangler = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+    const configured = [...wrangler.matchAll(/"DASHBOARD_EXTRA_ORIGINS":\s*"([^"]+)"/g)];
+    // Production (top level) first, then env.preview. Production carries only the
+    // old Pages hostname while the dashboard moves to useevergreen.dev.
+    expect(configured).toHaveLength(2);
+    expect(parseExtraOrigins(configured[0]?.[1])).toEqual(['https://evergreen-stellar.pages.dev']);
+    expect(parseExtraOrigins(configured[1]?.[1])).toEqual([
+      'https://preview.evergreen-stellar.pages.dev',
+      'https://revamp-dashboard.evergreen-stellar.pages.dev',
+      'https://webr-preview.evergreen-stellar.pages.dev',
     ]);
     for (const bad of [
       'https://*.pages.dev',
