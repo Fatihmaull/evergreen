@@ -67,6 +67,41 @@ let connected: string | undefined;
 /** Cancels the running "too many codes" countdown. Set only while the button is locked by one. */
 let cancelCooldown: (() => void) | undefined;
 
+/**
+ * Where to go after signing in (revamp-all, Fatih 2026-11-30): every link from
+ * the website into the dashboard comes here first as `/login/?next=<path>`.
+ * Only a dashboard or allowance path on this site is honoured, never another
+ * origin.
+ */
+function nextPath(): string | undefined {
+  const raw = new URLSearchParams(window.location.search).get('next');
+  if (raw === null) return undefined;
+  return /^\/(dashboard|allowance)\/[A-Za-z0-9/_-]*$/.test(raw) ? raw : undefined;
+}
+
+const STEPS = {
+  1: {
+    eyebrow: 'Stellar testnet',
+    sub: 'Your email is your account. Use the same address to sign in or to start one.',
+  },
+  2: { eyebrow: 'Check your email', sub: '' },
+  3: {
+    eyebrow: 'Signed in',
+    sub: 'You can add contracts to your watchlist with the email sign-in alone. A linked wallet is needed only for autopilot and allowances.',
+  },
+} as const;
+
+/** The three-step indicator, its label and the line under the heading. */
+function setStep(n: 1 | 2 | 3): void {
+  const bars = $('steps').children;
+  for (let i = 0; i < bars.length; i += 1) bars[i]?.classList.toggle('on', i < n);
+  $('step-eyebrow').textContent = STEPS[n].eyebrow;
+  const sub = $('step-sub');
+  sub.textContent = STEPS[n].sub;
+  sub.hidden = STEPS[n].sub === '';
+  if (n === 2) $('account-h').textContent = 'Enter the code';
+}
+
 function undetermined(what: string, detail: string): string {
   return `<div class="panel undetermined"><p><span class="chip undetermined"><span class="shape"></span>undetermined</span> ${esc(
     what,
@@ -82,6 +117,8 @@ function signedOut(): void {
   $('account-h').textContent = 'Sign in';
   $('account-actions').innerHTML = '';
   $('email-section').hidden = false;
+  $('wallet-section').hidden = true;
+  setStep(1);
   $('wallet-list').innerHTML = '';
   $('session').innerHTML = note('You are not signed in.');
 }
@@ -116,6 +153,9 @@ function renderSession(): void {
     $('account-actions').innerHTML =
       '<button id="logout-button" class="secondary" type="button">Sign out</button>';
     $('email-section').hidden = true;
+    $('wallet-section').hidden = false;
+    setStep(3);
+    $<HTMLAnchorElement>('continue').href = nextPath() ?? '/dashboard/';
     out.innerHTML = `<dl class="kv wide-kv"><div><dt>Email</dt><dd><span class="mono">${esc(me.user.email)}</span></dd></div></dl>`;
     // One Unlink per wallet. The full account rides in a data attribute because
     // `short()` is for reading, not for sending.
@@ -183,8 +223,14 @@ async function signOut(): Promise<void> {
   }
 }
 
-async function loadMe(): Promise<void> {
+async function loadMe(firstLoad = false): Promise<void> {
   const r = await readSession();
+  const next = nextPath();
+  if (r.kind === 'signed-in' && firstLoad && next !== undefined) {
+    // Already signed in: the website's link into the dashboard goes straight there.
+    window.location.replace(next);
+    return;
+  }
   if (r.kind === 'signed-in') {
     me = r.me;
     renderSession();
@@ -210,6 +256,8 @@ async function startEmail(event: Event): Promise<void> {
     if (r.kind === 'sent') {
       pendingEmail = email;
       setCodeFormVisible($('code-form'), true);
+      setCodeFormVisible($('email-form'), false);
+      setStep(2);
       out.innerHTML = note(sentText(esc(email)));
     } else if (r.kind === 'rate-limited') {
       out.innerHTML = note(rateLimitText(r.retryAfterSeconds));
@@ -368,4 +416,4 @@ $('email-form').addEventListener('submit', (e) => void startEmail(e));
 $('code-form').addEventListener('submit', (e) => void verifyEmail(e));
 $('connect-button').addEventListener('click', () => void connectWallet());
 $('link-button').addEventListener('click', () => void linkWallet());
-void loadMe();
+void loadMe(true);

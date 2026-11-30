@@ -4,7 +4,9 @@
    the only brand accent, hairlines that share a hue with the text. */
 :root {
   color-scheme: light;
-  --surface: #fcf9f8;
+  /* revamp-all (2026-11-30): the cool off-white the new website uses between
+     sections, so the dashboard and the site read as one product. Was #fcf9f8. */
+  --surface: #f6f8f7;
   --paper: #ffffff;
   --ink: #0f0f0f;
   --ink-2: rgba(15, 15, 15, 0.72);
@@ -19,6 +21,9 @@
      would stop reading as the page's one dominant element. */
   --pine-deep: #022419;
   --pine-soft: rgba(26, 58, 46, 0.07);
+  /* revamp-all: the emerald on every button of the new website, and its mint. */
+  --cta: #0b5d47;
+  --mint: #8ff0cf;
   --sage: #7fa893;
   --off-black: #262626;
 
@@ -230,9 +235,9 @@ button {
   cursor: pointer;
   padding: 12px 20px;
   border-radius: 100vw;
-  border: 1px solid var(--pine);
-  background: var(--pine);
-  color: var(--surface);
+  border: 1px solid var(--cta);
+  background: var(--cta);
+  color: #fff;
   transition:
     background-color 150ms ease-in-out,
     border-color 150ms ease-in-out;
@@ -1786,7 +1791,10 @@ body.app {
   }
 }
 .sidebar {
-  background: var(--pine);
+  /* revamp-all: the website's hero and footer gradient, with its emerald glow. */
+  background:
+    radial-gradient(120% 40% at 50% 108%, rgba(25, 194, 160, 0.3), transparent 70%),
+    linear-gradient(180deg, #02110d 0%, #04261d 62%, #073a2d 100%);
   color: var(--surface);
   padding: 20px 16px;
   display: grid;
@@ -1851,10 +1859,14 @@ body.app {
 .nav-item:hover {
   background: rgba(252, 249, 248, 0.1);
 }
+/* revamp-all: a mint glass pill, like the website's navbar, instead of a solid cream one. */
 .nav-item.active {
-  background: var(--surface);
-  color: var(--pine);
+  background: rgba(143, 240, 207, 0.13);
+  color: #fff;
   font-weight: 600;
+  box-shadow:
+    inset 0 0 0 1px rgba(143, 240, 207, 0.28),
+    inset 3px 0 0 var(--mint);
 }
 .sidebar-foot {
   font-size: 12.5px;

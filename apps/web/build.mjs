@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import console from 'node:console';
 import { shell } from './src/chrome.mjs';
-import { siteShell } from './src/site.mjs';
+import { authShell, siteShell } from './src/site.mjs';
 import { parseUsage } from './scripts/parse-cli-usage.mjs';
 import { DOC_PAGES } from './src/docs/nav.mjs';
 import { docsLayout } from './src/docs/shell.mjs';
@@ -873,7 +873,8 @@ async function buildPage(page) {
     coreModules = included.length;
   }
   const isDoc = typeof page.doc === 'string';
-  const render_shell = isDoc || meta.layout === 'site' ? siteShell : shell;
+  const render_shell =
+    meta.layout === 'auth' ? authShell : isDoc || meta.layout === 'site' ? siteShell : shell;
   /**
    * A documentation page's heading lives in its own meta and its title lives
    * in the sitemap; if they disagree the sidebar promises one page and the
@@ -1219,6 +1220,9 @@ await bundle('src/chrome-client.ts', 'assets/chrome.js');
 
 mkdirSync(join(out, 'assets'), { recursive: true });
 cpSync(join(here, 'src/styles.css'), join(out, 'assets/styles.css'));
+// revamp-all: the marketing, docs and sign-in stylesheet, and its images and logos.
+cpSync(join(here, 'src/site.css'), join(out, 'assets/site.css'));
+cpSync(join(here, 'src/assets/site'), join(out, 'assets/site'), { recursive: true });
 // Preserve the supplied JPEG as the source. Its green pixels become an alpha
 // mask, while its near-white background becomes transparent. CSS supplies the
 // foreground colour so the same mark works on both light and pine surfaces.

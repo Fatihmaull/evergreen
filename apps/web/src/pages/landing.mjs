@@ -1,24 +1,26 @@
 /**
- * `/` — the landing page.
+ * `/` — the landing page, revamp-all (Fatih, 2026-11-30).
  *
- * Composition, not decoration. Each of the three middle sections is one narrow
- * text column beside one large artefact, and the artefacts are the point: an
- * unretouched scan, a measured share of a bill, and a contract of ours that is
- * finished. The text beside each is a caption, three elements at most.
+ * Same copy, numbers and capture as the page it replaces; the layout is the
+ * Customer.io structure Fatih approved in the preview. What is new is only
+ * presentation, plus what he asked for by name:
  *
- * One element on this page is larger than 40px — the 98%. A page that shouts on
- * every screen has no dominant element anywhere, which is the same defect as
- * having nothing to say. `scripts/check-design.mjs` asserts the count rather
- * than trusting this comment.
+ * - the hero shows a real dashboard screenshot (Our contracts) over a stock
+ *   photo (Unsplash photo-1522071820081, Unsplash License), not a video;
+ * - a logo marquee of official marks only: Stellar, Soroban and Varial
+ *   (formerly Freighter) from their own sites, the rest from Simple Icons.
+ *   Instawards uses the Stellar mark, as he asked;
+ * - the four kinds of entry are links into the docs;
+ * - the blue card quotes three real Stellar Indonesia posts on X, verbatim.
  *
  * B's expiry is read from `ops/crossing-schedule.json` through the build's
- * `knownEnds`, never typed here. An archived entry reports `liveUntilLedgerSeq`
- * 0, so the ledger it ended at is unreadable from a scan after the fact; the
- * schedule is the only place that still knows it.
+ * `knownEnds`, never typed here.
  */
 import { dateLong, esc, fmt } from './_shared.mjs';
+import { ARROW, GITHUB, checks, eyebrow, signInFirst } from '../site.mjs';
 
 const B = 'CCYGO7KQ6FCAZBZAUWAPCAX4RBDIPZK4BJR2KGKISEIGARTJPB7KLTTQ';
+const IMG = '/assets/site';
 
 export const meta = {
   title: 'Evergreen — Soroban contract rent, configured once',
@@ -26,279 +28,271 @@ export const meta = {
     'Soroban contract state expires on a schedule nobody is watching. Evergreen reports what expires first, what it costs, and what fails with it.',
   active: '/',
   layout: 'site',
-  navTone: 'dark',
 };
 
-/** A narrow column of at most three things, beside an artefact that is large. */
-function feature({ eyebrow, heading, body, link, artefact, flip = false }) {
-  return `<section class="feature${flip ? ' flip' : ''}">
-        <div class="site-wrap feature-grid">
-          <div class="feature-text">
-            <p class="eyebrow">${eyebrow}</p>
-            <h2>${heading}</h2>
-            ${body}
-            ${link}
-          </div>
-          <div class="feature-art">${artefact}</div>
-        </div>
-      </section>`;
+const PLUS =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>';
+
+/** Real marks only. `text` is shown beside a square icon; wordmarks need none. */
+const LOGOS_1 = [
+  { file: 'stellar.svg', alt: 'Stellar' },
+  { file: 'soroban.svg', alt: 'Soroban' },
+  { file: 'varial.svg', alt: 'Varial, formerly Freighter' },
+  { file: 'si-stellar.svg', alt: 'Stellar Instawards', text: 'Instawards' },
+  { file: 'si-rust.svg', alt: 'Rust', text: 'Rust' },
+];
+const LOGOS_2 = [
+  { file: 'si-github.svg', alt: 'GitHub', text: 'GitHub' },
+  { file: 'si-githubactions.svg', alt: 'GitHub Actions', text: 'GitHub Actions' },
+  { file: 'si-npm.svg', alt: 'npm', text: 'npm' },
+  { file: 'si-nodedotjs.svg', alt: 'Node.js', text: 'Node.js' },
+  { file: 'si-cloudflare.svg', alt: 'Cloudflare', text: 'Cloudflare' },
+  { file: 'si-resend.svg', alt: 'Resend', text: 'Resend' },
+];
+
+function marquee(logos, reverse = false) {
+  const cells = logos
+    .map(
+      (l) =>
+        `<div class="logo" title="${l.alt}"><img ${l.text ? 'class="ic" ' : ''}src="${IMG}/${l.file}" alt="${l.alt}" />${l.text ? `<span>${l.text}</span>` : ''}</div>`,
+    )
+    .join('');
+  // Two identical tracks make the loop seamless; the second is hidden from screen readers.
+  const track = (hidden) =>
+    `<div class="track"${hidden ? ' aria-hidden="true"' : ''}>${cells}${cells}</div>`;
+  return `<div class="mq${reverse ? ' rev' : ''}">${track(false)}${track(true)}</div>`;
 }
 
+/** The posts, quoted word for word. */
+const POSTS = [
+  {
+    date: '23 Oct',
+    meta: '@Indo_Stellar · 23 Oct 2026',
+    quote:
+      'What if you could know which Soroban contracts are about to expire before they fail? @evergreenTTL helps developers identify expiring contracts and the entries affected by them on Stellar testnet. Open source and built with support from the SCF Instawards program 🌱',
+    url: 'https://x.com/Indo_Stellar/status/2113585465790283974',
+    link: 'Read the post on X',
+    img: 'x1.jpg',
+    alt: 'Evergreen walkthrough video, quoted in the post',
+  },
+  {
+    date: '19 Oct',
+    meta: '@Indo_Stellar · 19 Oct 2026',
+    quote: 'Evergreen makes it easier to check and extend Soroban contracts on Stellar.',
+    url: 'https://x.com/Indo_Stellar/status/2112189745162072286',
+    link: 'Read the post on X',
+    img: 'hero-real.jpg',
+    alt: 'The Evergreen dashboard',
+  },
+  {
+    date: '17 Nov',
+    meta: '@Indo_Stellar · Article · 17 Nov 2026',
+    quote:
+      'Build Continue: Meet the 3 Indonesian Projects Funded in November Instawards. The Stellar Development Foundation has funded 3 projects from the Stellar Ambassador Indonesia community through Build Continue, $15,000 in total.',
+    url: 'https://x.com/Indo_Stellar/status/2122668541472391678',
+    link: 'Read the article on X',
+    img: 'x3.jpg',
+    alt: 'Article cover: Build Continue, Meet the 3 Indonesian Projects Funded in November Instawards',
+  },
+];
+
 export function render(ctx) {
-  /**
-   * The hero's artefact slot.
-   *
-   * A 28px headline is not a small headline — it is a caption for something
-   * large directly beneath it. Take the artefact away and the result is not a
-   * restrained hero, it is an empty one, and the page opens with nothing to
-   * look at. This reserves the space at the right ratio so that dropping the
-   * image in later changes nothing about the layout.
-   *
-   * Empty it is a hairline and nothing else: no placeholder text, no icon, no
-   * dashed border, no shimmer. A slot that advertises its own emptiness is
-   * worse than one that simply waits.
-   *
-   * To fill it, put the file at `apps/web/src/assets/hero.<ext>` with its
-   * alternative text at `apps/web/src/assets/hero.txt`. The build finds it,
-   * and refuses to build an image with no alternative text rather than ship
-   * one the screen reader cannot describe.
-   */
-  const art = ctx.heroImage;
-  const heroArt = !art
-    ? ''
-    : art.video
-      ? /**
-         * Muted, looping, inline, and with no controls: it is an artefact, not
-         * a player. `preload="metadata"` plus the poster means the slot is
-         * filled on first paint and the file downloads after, rather than the
-         * page opening on an empty rectangle on a slow connection.
-         */
-        `<video class="hero-media" autoplay muted loop playsinline preload="metadata"
-            poster="${esc(art.poster)}" aria-label="${esc(art.alt)}"
-          >${
-            art.small
-              ? `<source src="${esc(art.small)}" type="video/mp4" media="(max-width: 700px)" />`
-              : ''
-          }<source src="${esc(art.src)}" type="video/mp4" /></video>`
-      : `<img class="hero-media" src="${esc(art.src)}" alt="${esc(art.alt)}" />`;
-
-  /**
-   * Reduced motion is a setting a person chose, and a 20-second loop behind the
-   * first thing they read is exactly what they turned off. CSS cannot stop an
-   * autoplaying video, so this is the one script on the page — five lines, and
-   * without it the video simply plays, which is what every visitor gets today.
-   */
-  const motionScript = art?.video
-    ? `<script>
-      (function () {
-        var v = document.querySelector('.hero-media');
-        if (!v || !window.matchMedia) return;
-        // The media attribute on a source inside a video is in the spec, but
-        // browsers do not agree on it, so it is a hint rather than the
-        // mechanism. This is the mechanism: pick the narrow file before
-        // playback when the browser settled on the wrong one. Without
-        // JavaScript a phone downloads the full file, which works and is only
-        // heavier.
-        var small = v.querySelector('source[media]');
-        if (small && window.matchMedia('(max-width: 700px)').matches && v.currentSrc.indexOf(small.src) === -1) {
-          v.src = small.src;
-          v.load();
-        }
-        var m = window.matchMedia('(prefers-reduced-motion: reduce)');
-        var apply = function () { if (m.matches) { v.pause(); v.removeAttribute('loop'); } else { v.play().catch(function () {}); } };
-        apply();
-        m.addEventListener('change', apply);
-      })();
-    </script>`
-    : '';
-
   const b = ctx.knownEnds[B];
   if (!b || typeof b.instance !== 'number' || typeof b.endsOn !== 'string') {
     throw new Error(
       "the landing states guinea-pig B's final ledger and date; ops/crossing-schedule.json no longer carries them",
     );
   }
-
-  const hero = `<section class="hero">
-        <div class="site-wrap">
-          <h1>Your contract expires. You just don't know when.</h1>
-          <p class="lead">
-            Soroban state runs on a timer measured in ledgers, about five seconds each, and nothing
-            tells you it is running out.
-          </p>
-          <p class="hero-actions">
-            <a class="site-cta" href="/dashboard/">Open dashboard <span aria-hidden="true">→</span></a>
-            <a class="site-more" href="https://github.com/Fatihmaull/evergreen">The code on GitHub <span aria-hidden="true">→</span></a>
-          </p>
-          <div class="hero-art">${heroArt}</div>
-        </div>
-      </section>`;
-
-  const blastRadius = feature({
-    eyebrow: 'The thesis',
-    heading: 'One entry. Every contract built from that Wasm. They fail together.',
-    body: `<p>
-              Soroban keeps a contract's compiled code in a ledger entry of its own, and every
-              contract deployed from that same code points at that one entry. So a contract's own
-              state can be healthy until December while the code it runs expires in October — and an
-              archived code entry stops every contract built from it until something pays to
-              restore it.
-            </p>
-            <p>
-              The real expiry is therefore the earliest entry, which is rarely the obvious one, and
-              it is shared by every contract built from the same Wasm. That is the failure this
-              exists to catch: a fleet of contracts reported healthy right up until they stop
-              together.
-            </p>`,
-    link: `<p><a class="site-more" href="/dashboard/blast-radius/">See it on our three contracts <span aria-hidden="true">→</span></a></p>`,
-    artefact: `<div class="figure">
-            <p class="figure-label">of the rent</p>
-            <p class="figure-value">98%</p>
-            <p class="figure-caption">
-              is that one shared code entry — 8,116,648 of 8,264,289 stroops, across all four of
-              guinea-pig A's entries. Scanning only its instance and code, the same entry is 99%:
-              identical rent, different denominator. The scope travels with the number.
-            </p>
-          </div>`,
-  });
-
-  const capture = feature({
-    flip: true,
-    eyebrow: 'What the tool actually prints',
-    heading: 'The honest parts are the persuasive parts',
-    body: `<p>
-              A real scan of guinea-pig A. It reports what it read, says that a single-contract scan
-              cannot settle whether the code entry is shared, and says that storage it was not given
-              keys for is unread.
-            </p>`,
-    link: `<p class="provenance">${ctx.capture.provenance}</p>`,
-    artefact: `<div class="terminal">${esc(ctx.capture.text)}</div>`,
-  });
-
-  const death = feature({
-    eyebrow: 'What it is for',
-    heading: 'One of ours expired, and we watched it happen.',
-    body: `<p>
-              Guinea-pig B was calibrated once on 5 September and then left alone — no extension, no
-              watch, nothing keeping it alive. It declined on schedule and its instance entry is
-              archived. Its timeline stays up after the event, because a record of what happened is
-              evidence and not a status display.
-            </p>`,
-    link: `<p><a class="site-more" href="/dashboard/decay/evidence/">The recorded decay, dot by dot <span aria-hidden="true">→</span></a></p>`,
-    artefact: `<div class="ended">
-            <p class="ended-label">guinea-pig B · instance</p>
-            <p class="ended-word">expired</p>
-            <dl class="ended-facts">
-              <div><dt>on</dt><dd class="mono">${esc(dateLong(b.endsOn))}</dd></div>
-              <div><dt>at ledger</dt><dd class="mono">${fmt(b.instance)}</dd></div>
-            </dl>
-          </div>`,
-  });
-
-  const kinds = `<section class="plain">
-        <div class="site-wrap">
-          <p class="eyebrow">The four kinds of entry</p>
-          <h2>Three are recoverable. One is not.</h2>
-          <p class="lead">
-            The shared code entry above is one of four kinds, and they do not end the same way.
-            Which kind an entry is decides whether running out is a bill or a burial.
-          </p>
-          <div class="kinds">
-            <div class="kind">
-              <p class="kind-name">instance</p>
-              <p class="kind-holds">The contract's own state pointer.</p>
-              <p><span class="chip warning"><span class="shape"></span>archived</span></p>
-            </div>
-            <div class="kind">
-              <p class="kind-name">code</p>
-              <p class="kind-holds">The compiled Wasm. Every contract built from it shares this one entry.</p>
-              <p><span class="chip warning"><span class="shape"></span>archived</span></p>
-            </div>
-            <div class="kind">
-              <p class="kind-name">persistent</p>
-              <p class="kind-holds">Durable stored values.</p>
-              <p><span class="chip warning"><span class="shape"></span>archived</span></p>
-            </div>
-            <div class="kind inverted">
-              <p class="kind-name">temporary</p>
-              <p class="kind-holds">Disposable stored values. Gone permanently, with no restore.</p>
-              <p><span class="chip expired"><span class="shape"></span>deleted</span></p>
-            </div>
-          </div>
-          <p class="note">
-            Read from the network's own configuration: a temporary entry's minimum is 720 ledgers,
-            about an hour. Our own temporary entry had 688 left when it was first sampled.
-          </p>
-        </div>
-      </section>`;
-
-  const how = `<section class="plain">
-        <div class="site-wrap">
-          <p class="eyebrow">How it works</p>
-          <h2>Scan, watch, extend</h2>
-          <div class="how">
-            <div>
-              <p class="how-name">Scan</p>
-              <p>
-                Read a contract's entries through Soroban RPC: what remains, what expires first,
-                what it costs to keep alive, and whether the code entry is shared — or whether that
-                cannot be determined.
-              </p>
-            </div>
-            <div>
-              <p class="how-name">Watch</p>
-              <p>
-                Each entry you <a href="/docs/engine/config/">configure</a> is read against two thresholds: seven days for a warning,
-                one day to act. Email alerts for those thresholds are written but not
-                switched on yet.
-              </p>
-            </div>
-            <div>
-              <p class="how-name">Extend</p>
-              <p>
-                Evergreen has no authority over your contract. Extending a TTL needs no permission
-                from anyone — it is a property of the chain, not a promise from us. It can pay rent,
-                and nothing else.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>`;
-
-  /**
-   * The closing call to action.
-   *
-   * The command is the README's quickstart, verbatim, and it is runnable: it
-   * scans guinea-pig A on testnet and needs no key, no account and no install.
-   * It can be shown at all only because `@evergreen-stellar/cli@0.1.0` was
-   * verified from a clean machine on 2026-09-25 — see
-   * `docs/evidence/2026-09-25-published-package-verification/`. Before that
-   * evidence existed, W4-D22-04 forbade an install line on this page.
-   *
-   * No protocol version and no invented domain. The reference this was
-   * modelled on offered `curl … | sh` from a host we do not own.
-   */
   const command = `npx ${ctx.cli.packageName}@${ctx.cli.version} scan <contract-id>`;
 
-  const closing = `<section class="closing">
-        <div class="site-wrap closing-inner">
-          <h2>Ready to see what expires first in your Soroban contracts?</h2>
-          <p class="lead">
-            Open the dashboard, run the CLI against any contract, or read the evidence we recorded
-            doing it. Stellar testnet. You need no key and no account to scan; an account is optional, and
-            <a href="/docs/account/">what it does today</a> is written down.
-          </p>
-          <div class="command">
-            <span class="command-prompt" aria-hidden="true">$</span>
-            <code>${esc(command)}</code>
-            <button class="command-copy" type="button" data-copy="${esc(command)}" hidden>Copy</button>
+  const hero = `<section class="hero" data-tone="dark"><div class="c">
+        <div class="hcopy"><h1>Your contract expires. You just don't know when.</h1>
+          <p class="sub">Soroban state runs on a timer measured in ledgers, about five seconds each, and nothing tells you it is running out.</p>
+          <div class="cta"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a><a class="btn s" href="${GITHUB}">The code on GitHub <span aria-hidden="true">→</span></a></div>
+          ${checks(['No key and no account to scan', 'Stellar testnet', 'Public on GitHub under MIT'])}
+        </div>
+        <div class="shot"><div class="glass"><div class="photo" style="background-image:url(${IMG}/stock-office.jpg)">
+          <div class="app"><img src="${IMG}/hero-real.jpg" alt="The Evergreen dashboard, Our contracts page: guinea-pig A healthy, B and C archived, read from the committed snapshot" /></div>
+          <span class="cred">Photo: Unsplash</span>
+        </div></div></div>
+      </div></section>`;
+
+  const logos = `<div class="rails"><section style="border-top:0">${marquee(LOGOS_1, true)}<div class="band">Built for <b>Stellar</b>, backed by <b>Instawards</b>.</div>${marquee(LOGOS_2)}</section>`;
+
+  const thesis = `<section class="stmt"><div class="c">${eyebrow('The thesis')}
+          <p class="big"><span class="a">One entry.</span> Every contract built from <span class="b2">that Wasm</span>. They <span class="d">fail together</span>.</p></div>
+        <div class="thesis">
+          <div class="txt">
+            <p>Soroban keeps a contract's compiled code in a ledger entry of its own, and every contract deployed from that same code points at that one entry. So a contract's own state can be healthy until December while the code it runs expires in October — and an archived code entry stops every contract built from it until something pays to restore it.</p>
+            <p>The real expiry is therefore the earliest entry, which is rarely the obvious one, and it is shared by every contract built from the same Wasm. That is the failure this exists to catch: a fleet of contracts reported healthy right up until they stop together.</p>
+            <a class="lk" href="${signInFirst('/dashboard/blast-radius/')}">${ARROW}See it on our three contracts</a>
           </div>
-          <p class="hero-actions">
-            <a class="site-cta" href="/dashboard/">Open dashboard <span aria-hidden="true">→</span></a>
-            <a class="site-ghost" href="https://github.com/Fatihmaull/evergreen">View on GitHub</a>
-          </p>
+          <div class="fig"><p class="l">of the rent</p><p class="v">98%</p><p>is that one shared code entry — 8,116,648 of 8,264,289 stroops, across all four of guinea-pig A's entries. Scanning only its instance and code, the same entry is 99%: identical rent, different denominator. The scope travels with the number.</p></div>
         </div>
       </section>`;
 
-  return [hero, blastRadius, capture, death, kinds, how, closing, motionScript].join('\n');
+  const caps = [
+    {
+      img: 'scanner.jpg',
+      title: 'Scan',
+      body: "Read a contract's entries through Soroban RPC: what remains, what expires first, what it costs to keep alive, and whether the code entry is shared — or whether that cannot be determined.",
+      label: 'Contract scanner',
+      // Scanning needs no account, so this one does not go through sign-in.
+      href: '/dashboard/scanner/',
+    },
+    {
+      img: 'contracts.jpg',
+      title: 'Watch',
+      body: 'Each entry you <a href="/docs/engine/config/">configure</a> is read against two thresholds: seven days for a warning, one day to act. Email alerts for those thresholds are written but not switched on yet.',
+      label: 'Watchlist',
+      href: signInFirst('/dashboard/watchlist/'),
+    },
+    {
+      img: 'allowance.jpg',
+      title: 'Extend',
+      body: 'Evergreen has no authority over your contract. Extending a TTL needs no permission from anyone — it is a property of the chain, not a promise from us. It can pay rent, and nothing else.',
+      label: 'Allowance',
+      href: signInFirst('/allowance/'),
+    },
+    {
+      img: 'blast-radius.jpg',
+      title: 'Blast radius',
+      body: 'One entry. Every contract built from that Wasm. They fail together.',
+      label: 'See it on our three contracts',
+      href: signInFirst('/dashboard/blast-radius/'),
+    },
+    {
+      img: 'decay.jpg',
+      title: 'TTL decay',
+      body: 'One of ours expired, and we watched it happen.',
+      label: 'The recorded decay, dot by dot',
+      href: signInFirst('/dashboard/decay/'),
+    },
+  ];
+  const accordion = caps
+    .map(
+      (c, i) =>
+        `<div class="it${i === 0 ? ' open' : ''}"><img src="${IMG}/${c.img}" alt="" loading="lazy" /><span class="pb">${PLUS}</span>
+          <div><h3>${c.title}</h3><p><span>${c.body}</span></p><a class="lk" href="${c.href}">${ARROW}${c.label}</a></div></div>`,
+    )
+    .join('');
+  const how = `<section class="cap pad" style="padding-bottom:0"><div class="c">
+        <div class="head"><div>${eyebrow('How it works')}<h2>Scan, watch, extend</h2></div><a class="lk r" href="/docs/">${ARROW}CLI reference</a></div></div>
+        <div class="acc">${accordion}</div>
+      </section>`;
+
+  const capture = `<section class="pad"><div class="c agent">
+        <div>${eyebrow('What the tool actually prints')}<h2>The honest parts are the persuasive parts</h2>
+          <p class="lede">A real scan of guinea-pig A. It reports what it read, says that a single-contract scan cannot settle whether the code entry is shared, and says that storage it was not given keys for is unread.</p>
+          <p class="prov">${ctx.capture.provenance}</p></div>
+        <div class="r"><div class="term" tabindex="0" role="region" aria-label="Scan output">${esc(ctx.capture.text)}</div></div>
+      </div></section></div>`;
+
+  const kinds = [
+    {
+      name: 'instance',
+      holds: "The contract's own state pointer.",
+      chip: 'warn',
+      word: 'archived',
+      to: '#four-kinds',
+    },
+    {
+      name: 'code',
+      holds: 'The compiled Wasm. Every contract built from it shares this one entry.',
+      chip: 'warn',
+      word: 'archived',
+      to: '#shared-code',
+    },
+    {
+      name: 'persistent',
+      holds: 'Durable stored values.',
+      chip: 'warn',
+      word: 'archived',
+      to: '#archived-vs-deleted',
+    },
+    {
+      name: 'temporary',
+      holds: 'Disposable stored values. Gone permanently, with no restore.',
+      chip: 'dead',
+      word: 'deleted',
+      to: '#archived-vs-deleted',
+    },
+  ]
+    .map(
+      (k) =>
+        `<a class="${k.chip === 'dead' ? 'inv' : ''}" href="/docs/mental-model/${k.to}"><div class="kt"><span class="ke"><i></i>${k.name}</span><span class="go">${ARROW}</span></div>
+          <div><h3>${k.holds}</h3><span class="chip ${k.chip}"><i></i>${k.word}</span></div></a>`,
+    )
+    .join('');
+  const four = `<section class="deep" data-tone="dark"><div class="rails">
+        <div class="ttl">${eyebrow('The four kinds of entry')}<a class="hl" href="/docs/mental-model/#four-kinds"><h2>Three are recoverable. One is not.</h2></a>
+          <p class="lede">The shared code entry above is one of four kinds, and they do not end the same way. Which kind an entry is decides whether running out is a bill or a burial.</p></div>
+        <div class="kinds">${kinds}</div>
+        <p class="note"><a href="/docs/archival/">Read from the network's own configuration</a>: a temporary entry's minimum is 720 ledgers, about an hour. Our own temporary entry had 688 left when it was first sampled.</p>
+      </div></section>`;
+
+  const tabs = POSTS.map(
+    (p, i) =>
+      `<button type="button" role="tab" aria-selected="${i === 0}" data-i="${i}">${p.date}</button>`,
+  ).join('');
+  const quotes = POSTS.map(
+    (p, i) =>
+      `<div class="xq" data-i="${i}"${i === 0 ? '' : ' hidden'}><p class="qm" aria-hidden="true">“</p>
+          <p class="quote">${p.quote}</p>
+          <div class="row3"><div class="by"><img class="av2" src="${IMG}/indo-avatar.png" alt="" /><div><b>Stellar Indonesia</b><span>${p.meta}</span></div></div>
+            <a class="lk" href="${p.url}">${ARROW}${p.link}</a></div></div>`,
+  ).join('');
+  const images = POSTS.map(
+    (p, i) =>
+      `<img class="xi" data-i="${i}" src="${IMG}/${p.img}" alt="${p.alt}" loading="lazy"${i === 0 ? '' : ' hidden'} />`,
+  ).join('');
+
+  const cases = `<div class="rails"><section class="pad" style="border-top:0"><div class="c">
+        <div class="head"><div>${eyebrow('What it is for')}<h2>One of ours expired, and we watched it happen.</h2></div></div>
+        <div class="cases">
+          <div class="case c1"><div class="ph"><div class="shape"></div><img src="${IMG}/decay-real.jpg" alt="Guinea-pig B decay chart from the dashboard, recorded readings" loading="lazy" style="object-position:72% 45%" /></div>
+            <div class="bd"><div class="top"><span class="badge">guinea-pig B · instance</span><div class="st"><div><b>${esc(dateLong(b.endsOn))}</b>on</div><div><b>${fmt(b.instance)}</b>at ledger</div></div></div>
+              <p class="word">expired</p>
+              <p class="story">Guinea-pig B was calibrated once on 5 September and then left alone — no extension, no watch, nothing keeping it alive. It declined on schedule and its instance entry is archived. Its timeline stays up after the event, because a record of what happened is evidence and not a status display.</p>
+              <a class="lk who" href="${signInFirst('/dashboard/decay/evidence/')}">${ARROW}The recorded decay, dot by dot</a></div></div>
+          <div class="case c2 rev xs" id="xs">
+            <div class="bd">
+              <div class="top"><span class="xb"><img src="${IMG}/si-x.svg" alt="" />Stellar Indonesia on X</span>
+                <div class="xt" role="tablist" aria-label="Posts">${tabs}</div></div>
+              ${quotes}
+            </div>
+            <div class="ph r"><div class="shape"></div>${images}</div>
+          </div>
+        </div>
+      </div></section>`;
+
+  const closing = `<section class="ctab"><h2>Ready to see what expires first in your Soroban contracts?</h2>
+        <p class="lede">Open the dashboard, run the CLI against any contract, or read the evidence we recorded doing it. Stellar testnet. You need no key and no account to scan; an account is optional, and <a href="/docs/account/">what it does today</a> is written down.</p>
+        <div class="cmd"><span>$ <code>${esc(command)}</code></span><button type="button" data-copy="${esc(command)}" hidden>Copy</button></div>
+        <div class="row"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a><a class="btn s" href="${GITHUB}">View on GitHub</a></div>
+      </section></div>`;
+
+  const carousel = `<script>
+      (function () {
+        var w = document.getElementById('xs');
+        if (!w) return;
+        var i = 0, t;
+        var show = function (n) {
+          i = n;
+          [].forEach.call(w.querySelectorAll('[data-i]'), function (e) {
+            var on = +e.getAttribute('data-i') === n;
+            if (e.getAttribute('role') === 'tab') e.setAttribute('aria-selected', String(on));
+            else e.hidden = !on;
+          });
+        };
+        [].forEach.call(w.querySelectorAll('.xt button'), function (b) {
+          b.addEventListener('click', function () { show(+b.getAttribute('data-i')); clearInterval(t); });
+        });
+        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          t = setInterval(function () { if (!w.matches(':hover')) show((i + 1) % ${POSTS.length}); }, 7000);
+        }
+      })();
+    </script>`;
+
+  return [hero, logos, thesis, how, capture, four, cases, closing, carousel].join('\n');
 }
