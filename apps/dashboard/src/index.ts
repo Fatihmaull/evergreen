@@ -65,6 +65,11 @@ export const ROUTES: readonly DashboardRoute[] = [
     reads: 'live',
   },
   {
+    route: '/account/',
+    does: 'Show the signed-in account: its email and linked wallets, unlink a wallet, sign out.',
+    reads: 'live',
+  },
+  {
     route: '/allowance/',
     does: 'Read the native XLM allowance a wallet granted the engine, and revoke it with a wallet signature.',
     reads: 'live',

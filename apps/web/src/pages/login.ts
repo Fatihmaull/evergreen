@@ -76,7 +76,7 @@ let cancelCooldown: (() => void) | undefined;
 function nextPath(): string | undefined {
   const raw = new URLSearchParams(window.location.search).get('next');
   if (raw === null) return undefined;
-  return /^\/(dashboard|allowance)\/[A-Za-z0-9/_-]*$/.test(raw) ? raw : undefined;
+  return /^\/(dashboard|allowance|account)\/[A-Za-z0-9/_-]*$/.test(raw) ? raw : undefined;
 }
 
 const STEPS = {
@@ -92,7 +92,16 @@ const STEPS = {
 } as const;
 
 /** The three-step indicator, its label and the line under the heading. */
+/**
+ * True on /login/ (the website's split-screen sign-in), false on /account/
+ * (the same controls inside the dashboard shell). One bundle drives both.
+ */
+const AUTH_FLOW = document.getElementById('steps') !== null;
+
 function setStep(n: 1 | 2 | 3): void {
+  if (!AUTH_FLOW) return;
+  const alt = document.getElementById('scan-alt');
+  if (alt) alt.hidden = n !== 1;
   const bars = $('steps').children;
   for (let i = 0; i < bars.length; i += 1) bars[i]?.classList.toggle('on', i < n);
   $('step-eyebrow').textContent = STEPS[n].eyebrow;
@@ -117,10 +126,11 @@ function signedOut(): void {
   $('account-h').textContent = 'Sign in';
   $('account-actions').innerHTML = '';
   $('email-section').hidden = false;
-  $('wallet-section').hidden = true;
+  if (AUTH_FLOW) $('wallet-section').hidden = true;
   setStep(1);
   $('wallet-list').innerHTML = '';
-  $('session').innerHTML = note('You are not signed in.');
+  // On the sign-in screen the heading already says so; the dashboard's account page states it.
+  $('session').innerHTML = AUTH_FLOW ? '' : note('You are not signed in.');
 }
 
 /** Wallet → contracts whose autopilot it pays for, from the watchlist. Undefined when unread. */
@@ -155,7 +165,8 @@ function renderSession(): void {
     $('email-section').hidden = true;
     $('wallet-section').hidden = false;
     setStep(3);
-    $<HTMLAnchorElement>('continue').href = nextPath() ?? '/dashboard/';
+    const cont = document.getElementById('continue');
+    if (cont instanceof HTMLAnchorElement) cont.href = nextPath() ?? '/dashboard/';
     out.innerHTML = `<dl class="kv wide-kv"><div><dt>Email</dt><dd><span class="mono">${esc(me.user.email)}</span></dd></div></dl>`;
     // One Unlink per wallet. The full account rides in a data attribute because
     // `short()` is for reading, not for sending.
@@ -226,9 +237,15 @@ async function signOut(): Promise<void> {
 async function loadMe(firstLoad = false): Promise<void> {
   const r = await readSession();
   const next = nextPath();
-  if (r.kind === 'signed-in' && firstLoad && next !== undefined) {
-    // Already signed in: the website's link into the dashboard goes straight there.
-    window.location.replace(next);
+  if (r.kind === 'signed-in' && firstLoad && AUTH_FLOW) {
+    // Already signed in: the website's link into the dashboard goes straight
+    // there, and a bare /login/ opens the account inside the dashboard.
+    window.location.replace(next ?? '/account/');
+    return;
+  }
+  if (r.kind === 'signed-out' && !AUTH_FLOW) {
+    // The dashboard's account page needs a session; sign-in comes back here.
+    window.location.replace('/login/?next=/account/');
     return;
   }
   if (r.kind === 'signed-in') {
@@ -258,6 +275,7 @@ async function startEmail(event: Event): Promise<void> {
       setCodeFormVisible($('code-form'), true);
       setCodeFormVisible($('email-form'), false);
       setStep(2);
+      document.querySelector<HTMLInputElement>('#codes input')?.focus();
       out.innerHTML = note(sentText(esc(email)));
     } else if (r.kind === 'rate-limited') {
       out.innerHTML = note(rateLimitText(r.retryAfterSeconds));
@@ -305,6 +323,7 @@ async function verifyEmail(event: Event): Promise<void> {
     out.innerHTML = '';
     await loadMe();
   } else if (r.kind === 'code-invalid') {
+    document.getElementById('codes')?.classList.add('bad');
     out.innerHTML = note(WRONG_CODE_TEXT);
   } else {
     out.innerHTML = undetermined('Whether you are signed in.', r.detail);
@@ -412,6 +431,55 @@ async function linkWallet(): Promise<void> {
   }
 }
 
+/**
+ * The eight boxes on the sign-in screen write into the one #code field the
+ * verify call reads: type or paste, and focus moves on; Backspace moves back.
+ */
+function wireCodeBoxes(): void {
+  const group = document.getElementById('codes');
+  if (!group) return;
+  const boxes = [...group.querySelectorAll<HTMLInputElement>('input')];
+  const sync = (): void => {
+    $<HTMLInputElement>('code').value = boxes.map((b) => b.value).join('');
+    group.classList.remove('bad');
+  };
+  boxes.forEach((box, i) => {
+    box.addEventListener('input', () => {
+      box.value = box.value.replace(/\D/g, '').slice(-1);
+      if (box.value && boxes[i + 1]) boxes[i + 1]?.focus();
+      sync();
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !box.value && boxes[i - 1]) boxes[i - 1]?.focus();
+    });
+    box.addEventListener('paste', (e) => {
+      const digits = (e.clipboardData?.getData('text') ?? '')
+        .replace(/\D/g, '')
+        .slice(0, boxes.length);
+      if (!digits) return;
+      e.preventDefault();
+      digits.split('').forEach((d, k) => {
+        const b = boxes[k];
+        if (b) b.value = d;
+      });
+      (boxes[digits.length] ?? boxes[boxes.length - 1])?.focus();
+      sync();
+    });
+  });
+  document.getElementById('change-email')?.addEventListener('click', () => {
+    setCodeFormVisible($('code-form'), false);
+    setCodeFormVisible($('email-form'), true);
+    $('email-result').innerHTML = '';
+    $('account-h').textContent = 'Sign in';
+    setStep(1);
+    $<HTMLInputElement>('email').focus();
+  });
+  document.getElementById('resend-code')?.addEventListener('click', () => {
+    void startEmail(new Event('submit'));
+  });
+}
+
+wireCodeBoxes();
 $('email-form').addEventListener('submit', (e) => void startEmail(e));
 $('code-form').addEventListener('submit', (e) => void verifyEmail(e));
 $('connect-button').addEventListener('click', () => void connectWallet());

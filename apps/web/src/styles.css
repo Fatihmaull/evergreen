@@ -4129,3 +4129,54 @@ body.app button.filter:disabled {
   width: 100%;
   height: auto;
 }
+
+/* revamp-all (Fatih, 2026-11-30): one type hierarchy with the website.
+   The website uses Inter for every heading and figure, Space Mono for data
+   and Newsreader only in the wordmark, so the dashboard does the same: the
+   serif token points at Inter here, and the wordmark keeps Newsreader. */
+body.app {
+  --serif: var(--sans);
+}
+.brand-name {
+  font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+}
+body.app h1,
+body.app h2 {
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+body.app .next .next-figure,
+body.app .stat-figure,
+body.app .sel-figure,
+body.app .cap-figure,
+body.app .fact-cell .v,
+body.app .expired-headline {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Room between a label and the figure it names, and between a figure and its
+   unit. 8px against a 72px figure set solid read as one cramped block. */
+body.app .next .label {
+  margin-bottom: 14px;
+}
+body.app .next .next-figure {
+  line-height: 1.05;
+}
+body.app .next .next-unit {
+  margin-left: 12px;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink-3);
+}
+body.app .next .caption {
+  margin-top: 10px;
+}
+body.app .fact-cell {
+  gap: 8px;
+}
+body.app .stat-label {
+  margin-bottom: 10px;
+}

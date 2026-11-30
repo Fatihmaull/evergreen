@@ -35,8 +35,9 @@ export function render() {
     <h1 id="account-h">Sign in</h1>
     <p class="sub" id="step-sub">Your email is your account. Use the same address to sign in or to start one.</p>
     <div class="actions" id="account-actions"></div>
-    <div id="session" aria-live="polite"><p class="hint">Checking whether you are signed in…</p></div>
+    <div id="session" aria-live="polite"></div>
     <section id="email-section" aria-label="Email">
+      <div id="email-result" aria-live="polite"></div>
       <form id="email-form">
         <label class="l" for="email">Email address</label>
         <input id="email" class="in" type="email" autocomplete="email" spellcheck="false" required placeholder="you@example.com" />
@@ -44,13 +45,19 @@ export function render() {
         <p class="hint">A one-time code, valid for a limited time and usable once.</p>
       </form>
       <form id="code-form" hidden style="display: none">
-        <label class="l" for="code">The code from the email</label>
-        <input id="code" class="in code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" maxlength="8" required placeholder="00000000" />
+        <input id="code" type="hidden" />
+        <div class="codes" id="codes" role="group" aria-label="The code from the email">${Array.from(
+          { length: 8 },
+          (_, k) =>
+            `<input inputmode="numeric" maxlength="1" aria-label="Digit ${k + 1}" autocomplete="${k === 0 ? 'one-time-code' : 'off'}" />`,
+        ).join('')}</div>
         <button id="code-button" class="btn p full" type="submit">Sign in</button>
+        <div class="row2"><span>Wrong address? <button type="button" id="change-email">Change it</button></span><button type="button" id="resend-code">Email me a code</button></div>
       </form>
-      <div id="email-result" aria-live="polite"></div>
-      <div class="or">or</div>
-      <a class="alt-btn" href="/dashboard/scanner/"><div><b>Just scan a contract</b><span>You need no key and no account to scan.</span></div>${ARROW}</a>
+      <div id="scan-alt">
+        <div class="or">or</div>
+        <a class="alt-btn" href="/dashboard/scanner/"><div><b>Just scan a contract</b><span>You need no key and no account to scan.</span></div>${ARROW}</a>
+      </div>
     </section>
     <section id="wallet-section" aria-labelledby="wallets-h" hidden>
       <h2 id="wallets-h">Wallets</h2>

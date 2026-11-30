@@ -2517,3 +2517,12 @@ body.v2 .burger svg {
   width: 20px;
   height: 20px;
 }
+body.v2 .box #email-section {
+  border-top: 0;
+}
+body.v2 #email-result:empty {
+  display: none;
+}
+body.v2 #email-result .panel {
+  margin: 20px 0 0;
+}

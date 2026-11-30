@@ -753,6 +753,14 @@ const PAGES = [
     login: true,
   },
   {
+    // The account inside the dashboard shell, driven by the same bundle (revamp-all).
+    module: 'src/pages/account.mjs',
+    entry: 'src/pages/login.ts',
+    js: 'assets/account.js',
+    to: 'account/index.html',
+    login: true,
+  },
+  {
     module: 'src/pages/allowance.mjs',
     entry: 'src/pages/allowance.ts',
     js: 'assets/allowance.js',

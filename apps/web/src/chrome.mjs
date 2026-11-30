@@ -49,7 +49,8 @@ export const NAV = [
     items: [
       { href: '/dashboard/alerts/', label: 'Alerts' },
       // chrome.js relabels this "Account" when /me answers with a session.
-      { href: '/login/', label: 'Sign in' },
+      // /account/ sends a visitor without one through /login/ first.
+      { href: '/account/', label: 'Sign in' },
       { href: '/docs/', label: 'Documentation' },
     ],
   },
@@ -145,12 +146,6 @@ export function shell({
       <div class="content">
         ${statusBar(cadence)}
         <div class="with-panel">${main}${panel ? `<aside class="panel-side" id="side-panel" aria-label="Details" hidden></aside>` : ''}</div>
-        <footer class="site">
-          <div class="foot-row">
-            <p>Built for Stellar, backed by Instawards.</p>
-            <p><a href="https://github.com/Fatihmaull/evergreen">github.com/Fatihmaull/evergreen</a></p>
-          </div>
-        </footer>
       </div>
     </div>
     <script src="/assets/chrome.js"></script>
