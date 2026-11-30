@@ -69,10 +69,11 @@ function revealActiveNavItem(): void {
 }
 
 /**
- * The nav says "Sign in" in the static page. Signed in, the same page is where
- * you sign out and manage wallets, so the item reads "Account" (coordinator,
- * 2026-11-23). One `GET /me`, only on pages that carry that item. Anything but
- * a 200 with a session body leaves "Sign in": a failed read is not a session.
+ * The nav says "Account" in the static page, so a signed-in visitor never sees
+ * the item read "Sign in" while `GET /me` is in flight (fatih, 2026-11-30).
+ * Only a definite 401 relabels it "Sign in". A network failure or a 5xx is not
+ * proof of being signed out, so it leaves "Account"; following the link still
+ * goes through sign-in when there is no session.
  */
 async function labelAccountItem(): Promise<void> {
   const item = document.querySelector<HTMLElement>('.sidebar nav a.nav-item[href="/account/"]');
@@ -82,11 +83,9 @@ async function labelAccountItem(): Promise<void> {
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
     });
-    if (res.status !== 200) return;
-    const body = (await res.json()) as { csrfToken?: unknown } | null;
-    if (typeof body?.csrfToken === 'string' && body.csrfToken !== '') item.textContent = 'Account';
+    if (res.status === 401) item.textContent = 'Sign in';
   } catch {
-    // Leave "Sign in".
+    // Leave "Account".
   }
 }
 

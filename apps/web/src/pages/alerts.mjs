@@ -13,7 +13,6 @@ export const meta = {
 export function render() {
   return `<div class="ov-head">
       <div>
-        <p class="eyebrow">Settings</p>
         <h1>Alerts</h1>
       </div>
     </div>

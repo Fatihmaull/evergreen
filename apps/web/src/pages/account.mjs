@@ -29,7 +29,6 @@ export const meta = {
 export function render() {
   return `<div class="ov-head">
       <div>
-        <p class="eyebrow">Settings</p>
         <h1 id="account-h">Account</h1>
       </div>
       <div class="actions" id="account-actions"></div>

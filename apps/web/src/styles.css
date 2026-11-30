@@ -4159,7 +4159,7 @@ body.app .expired-headline {
 /* Room between a label and the figure it names, and between a figure and its
    unit. 8px against a 72px figure set solid read as one cramped block. */
 body.app .next .label {
-  margin-bottom: 14px;
+  margin-bottom: 16px;
 }
 body.app .next .next-figure {
   line-height: 1.05;
@@ -4179,4 +4179,24 @@ body.app .fact-cell {
 }
 body.app .stat-label {
   margin-bottom: 10px;
+}
+
+/* One heading hierarchy (fatih, 2026-11-30: "tertiban"). The page title is the
+   only large heading; a section heading or a collapsible step sits clearly
+   below it, never level with it. Before this, `main.overview h2` and the
+   allowance summary rendered at 28.4px under a 28px h1. */
+body.app main.overview h1 {
+  font-size: 32px;
+}
+body.app main.overview h2,
+body.app #al-flow > summary {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+/* An empty slot is not a row: the signed-out notice holder took a full flex
+   gap above "Left to pull" while it had nothing in it. */
+body.app #al-signed-out:empty {
+  display: none;
 }

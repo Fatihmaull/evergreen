@@ -113,7 +113,7 @@ describe('sidebar and glossary', () => {
   test('🔴 the sidebar keeps its groups; Tools is a plain group', () => {
     expect(NAV.map((g) => g.section)).toEqual(['', 'Tools', 'Settings']);
     expect(NAV[1]!.items.map((i) => i.label)).toEqual(['Scanner', 'Blast radius', 'TTL decay']);
-    expect(NAV[2]!.items.map((i) => i.label)).toEqual(['Alerts', 'Sign in', 'Documentation']);
+    expect(NAV[2]!.items.map((i) => i.label)).toEqual(['Alerts', 'Account', 'Documentation']);
     const chrome = readFileSync(new URL('../src/chrome.mjs', import.meta.url), 'utf8');
     expect(chrome).not.toContain('<details');
     expect(chrome).not.toContain('glossary');

@@ -48,9 +48,11 @@ export const NAV = [
     section: 'Settings',
     items: [
       { href: '/dashboard/alerts/', label: 'Alerts' },
-      // chrome.js relabels this "Account" when /me answers with a session.
-      // /account/ sends a visitor without one through /login/ first.
-      { href: '/account/', label: 'Sign in' },
+      // "Account" in the static page (fatih, 2026-11-30: a signed-in visitor
+      // must never see "Sign in"). chrome.js relabels it "Sign in" only when
+      // /me answers 401. /account/ sends a visitor without a session through
+      // /login/ first.
+      { href: '/account/', label: 'Account' },
       { href: '/docs/', label: 'Documentation' },
     ],
   },
@@ -139,9 +141,6 @@ export function shell({
           <span><span class="brand-name">Evergreen</span><span class="brand-sub">Soroban state</span></span>
         </a>
         <nav aria-label="Sections">${navHtml(active)}</nav>
-        <div class="sidebar-foot">
-          <p class="mono">testnet only</p>
-        </div>
       </aside>
       <div class="content">
         ${statusBar(cadence)}

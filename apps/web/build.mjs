@@ -15,6 +15,7 @@
  */
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   cpSync,
   existsSync,
@@ -1267,6 +1268,46 @@ if (heroImage) {
   );
 }
 /**
+ * Every stylesheet and bundle a page loads carries a hash of its contents.
+ *
+ * The custom domain's browser cache keeps `/assets/*` for four hours, so a
+ * redeploy reached nobody who had opened the dashboard that afternoon: the
+ * 2026-11-30 type and spacing fixes were live and fatih still saw the old
+ * serif. A content hash in the query string makes each change a new URL and
+ * leaves an unchanged file cached.
+ */
+function stampAssetVersions(root = out) {
+  const versions = new Map();
+  const versionOf = (name) => {
+    if (!versions.has(name)) {
+      const bytes = readFileSync(join(root, 'assets', name));
+      versions.set(name, createHash('sha256').update(bytes).digest('hex').slice(0, 10));
+    }
+    return versions.get(name);
+  };
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.html')) {
+        const html = readFileSync(path, 'utf8');
+        const stamped = html.replace(
+          /((?:src|href)=")\/assets\/([\w.-]+\.(?:css|js))"/g,
+          (whole, attr, name) =>
+            existsSync(join(root, 'assets', name))
+              ? `${attr}/assets/${name}?v=${versionOf(name)}"`
+              : whole,
+        );
+        if (stamped !== html) writeFileSync(path, stamped);
+      }
+    }
+  };
+  walk(root);
+}
+
+stampAssetVersions();
+
+/**
  * No rendered page may contain the residue of a lookup that did not resolve.
  *
  * `/dashboard/contracts` shipped "as of ledger NaN" and "expires ~NaN undefined
@@ -1337,7 +1378,7 @@ function guardReferencedAssets(root = out) {
       else if (entry.name.endsWith('.html')) {
         const html = readFileSync(path, 'utf8');
         for (const [, url] of html.matchAll(/(?:src|href|poster)="(\/assets\/[^"]+)"/g)) {
-          if (!existsSync(join(root, url.slice(1)))) {
+          if (!existsSync(join(root, url.slice(1).split('?')[0]))) {
             missing.push(`${path.slice(root.length + 1)} references ${url}, which was not written`);
           }
         }

@@ -28,7 +28,6 @@ export const meta = {
 export function render() {
   return `<div class="ov-head">
       <div>
-        <p class="eyebrow">Allowance · Stellar testnet</p>
         <h1>Allowance</h1>
       </div>
     </div>

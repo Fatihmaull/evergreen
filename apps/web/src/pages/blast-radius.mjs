@@ -19,7 +19,6 @@ export const meta = {
 export function render() {
   return `<div class="ov-head">
       <div>
-        <p class="eyebrow">Blast radius · Stellar testnet</p>
         <h1>Shared code</h1>
       </div>
       <div class="actions"><button class="secondary" type="button" id="br-add-toggle" aria-expanded="false" aria-controls="br-add">Add other contracts</button></div>
