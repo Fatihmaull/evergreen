@@ -521,12 +521,8 @@ describe('Worker mount: each route requires only its own settings', () => {
     ]);
     const wrangler = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
     const configured = [...wrangler.matchAll(/"DASHBOARD_EXTRA_ORIGINS":\s*"([^"]+)"/g)];
-    // Production (top level) first, then env.preview. Production carries only the
-    // old Pages hostname while the dashboard moves to useevergreen.dev.
-    expect(configured).toHaveLength(2);
-    expect(parseExtraOrigins(configured[0]?.[1])).toEqual(['https://evergreen-stellar.pages.dev']);
-    expect(parseExtraOrigins(configured[1]?.[1])).toEqual([
-      'https://preview.evergreen-stellar.pages.dev',
+    expect(configured).toHaveLength(1);
+    expect(parseExtraOrigins(configured[0]?.[1])).toEqual([
       'https://revamp-dashboard.evergreen-stellar.pages.dev',
       'https://webr-preview.evergreen-stellar.pages.dev',
     ]);

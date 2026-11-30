@@ -232,7 +232,7 @@ describe('top-level help, version and unknown commands (DES spec, PH2-E1)', () =
     expect(result.stdout).toContain('scan <contract-id>...');
     expect(result.stdout).toContain('extend <contract-id>');
     expect(result.stdout).toContain('518400  simulate adding about 30 days');
-    expect(result.stdout).toContain('docs  https://useevergreen.dev/docs/cli/');
+    expect(result.stdout).toContain('docs  https://evergreen-stellar.pages.dev/docs/cli/');
     // No colour on this screen.
     expect(result.stdout).not.toContain('\u001b[');
   });
