@@ -1,0 +1,157 @@
+# Custom domain setup for the production domain useevergreen.dev (Fatih, 2026-11-30).
+# Manual only (workflow_dispatch). Uses repo secret CLOUDFLARE_API_TOKEN (Pages Edit on the
+# account; Zone Read, DNS Edit, Workers Routes Edit on useevergreen.dev) and repo variable
+# CLOUDFLARE_ACCOUNT_ID. Only the zone useevergreen.dev and the Pages project
+# evergreen-stellar are touched.
+#
+# action:
+#   status      list the Pages project's custom domains and the zone's DNS records
+#   attach      point <name> at <content> (a *.evergreen-stellar.pages.dev host) with a
+#               proxied CNAME, then add <name> as a custom domain of the Pages project.
+#               For a branch alias, <content> is <branch>.evergreen-stellar.pages.dev.
+#   dns-upsert  create or replace one DNS-only record (<type> <name> <content> [priority]),
+#               for example the Resend MX/TXT records of mail.useevergreen.dev.
+name: Domain setup
+
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'status, attach or dns-upsert'
+        type: choice
+        options: [status, attach, dns-upsert]
+        default: status
+      name:
+        description: 'Record / domain name, inside useevergreen.dev (attach, dns-upsert)'
+        type: string
+        required: false
+      content:
+        description: 'CNAME target (attach) or record content (dns-upsert)'
+        type: string
+        required: false
+      type:
+        description: 'Record type for dns-upsert'
+        type: choice
+        options: [TXT, MX, CNAME]
+        default: TXT
+      priority:
+        description: 'MX priority (dns-upsert, MX only)'
+        type: string
+        required: false
+
+concurrency:
+  group: domain-setup
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  ZONE_NAME: useevergreen.dev
+  PAGES_PROJECT: evergreen-stellar
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: check inputs
+        env:
+          ACTION: ${{ inputs.action }}
+          NAME: ${{ inputs.name }}
+          CONTENT: ${{ inputs.content }}
+          PRIORITY: ${{ inputs.priority }}
+        run: |
+          set -euo pipefail
+          [ "$ACTION" = status ] && exit 0
+          case "$NAME" in
+            "$ZONE_NAME"|*."$ZONE_NAME") ;;
+            *) echo "::error::name must be $ZONE_NAME or a subdomain of it"; exit 1 ;;
+          esac
+          if ! printf '%s' "$NAME" | grep -qxE '[a-z0-9._-]+'; then
+            echo "::error::name has characters outside a-z 0-9 . _ -"; exit 1
+          fi
+          [ -n "$CONTENT" ] || { echo "::error::content is required"; exit 1; }
+          if [ "$ACTION" = attach ]; then
+            printf '%s' "$CONTENT" | grep -qxE '([a-z0-9-]+\.)?evergreen-stellar\.pages\.dev' \
+              || { echo "::error::attach content must be a evergreen-stellar.pages.dev host"; exit 1; }
+          fi
+          if [ -n "$PRIORITY" ] && ! printf '%s' "$PRIORITY" | grep -qxE '[0-9]{1,5}'; then
+            echo "::error::priority must be a number"; exit 1
+          fi
+
+      - name: ${{ inputs.action }}
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          ACTION: ${{ inputs.action }}
+          NAME: ${{ inputs.name }}
+          CONTENT: ${{ inputs.content }}
+          TYPE: ${{ inputs.type }}
+          PRIORITY: ${{ inputs.priority }}
+        run: |
+          set -euo pipefail
+          api() { # method path [json]
+            local out
+            if [ $# -ge 3 ]; then
+              out="$(curl -sS -X "$1" "https://api.cloudflare.com/client/v4$2" \
+                -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' --data "$3")"
+            else
+              out="$(curl -sS -X "$1" "https://api.cloudflare.com/client/v4$2" \
+                -H "Authorization: Bearer $CF_TOKEN")"
+            fi
+            printf '%s' "$out"
+          }
+          ok() { jq -e '.success == true' >/dev/null; }
+          errors() { jq -c '[.errors[]? | {code, message}]'; }
+
+          zone_json="$(api GET "/zones?name=$ZONE_NAME")"
+          zone_id="$(printf '%s' "$zone_json" | jq -r '.result[0].id // empty')"
+          [ -n "$zone_id" ] || { echo "::error::zone $ZONE_NAME not visible to the token: $(printf '%s' "$zone_json" | errors)"; exit 1; }
+          echo "zone $ZONE_NAME status=$(printf '%s' "$zone_json" | jq -r '.result[0].status') plan=$(printf '%s' "$zone_json" | jq -r '.result[0].plan.name')"
+
+          upsert() { # type name content proxied [priority]
+            local body existing id res
+            body="$(jq -nc --arg t "$1" --arg n "$2" --arg c "$3" --argjson p "$4" --arg pr "${5:-}" \
+              '{type:$t, name:$n, content:$c, ttl:1} + (if $t=="CNAME" then {proxied:$p} else {} end)
+               + (if $pr != "" then {priority:($pr|tonumber)} else {} end)')"
+            existing="$(api GET "/zones/$zone_id/dns_records?type=$1&name=$2")"
+            # MX and TXT may legitimately have several records per name: replace only an
+            # exact content match; CNAME is one per name.
+            if [ "$1" = CNAME ]; then
+              id="$(printf '%s' "$existing" | jq -r '.result[0].id // empty')"
+            else
+              id="$(printf '%s' "$existing" | jq -r --arg c "$3" '[.result[] | select(.content == $c or .content == ("\"" + $c + "\""))][0].id // empty')"
+            fi
+            if [ -n "$id" ]; then
+              res="$(api PUT "/zones/$zone_id/dns_records/$id" "$body")"
+            else
+              res="$(api POST "/zones/$zone_id/dns_records" "$body")"
+            fi
+            printf '%s' "$res" | ok || { echo "::error::DNS $1 $2 failed: $(printf '%s' "$res" | errors)"; exit 1; }
+            echo "DNS $1 $2 -> $3 ok (id $(printf '%s' "$res" | jq -r .result.id))"
+          }
+
+          case "$ACTION" in
+            attach)
+              upsert CNAME "$NAME" "$CONTENT" true
+              res="$(api POST "/accounts/$ACCOUNT/pages/projects/$PAGES_PROJECT/domains" "$(jq -nc --arg n "$NAME" '{name:$n}')")"
+              if printf '%s' "$res" | ok; then
+                echo "Pages domain $NAME added: status=$(printf '%s' "$res" | jq -r .result.status)"
+              elif printf '%s' "$res" | jq -e '[.errors[]?.message] | any(test("already"; "i"))' >/dev/null; then
+                echo "Pages domain $NAME already on the project"
+              else
+                echo "::error::Pages domain $NAME failed: $(printf '%s' "$res" | errors)"; exit 1
+              fi
+              ;;
+            dns-upsert)
+              upsert "$TYPE" "$NAME" "$CONTENT" false "$PRIORITY"
+              ;;
+          esac
+
+          echo '--- Pages custom domains'
+          api GET "/accounts/$ACCOUNT/pages/projects/$PAGES_PROJECT/domains" \
+            | jq -r '.result[]? | "\(.name) status=\(.status) cert=\(.certificate_authority // "-") validation=\(.validation_data.status // "-") verification=\(.verification_data.status // "-")"'
+          echo '--- DNS records in the zone'
+          api GET "/zones/$zone_id/dns_records?per_page=100" \
+            | jq -r '.result[]? | "\(.type) \(.name) -> \(.content) proxied=\(.proxied)"'
