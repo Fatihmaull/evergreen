@@ -529,6 +529,8 @@ describe('Worker mount: each route requires only its own settings', () => {
       'https://preview.evergreen-stellar.pages.dev',
       'https://revamp-dashboard.evergreen-stellar.pages.dev',
       'https://webr-preview.evergreen-stellar.pages.dev',
+      'https://revamp-all.useevergreen.dev',
+      'https://revamp-all.evergreen-stellar.pages.dev',
     ]);
     for (const bad of [
       'https://*.pages.dev',
