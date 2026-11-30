@@ -112,7 +112,7 @@ export function render(ctx) {
           ${checks(['No key and no account to scan', 'Stellar testnet', 'Public on GitHub under MIT'])}
         </div>
         <div class="shot"><div class="glass"><div class="photo" style="background-image:url(${IMG}/stock-office.jpg)">
-          <div class="app"><img src="${IMG}/hero-real.jpg" alt="The Evergreen dashboard, Our contracts page: guinea-pig A healthy, B and C archived, read from the committed snapshot" /></div>
+          <div class="app"><img src="${IMG}/hero-real.jpg" alt="The Evergreen dashboard overview: the contract that ends first, autopilot on, allowance left, and recent autopilot extends" /></div>
           <span class="cred">Photo: Unsplash</span>
         </div></div></div>
       </div></section>`;
