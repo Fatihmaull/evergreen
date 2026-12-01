@@ -2756,6 +2756,10 @@ body.v2 .xw-nm b {
 body.v2 .xw-nm span {
   color: var(--ink3);
   font-size: 13.5px;
+  /* One line on a phone-width card: the handle and date never wrap. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 body.v2 .xw-xl {
   width: 18px;
@@ -2887,10 +2891,18 @@ body.v2 .xw-cta .btn img {
   body.v2 .xw-card {
     width: 290px;
   }
+  /* About the desktop's reading speed (~40 px/s), not faster on a small screen. */
   body.v2 .xw-row {
-    animation-duration: 45s;
+    animation-duration: 72s;
   }
   body.v2 .xw-row.rev {
-    animation-duration: 50s;
+    animation-duration: 80s;
+  }
+  body.v2 .xw-wall {
+    gap: 16px;
+  }
+  body.v2 .xw-cta .btn {
+    width: min(100%, 320px);
+    justify-content: center;
   }
 }
