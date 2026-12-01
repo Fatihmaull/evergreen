@@ -2889,7 +2889,10 @@ body.v2 .xw-cta .btn img {
     padding: 72px 0 64px;
   }
   body.v2 .xw-card {
-    width: 290px;
+    width: 300px;
+  }
+  body.v2 .xw-nm span {
+    font-size: 12.5px;
   }
   /* About the desktop's reading speed (~40 px/s), not faster on a small screen. */
   body.v2 .xw-row {
