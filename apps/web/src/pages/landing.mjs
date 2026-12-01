@@ -11,7 +11,9 @@
  *   (formerly Freighter) from their own sites, the rest from Simple Icons.
  *   Instawards uses the Stellar mark, as he asked;
  * - the four kinds of entry are links into the docs;
- * - the blue card quotes three real Stellar Indonesia posts on X, verbatim.
+ * - the blue card quotes three real Stellar Indonesia posts on X, verbatim;
+ * - "Evergreen on X" (fatih, 2026-12-01): a wall of our own posts, two rows
+ *   drifting in opposite directions, between the cases and the closing CTA.
  *
  * B's expiry is read from `ops/crossing-schedule.json` through the build's
  * `knownEnds`, never typed here.
@@ -95,6 +97,150 @@ const POSTS = [
     alt: 'Article cover: Build Continue, Meet the 3 Indonesian Projects Funded in November Instawards',
   },
 ];
+
+/**
+ * Evergreen on X (fatih, 2026-12-01): our own posts only, in the order he
+ * listed them. Row 1 is the first five, row 2 the last five. Text is the
+ * post's, word for word. Media are the posts' own thumbnails; the YouTube
+ * card reuses the dashboard screenshot.
+ */
+const X_POSTS = [
+  {
+    url: 'https://x.com/evergreenTTL/status/2111054210859213282',
+    date: '16 Oct 2026',
+    text: 'A walkthrough of Evergreen on Stellar testnet: scan a contract, see what expires first, and extend it. You need no key and no account to scan. evergreen-stellar.pages.dev',
+    video: true,
+    img: 'xp-2111054210859213282.jpg',
+    row: 1,
+  },
+  {
+    url: 'https://x.com/evergreenTTL/status/2111094124439077166',
+    date: '16 Oct 2026',
+    text: "Your Soroban contract expires. You just don't know when.\n\nEvergreen reads what expires first, and what fails with it. Open source, Stellar testnet only. An SCF Instaward project. Thanks @Indo_Stellar and @StellarOrg.\n\nevergreen-stellar.pages.dev",
+    video: true,
+    img: 'xp-2111094124439077166.jpg',
+    row: 1,
+  },
+  {
+    url: 'https://x.com/evergreenTTL/status/2118166095362506809',
+    date: '5 Nov 2026',
+    text: 'Ready to manage your smart contract TTL?\n\ntry: evergreen-stellar.pages.dev\n#Stellar #soroban',
+    video: false,
+    img: null,
+    row: 1,
+    quote: {
+      user: 'Stellar Indonesia',
+      handle: 'Indo_Stellar',
+      text: '🇮🇩 Stellar Ambassador Indonesia Weekly Call\n\nSharing updates, discussing challenges, and showcasing the projects our community members are building on Stellar, including @evergreenTTL \n\nBuilding together and sharing progress across the Stellar community.\n\n@BuildOnStellar https://t.co/F6Gh5RDY4E',
+    },
+  },
+  {
+    url: 'https://x.com/evergreenTTL/status/2117393940630663256',
+    date: '2 Nov 2026',
+    text: 'If a contract’s code expires, every contract instance built on it goes down too. That’s the blast radius. The Evergreen dashboard shows what’s still alive and what’s archived, plus TTL charts and warnings.\n\ndashboard blast radius:\nevergreen-stellar.pages.dev/dashboard/blas…\n\n#Stellar #Evergreen',
+    video: true,
+    img: 'xp-2117393940630663256.jpg',
+    row: 1,
+  },
+  {
+    url: 'https://youtu.be/MIv26uSiOAQ',
+    date: null,
+    text: 'The full Evergreen demo: scan a contract, see what expires first, and extend it on Stellar testnet.',
+    video: true,
+    img: 'hero-real.jpg',
+    row: 1,
+    youtube: true,
+  },
+  {
+    url: 'https://x.com/evergreenTTL/status/2117394383368769763',
+    date: '2 Nov 2026',
+    text: 'Scan any Soroban smart contract: \nvia the CLI (evergreen scan <contract id>) or right on the website. \n\nSee remaining ledgers, the estimated expiry date, and how healthy the contract is.\n\nevergreen-stellar.pages.dev/dashboard/\n#Stellar #Soroban #Evergreen',
+    video: true,
+    img: 'xp-2117394383368769763.jpg',
+    row: 2,
+  },
+  {
+    url: 'https://x.com/evergreenTTL/status/2127426080734613517',
+    date: '30 Nov 2026',
+    text: 'Evergreen now lives at useevergreen.dev\n\nThe dashboard is at useevergreen.dev/dashboard/. The old address, evergreen-stellar.pages.dev, redirects here.\n\nTestnet only.',
+    video: false,
+    img: 'xp-2127426080734613517.jpg',
+    row: 2,
+  },
+  {
+    url: 'https://x.com/evergreenTTL/status/2113466529601986918',
+    date: '23 Oct 2026',
+    text: 'scan --cost estimates the rent before you extend anything. evergreen-stellar.pages.dev/docs/cli/scan/',
+    video: false,
+    img: 'xp-2113466529601986918.jpg',
+    row: 2,
+  },
+  {
+    url: 'https://x.com/evergreenTTL/status/2112750851676918083',
+    date: '21 Oct 2026',
+    text: 'Scan a testnet contract from your terminal. It reads what expires first, and what fails with it. npm i -g @evergreen-stellar/cli',
+    video: false,
+    img: 'xp-2112750851676918083.jpg',
+    row: 2,
+  },
+  {
+    url: 'https://x.com/evergreenTTL/status/2117394948983337134',
+    date: '2 Nov 2026',
+    text: 'How to extend contract TTL from the CLI: without submit it’s only a simulation (preview), with submit it actually executes. Never paste your private key into the command. Keep it in an env variable.\n\nuse "npm i @evergreen-stellar/cli"\n#Stellar #Soroban #Evergreen',
+    video: true,
+    img: 'xp-2117394948983337134.jpg',
+    row: 2,
+  },
+];
+
+const X_HANDLE = 'evergreenTTL';
+const X_PLAY =
+  '<span class="xw-play" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg></span>';
+
+/** Links, handles and tags in a post's text, highlighted as X shows them. Escapes first. */
+function xText(text) {
+  return esc(text)
+    .replace(
+      /(^|[\s(])((?:[a-z0-9-]+\.)+(?:dev|app)(?:\/[^\s<]*)?)/gi,
+      '$1<span class="xw-hl">$2</span>',
+    )
+    .replace(/(^|[\s(])([@#][A-Za-z0-9_]+)(?![\w-])/g, '$1<span class="xw-hl">$2</span>')
+    .replace(/\n/g, '<br />');
+}
+
+function xCard(p, hidden) {
+  const attrs = hidden ? ' aria-hidden="true" tabindex="-1"' : '';
+  const sub = p.youtube ? 'YouTube · full demo' : `@${X_HANDLE} · ${esc(p.date)}`;
+  const mark = p.youtube
+    ? '<span class="xw-yt">YouTube</span>'
+    : `<img class="xw-xl" src="${IMG}/si-x.svg" alt="" />`;
+  const media = p.img
+    ? `<span class="xw-mw"><img class="xw-media" src="${IMG}/${p.img}" alt="" loading="lazy" />${p.video ? X_PLAY : ''}</span>`
+    : '';
+  const quote = p.quote
+    ? `<span class="xw-qt"><span><b>${esc(p.quote.user)}</b> <span>@${esc(p.quote.handle)}</span></span><span class="xw-qx">${esc(p.quote.text)}</span></span>`
+    : '';
+  const kind = p.video ? 'Video' : p.quote ? 'Quote' : 'Post';
+  return `<a class="xw-card" href="${esc(p.url)}" target="_blank" rel="noopener"${attrs}>
+        <span class="xw-who"><img class="xw-av" src="${IMG}/xp-avatar.jpg" alt="" /><span class="xw-nm"><b>Evergreen</b><span>${sub}</span></span>${mark}</span>
+        <span class="xw-tx">${xText(p.text)}</span>${media}${quote}
+        <span class="xw-ft"><span>${kind}</span><span>${p.youtube ? 'Watch on YouTube' : 'View on X'} <span aria-hidden="true">↗</span></span></span>
+      </a>`;
+}
+
+/**
+ * One drifting row. The five real cards come first; three hidden copies fill
+ * past the widest screen so the -50% loop is seamless. Built here, not in the
+ * browser, so the page needs no script for it. With reduced motion the copies
+ * are not shown and the row scrolls.
+ */
+function xRow(row, reverse) {
+  const posts = X_POSTS.filter((p) => p.row === row);
+  const cards = [false, true, true, true]
+    .map((hidden) => posts.map((p) => xCard(p, hidden)).join(''))
+    .join('');
+  return `<div class="xw-row${reverse ? ' rev' : ''}">${cards}</div>`;
+}
 
 export function render(ctx) {
   const b = ctx.knownEnds[B];
@@ -266,6 +412,13 @@ export function render(ctx) {
         </div>
       </div></section>`;
 
+  const xwall = `<section class="xw" aria-labelledby="xw-h">
+        <div class="xw-head">${eyebrow(`From @${X_HANDLE}`)}<h2 id="xw-h">Evergreen on X</h2>
+          <p class="lede">Walkthroughs, the CLI and the dashboard, as we posted them.</p></div>
+        <div class="xw-wall">${xRow(1, false)}${xRow(2, true)}</div>
+        <div class="xw-cta"><a class="btn p" href="https://x.com/${X_HANDLE}" target="_blank" rel="noopener"><img src="${IMG}/si-x.svg" alt="" />Follow @${X_HANDLE}</a><a class="btn s" href="https://x.com/search?q=%40${X_HANDLE}&amp;f=live" target="_blank" rel="noopener">See every mention on X <span aria-hidden="true">↗</span></a></div>
+      </section>`;
+
   const closing = `<section class="ctab"><h2>Ready to see what expires first in your Soroban contracts?</h2>
         <p class="lede">Open the dashboard, run the CLI against any contract, or read the evidence we recorded doing it. Stellar testnet. You need no key and no account to scan; an account is optional, and <a href="/docs/account/">what it does today</a> is written down.</p>
         <div class="cmd"><span>$ <code>${esc(command)}</code></span><button type="button" data-copy="${esc(command)}" hidden>Copy</button></div>
@@ -294,5 +447,5 @@ export function render(ctx) {
       })();
     </script>`;
 
-  return [hero, logos, thesis, how, capture, four, cases, closing, carousel].join('\n');
+  return [hero, logos, thesis, how, capture, four, cases, xwall, closing, carousel].join('\n');
 }

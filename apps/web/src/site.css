@@ -2652,3 +2652,245 @@ body.v2 .nf .btn.s {
   color: #fff;
   border-color: rgba(255, 255, 255, 0.4);
 }
+
+/* Evergreen on X (fatih and DES, 2026-12-01): our own posts, two rows drifting
+   in opposite directions under an edge fade. Hover or focus pauses both. Each
+   card is 360px plus a 20px right margin, so a row of four identical sets
+   loops exactly at -50%. Reduced motion: no drift, no copies, a snap row. */
+body.v2 .xw {
+  padding: 104px 0 96px;
+  overflow: hidden;
+}
+body.v2 .xw-head {
+  display: grid;
+  gap: 18px;
+  justify-items: center;
+  text-align: center;
+  padding: 0 max(16px, env(safe-area-inset-left, 0px));
+}
+body.v2 .xw-head h2 {
+  font-size: clamp(32px, 4.4vw, 56px);
+  line-height: 1.04;
+  letter-spacing: -0.04em;
+}
+body.v2 .xw-wall {
+  margin-top: 56px;
+  display: grid;
+  gap: 20px;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+}
+body.v2 .xw-row {
+  display: flex;
+  width: max-content;
+  padding: 4px 0 8px;
+  animation: xw-drift 90s linear infinite;
+}
+body.v2 .xw-row.rev {
+  animation-duration: 100s;
+  animation-direction: reverse;
+}
+body.v2 .xw-wall:hover .xw-row,
+body.v2 .xw-wall:focus-within .xw-row {
+  animation-play-state: paused;
+}
+@keyframes xw-drift {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+body.v2 .xw-card {
+  flex: none;
+  width: 360px;
+  margin-right: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  box-shadow:
+    0 1px 0 rgba(11, 31, 25, 0.03),
+    0 12px 32px rgba(11, 31, 25, 0.06);
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s,
+    border-color 0.2s;
+}
+body.v2 .xw-card:hover,
+body.v2 .xw-card:focus-visible {
+  transform: translateY(-3px);
+  border-color: #c9d6d1;
+  box-shadow: 0 18px 40px rgba(11, 31, 25, 0.12);
+  outline: none;
+}
+body.v2 .xw-card:focus-visible {
+  box-shadow:
+    0 0 0 3px var(--mint),
+    0 18px 40px rgba(11, 31, 25, 0.12);
+}
+body.v2 .xw-who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+body.v2 .xw-av {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+body.v2 .xw-nm {
+  display: grid;
+  line-height: 1.25;
+  min-width: 0;
+  flex: 1;
+}
+body.v2 .xw-nm b {
+  font-weight: 600;
+  font-size: 15px;
+}
+body.v2 .xw-nm span {
+  color: var(--ink3);
+  font-size: 13.5px;
+}
+body.v2 .xw-xl {
+  width: 18px;
+  height: 18px;
+  opacity: 0.85;
+}
+body.v2 .xw-yt {
+  font: 600 11px/1 var(--sans);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+  background: #c4302b;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+body.v2 .xw-tx {
+  font-size: 15px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+body.v2 .xw-hl {
+  color: var(--cta);
+}
+body.v2 .xw-mw {
+  position: relative;
+  display: block;
+}
+body.v2 .xw-media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 12px;
+  border: 1px solid var(--rule);
+  background: var(--surface);
+}
+body.v2 .xw-play {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52px;
+  height: 52px;
+  margin: -26px 0 0 -26px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: rgba(11, 31, 25, 0.62);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+body.v2 .xw-play svg {
+  width: 22px;
+  height: 22px;
+  margin-left: 3px;
+}
+body.v2 .xw-qt {
+  display: grid;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  font-size: 13.5px;
+  color: var(--ink2);
+}
+body.v2 .xw-qt b {
+  color: var(--ink);
+  font-weight: 600;
+}
+body.v2 .xw-qt > span:first-child span {
+  color: var(--ink3);
+}
+body.v2 .xw-qx {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 4px;
+}
+body.v2 .xw-ft {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--ink3);
+}
+body.v2 .xw-ft > span:last-child {
+  color: var(--cta);
+  font-weight: 500;
+}
+body.v2 .xw-cta {
+  margin-top: 48px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  justify-content: center;
+  padding: 0 16px;
+}
+body.v2 .xw-cta .btn img {
+  width: 16px;
+  height: 16px;
+  filter: invert(1);
+}
+@media (prefers-reduced-motion: reduce) {
+  body.v2 .xw-row {
+    animation: none;
+  }
+  body.v2 .xw-card[aria-hidden='true'] {
+    display: none;
+  }
+  body.v2 .xw-wall {
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding: 0 16px;
+  }
+  body.v2 .xw-card {
+    scroll-snap-align: start;
+  }
+}
+@media (max-width: 600px) {
+  body.v2 .xw {
+    padding: 72px 0 64px;
+  }
+  body.v2 .xw-card {
+    width: 290px;
+  }
+  body.v2 .xw-row {
+    animation-duration: 45s;
+  }
+  body.v2 .xw-row.rev {
+    animation-duration: 50s;
+  }
+}
