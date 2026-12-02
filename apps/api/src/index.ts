@@ -19,6 +19,16 @@ import {
 import { LATEST_OK_TICK_SQL, runSlowTickCheck, type SlowTickEnv } from './alerts/slow-tick.js';
 import { configCheck, runConfigProblemAlert } from './alerts/config-check.js';
 import { runDatabaseUnavailableAlert } from './alerts/database-unavailable.js';
+import { PgAlertOutboxStore } from './alerts/pg-store.js';
+import { memoryOutboxStore } from './alerts/dispatch.js';
+import {
+  REFUSAL_LOOKBACK_SECONDS,
+  RECENT_REFUSALS_SQL,
+  refusalFromRow,
+  runRefusalAlerts,
+  type Refusal,
+  type RefusalAlertEnv,
+} from './alerts/refusal-alert.js';
 
 export { API_BASE, API_VERSION, SERVICE, apiError, handle, json, notFound } from './router.js';
 export type { Env, HandleOptions } from './router.js';
@@ -59,13 +69,36 @@ export default {
   // carry an address, a key, or a setting value.
   async scheduled(
     _event: unknown,
-    env: Env & HeartbeatEnv & TestnetResetEnv & SlowTickEnv,
+    env: Env & HeartbeatEnv & TestnetResetEnv & SlowTickEnv & RefusalAlertEnv,
   ): Promise<void> {
     const nowSeconds = (): number => Math.floor(Date.now() / 1000);
     const transportFor = (to: string) =>
       resendOperatorTransport(env.EMAIL_API_KEY ?? '', env.EMAIL_FROM ?? '', to, (u, i) =>
         fetch(u, i),
       );
+    // F1/F2 user alerts for autopilot refusals (Fatih, 2026-12-02, DoD-2 option A). Preview runs
+    // only this step: its operator checks stay manual (PR #519), but its hosted engine is live.
+    const refusalUrl = env.DATABASE_URL;
+    const outbox = refusalUrl ? new PgAlertOutboxStore(neonSqlClient(refusalUrl)) : undefined;
+    const refusals = await runRefusalAlerts(env, {
+      refusals: async (): Promise<Refusal[]> => {
+        if (!refusalUrl || outbox === undefined) throw new Error('DATABASE_URL unset');
+        const rows = await neonSqlClient(refusalUrl).query(RECENT_REFUSALS_SQL, [
+          nowSeconds(),
+          REFUSAL_LOOKBACK_SECONDS,
+        ]);
+        return rows.flatMap((r) => {
+          const refusal = refusalFromRow(r);
+          return refusal === undefined ? [] : [refusal];
+        });
+      },
+      // Without a database the read above fails first, so this store is never written.
+      store: outbox ?? memoryOutboxStore(),
+      transportFor,
+      nowSeconds,
+    });
+    console.log(JSON.stringify({ event: 'alerts.f1_refusal', ...refusals }));
+    if (env.ENVIRONMENT === 'preview') return;
     // F17/F18: detection log is names only. The email, when problem is true, is
     // separate and does not read the database.
     const config = configCheck(env as unknown as Record<string, unknown>);

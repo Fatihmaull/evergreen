@@ -79,7 +79,8 @@ Each row: **detection signal** · **user alert** · **operator alert** · **mone
 - User: required, with the reason ("abort and alert the user", ADR-007 step 1). Copy **undetermined**.
 - Operator: count of `preflight-failed` per reason; threshold **undetermined**.
 - Money: nothing submitted, nothing pulled, no refund. Does not count against the daily limit (`docs/API.md:270`).
-- Retry: the next tick re-evaluates; whether a reason (e.g. allowance missing) suppresses retries until the user acts is **undetermined**.
+- Retry: the next tick re-evaluates; whether a reason (e.g. allowance missing) suppresses retries until the user acts is **undetermined**. **Update 2026-12-02 (#710):** user-side reasons back off. `budget` holds until the cap is raised (re-checked every 6 h), and `allowance-short`/`balance-short` retry hourly (`apps/scheduler/src/refusal-hold.ts`).
+- **User alert wired 2026-12-02:** the API cron's `runRefusalAlerts` (`apps/api/src/alerts/refusal-alert.ts`) sends one email per refusal episode. `budget`/`balance-short` go out as `preflight_failed` and `allowance-short` as `allowance_missing` (F2), with the fix in the detail line. It runs on the preview cron too, and that is the only step preview's cron runs. DoD-2 condition (Fatih, 2026-12-02, option A).
 - Owner: `PH2-E4-02` (R · CER); alert `PH2-E4-05`.
 
 **F2. Allowance missing, expired or nearly expired; 30-day budget exhausted** (`ALLOWANCE_MISSING`, `ALLOWANCE_EXPIRED`, `docs/API.md` §9a; the "allowance expiries" in `BACKLOG.md:654`).
@@ -248,8 +249,8 @@ DoD-2 asks that *every failure mode on this list is shown to raise an alert* (`p
 
 | Mode | Wired | Proven by | Fires on production |
 |---|---|---|---|
-| **F1** pre-flight failed | Op no · User no. `isPreflightFailed` has no caller; no job rows exist (Stage 1 writes none). | Predicate only: `failure-modes.test.ts` "F1 / F4". User template: `alerts-templates.test.ts`. No mutation run. | **No** |
-| **F2** allowance missing or expiring | Op no · User no. No detector exists (`pending` in `FAILURE_MODE_ALERTS`). | Nothing. | **No** |
+| **F1** pre-flight failed | Op no · **User: user-side reasons (`budget`, `balance-short`), one email per episode, `runRefusalAlerts` on the API cron (2026-12-02).** Engine-side reasons are not mailed to the user. | `refusal-alert.pglite.test.ts` (as eg_api, real outbox: one email per episode, gates). No mutation run. | **Partly** (user side, behind `ALERTS_SEND`) |
+| **F2** allowance missing or expiring | Op no · **User: `allowance-short` refusal → `allowance_missing`, same path as F1 (2026-12-02).** No warning before expiry. | `refusal-alert.pglite.test.ts`. | **Partly** |
 | **F3** pull outcome unknown | Op no · User: no dedicated pending email. The user-facing alert is the final-outcome email (success, F4 full refund including the fee, or F6 `refund_delayed`); those sends have no caller. Needs #466's submitted-hash column. | Nothing. | **No** |
 | **F4** pulled then failed (and the per-user rate) | Op no · User no. Predicates and `pulledThenFailedBreaches` have no caller; no job rows. | Predicate only: `failure-modes.test.ts` "F1 / F4", `failure-modes-final.test.ts` "breaches at exactly 3 jobs and exactly 50%". No mutation run. | **No** |
 | **F5** extend transient failure | Op no · User: no delay email. The user-facing alert is the same final-outcome email (success, F4 full refund including the fee, or F6 `refund_delayed`); those sends have no caller. `isTryAgainLater` has no caller; retry counting is `PH2-E4-02`. | Predicate only: `failure-modes.test.ts` "F5". | **No** |
