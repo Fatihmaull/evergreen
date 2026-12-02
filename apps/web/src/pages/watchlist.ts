@@ -44,7 +44,7 @@ function renderList(open = openIdFromUrl()): void {
   $('cl-list').innerHTML =
     shown.length === 0
       ? '<p class="note">No contract matches this filter.</p>'
-      : listHtml(shown, open, { limit: Infinity, wide: true });
+      : listHtml(shown, open, { limit: Infinity, wide: true, jobs });
   $('cl-count').textContent =
     `${formatCount(items.length)} ${items.length === 1 ? 'contract' : 'contracts'}. Ordered by what needs attention first.`;
 }
@@ -132,6 +132,7 @@ async function load(): Promise<void> {
   render();
   void readRecentJobs().then((j) => {
     jobs = j;
+    renderList();
     panel.render();
   });
   const pending = items.filter((i) => i.lastObservation === null && i.network === 'testnet');
