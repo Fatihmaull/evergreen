@@ -1,6 +1,6 @@
 # 2026-12-01/02: CANZ autopilot refused 35 times on preview
 
-**Status: facts read from Neon preview on 2026-12-02 ~01:40 UTC. The DoD-2 counting rule below is a PROPOSAL waiting for Fatih.** The plan says outright that this rule is undefined: *"Whether a clean pre-flight abort (a user's empty balance, alerted) counts as a failure is not defined"* (`phase-2/PHASE2-PLAN.md`, Measurability).
+**Status: facts read from Neon preview on 2026-12-02 ~01:40 UTC. Fatih chose option A of the DoD-2 counting rule below on 2026-12-02 (02:28 UTC); it is recorded in `phase-2/PHASE2-PLAN.md`.** The plan says outright that this rule is undefined: *"Whether a clean pre-flight abort (a user's empty balance, alerted) counts as a failure is not defined"* (`phase-2/PHASE2-PLAN.md`, Measurability).
 
 ## What happened
 
@@ -34,11 +34,11 @@ Before this change, the scheduler enqueued a new job every tick, and each one wa
 
 With this rule, the night above would have written 4 refused rows (17:00, 18:00, 19:00, 01:00) instead of 35. The tick log's `scheduler.money` gains `held`.
 
-## Proposed DoD-2 counting (for Fatih)
+## DoD-2 counting (decided by Fatih, 2026-12-02: option A)
 
 | Option | Rule | This window today |
 |---|---|---|
-| **A (proposed)** | A job refused at preflight for a **user-side** reason (`budget`, `allowance-short`, `balance-short`) moved no XLM, and the user can fix it. It is reported as a separate "refused by the user's limits" count, by episode, and is **not** an engine failure. Engine-side refusals (`simulation-failed`, `margin-unset`) and failed or refunded jobs still count. The zero-missed-protection rule stays as written. | 14/14 engine-run jobs succeeded; 2 refusal episodes |
+| **A (chosen)** | A job refused at preflight for a **user-side** reason (`budget`, `allowance-short`, `balance-short`) moved no XLM, and the user can fix it. It is reported as a separate "refused by the user's limits" count, by episode, and is **not** an engine failure. Engine-side refusals (`simulation-failed`, `margin-unset`) and failed or refunded jobs still count. The zero-missed-protection rule stays as written. | 14/14 engine-run jobs succeeded; 2 refusal episodes |
 | B | Every job row counts | 14/49 = 29%, so DoD-2 fails |
 | C | Each refusal episode counts as one failed job | 14/16 = 88%, so DoD-2 fails |
 
