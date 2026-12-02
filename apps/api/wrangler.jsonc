@@ -59,8 +59,9 @@
     "preview": {
       "name": "evergreen-api-preview",
       "workers_dev": false,
-      // Preview: no cron (F9 24h data done, PR #519). F10/F11 run via manual dispatch/tick only.
-      "triggers": { "crons": [] },
+      // Preview cron (2026-12-02): only the F1/F2 autopilot-refusal user alerts run on it
+      // (src/index.ts returns after that step on preview). F9/F10/F11 stay manual (PR #519).
+      "triggers": { "crons": ["*/15 * * * *"] },
       "observability": {
         "enabled": true,
         "head_sampling_rate": 1,
@@ -89,6 +90,9 @@
         // per rolling 24 h, the same as core's EXTEND_NOW_DAILY_LIMIT.
         "EXTEND_NOW_ENABLED": "true",
         "EXTEND_NOW_PER_USER_CONTRACT_PER_DAY": "1",
+        // The preview scheduler's retry margin, for the budget refusal email's "raise Per job to X"
+        // line (src/alerts/refusal-alert.ts). Must match the scheduler's value.
+        "ALLOWANCE_RETRY_MARGIN_STROOPS": "100000",
       },
     },
   },
