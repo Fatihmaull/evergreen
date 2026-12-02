@@ -160,6 +160,7 @@ export function shell({
       </div>
     </div>
     <script src="/assets/chrome.js"></script>
+    <script src="/assets/notices.js"></script>
     ${script ? `<script src="${script}"></script>` : ''}
   </body>
 </html>
