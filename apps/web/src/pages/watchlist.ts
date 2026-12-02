@@ -1,8 +1,8 @@
 /**
- * Contracts (`/dashboard/watchlist/`). One `GET /watchlist`, this browser's
+ * Contracts (`/dashboard/contracts/`). One `GET /watchlist`, this browser's
  * chain read for rows the engine has not observed yet, filters in the URL
  * (`?state=`), and the shared side panel (`?c=`). Remove and Turn off live in
- * the panel (`panel-controller.ts`); turning on goes to /allowance/, where
+ * the panel (`panel-controller.ts`); turning on goes to /dashboard/allowance/, where
  * the wallet signs (components.md § A).
  */
 import { apiRequest } from '../lib/api';

@@ -358,7 +358,7 @@ export function blastPanelHtml(
     })
     .join('');
   const open = watched.has(selected)
-    ? `<a class="pill secondary" href="/dashboard/watchlist/?c=${encodeURIComponent(selected)}">Open in Contracts</a>`
+    ? `<a class="pill secondary" href="/dashboard/contracts/?c=${encodeURIComponent(selected)}">Open in Contracts</a>`
     : '';
   return `${top(contractName(selected, labels), `<span class="mono addr">${esc(selected)}</span>`)}
     <p class="panel-h">Runs on</p>

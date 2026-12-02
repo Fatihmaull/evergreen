@@ -1,5 +1,5 @@
 /**
- * /allowance/ steps C and D (components.md § "B, C, D"): the standing line,
+ * /dashboard/allowance/ steps C and D (components.md § "B, C, D"): the standing line,
  * the per-row coverage sentence, the review panel before signing, the
  * read-back after it, and the autopilot rows that follow a matching read-back.
  * Pure functions only; `pages/allowance.ts` does the reads and the writes.

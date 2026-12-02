@@ -93,7 +93,7 @@ describe('the two statements that go stale', () => {
     // Autopilot is PATCH /watchlist (docs/API.md §6). Three PATCHes exist: alert
     // preferences, a boolean that does not touch autopilot; the watchlist
     // row's Turn off, which only ever sends `enabled: false`; and step D of
-    // /allowance/, the one place that sends `enabled: true`.
+    // /dashboard/allowance/, the one place that sends `enabled: true`.
     const setters = files.filter((f) => /method:\s*['"]PATCH['"]/.test(readFileSync(f, 'utf8')));
     expect(setters.map((f) => f.slice(ROOT.length)).sort()).toEqual([
       'apps/web/src/lib/alert-preferences.ts',
@@ -106,7 +106,7 @@ describe('the two statements that go stale', () => {
     // An object literal that sets it (a type's `enabled: true;` is not one).
     const turnsOn = files.filter((f) => /enabled:\s*true\s*,/.test(readFileSync(f, 'utf8')));
     expect(turnsOn.map((f) => f.slice(ROOT.length))).toEqual(['apps/web/src/lib/autopilot-on.ts']);
-    // Only /allowance/ imports it, and only its step D calls it: that step is
+    // Only /dashboard/allowance/ imports it, and only its step D calls it: that step is
     // hidden in the static page and shows after a matching read-back, which
     // needs the engine's spender address.
     const callers = files.filter((f) =>

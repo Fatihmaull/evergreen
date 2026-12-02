@@ -114,7 +114,7 @@ describe('Autopilot is paused (ask 2)', () => {
     expect(html).toContain('671,636');
     expect(html).toContain('0.0671636');
     expect(html).toContain('546,636 + fee 25,000 + margin 100,000');
-    expect(html).toContain(`/allowance/?for=${A}`);
+    expect(html).toContain(`/dashboard/allowance/?for=${A}`);
   });
   test('🔴 budget under the per-job cap: the 30-day budget ran out', () => {
     const html = pausedBannerHtml(on(), read(refused('budget', '100000')));

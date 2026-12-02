@@ -35,7 +35,7 @@ const MONTHS = [
 /**
  * An end ledger that is still in the future, or the build stops.
  *
- * On 2026-10-19 `/dashboard/contracts/` and `/dashboard/decay/` told visitors
+ * On 2026-10-19 `/our-contracts/` and `/dashboard/decay/` told visitors
  * that the shared code entry — the one this product calls 98% of the bill, the
  * entry that binds all three contracts — **expires about 20 October 2026 at
  * ledger 5,290,829**. It had been extended to 8,297,162 five days earlier

@@ -61,7 +61,7 @@ describe('setup list', () => {
     const html = setupStepsHtml({ contracts: 1, allowance: LIVE, autopilotOn: 0 });
     expect(html).toContain('Set up · 3 of 4');
     expect(html.match(/Continue/g)).toHaveLength(1);
-    expect(html).toContain('href="/allowance/">Continue');
+    expect(html).toContain('href="/dashboard/allowance/">Continue');
   });
   test('no allowance yet: allowance is Now, autopilot waits', () => {
     expect(

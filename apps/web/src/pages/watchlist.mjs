@@ -1,6 +1,6 @@
 /**
- * /dashboard/watchlist/ — Contracts (components.md § "Dashboard revamp",
- * Contracts). The watchlist, renamed; the URL stays so old links work. One
+ * /dashboard/contracts/ — Contracts (components.md § "Dashboard revamp",
+ * Contracts). The watchlist, renamed; /dashboard/watchlist/ 301s here. One
  * line per contract with filter pills and a name/ID filter, and the side
  * panel for detail. Every state is drawn by `watchlist.ts` from the API.
  */
@@ -10,7 +10,7 @@ export const meta = {
   title: 'Contracts — Evergreen',
   description:
     'Your watched Soroban testnet contracts, one line each, ordered by what needs attention first, with healthy, at risk and undetermined kept apart.',
-  active: '/dashboard/watchlist/',
+  active: '/dashboard/contracts/',
   eyebrow: 'Contracts · Stellar testnet',
   heading: 'Contracts',
   script: '/assets/watchlist.js',

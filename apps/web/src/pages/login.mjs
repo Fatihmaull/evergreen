@@ -73,7 +73,7 @@ export function render() {
         <p>Only a signature from your own wallet ever can move XLM. Signing in again does not resume anything that spends: autopilot and allowances need a new signature from your wallet first.</p>
         <p>You can add contracts to your watchlist with the email sign-in alone. A linked wallet is needed only for autopilot and allowances.</p>
         <p>Linking proves you control a Stellar account. Varial will ask you to sign a sign-in challenge: a transaction with sequence number 0, which the network rejects, so it cannot move anything. Nothing on this page asks your wallet to sign a payment, an allowance or an extension.</p>
-        <p id="unlink-allowance-note">Unlinking a wallet from your account does not revoke the allowance it granted Evergreen’s engine: the allowance stays on chain until it is revoked or reaches its expiry ledger. <a href="/allowance/">Revoke it on the allowance page</a>.</p>
+        <p id="unlink-allowance-note">Unlinking a wallet from your account does not revoke the allowance it granted Evergreen’s engine: the allowance stays on chain until it is revoked or reaches its expiry ledger. <a href="/dashboard/allowance/">Revoke it on the allowance page</a>.</p>
       </details>
       <a class="btn p full" id="continue" href="/dashboard/">Continue to dashboard</a>
     </section>`;

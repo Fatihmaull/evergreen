@@ -30,10 +30,10 @@ export const NAV = [
     section: '',
     items: [
       { href: '/dashboard/', label: 'Overview' },
-      // The watchlist, renamed. The route stays so old links keep working.
-      { href: '/dashboard/watchlist/', label: 'Contracts' },
+      // The watchlist, renamed (plan v2 #22): /dashboard/watchlist/ 301s here.
+      { href: '/dashboard/contracts/', label: 'Contracts' },
       { href: '/dashboard/activity/', label: 'Activity' },
-      { href: '/allowance/', label: 'Allowance' },
+      { href: '/dashboard/allowance/', label: 'Allowance' },
     ],
   },
   {
@@ -50,9 +50,9 @@ export const NAV = [
       { href: '/dashboard/alerts/', label: 'Alerts' },
       // "Account" in the static page (fatih, 2026-11-30: a signed-in visitor
       // must never see "Sign in"). chrome.js relabels it "Sign in" only when
-      // /me answers 401. /account/ sends a visitor without a session through
+      // /me answers 401. /dashboard/account/ sends a visitor without a session through
       // /login/ first.
-      { href: '/account/', label: 'Account' },
+      { href: '/dashboard/account/', label: 'Account' },
     ],
   },
   {

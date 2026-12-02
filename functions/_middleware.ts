@@ -75,14 +75,35 @@ const REDIRECT_HOSTS: Readonly<Record<string, string>> = {
   'preview.evergreen-stellar.pages.dev': 'preview.useevergreen.dev',
 };
 
+/**
+ * Pages that moved inside /dashboard/ (plan v2 #22, fatih 2026-12-02). Old
+ * links, bookmarks and emails keep working: 301 to the new path, the rest of
+ * the path and the query kept (`?c=`, `?for=`). `/login/` does not move.
+ */
+const MOVED_PATHS: readonly (readonly [string, string])[] = [
+  ['/dashboard/watchlist', '/dashboard/contracts'],
+  ['/allowance', '/dashboard/allowance'],
+  ['/account', '/dashboard/account'],
+];
+
+/** The moved page's new path, or `undefined`. Matches the path or anything under it. */
+export function movedPath(pathname: string): string | undefined {
+  for (const [from, to] of MOVED_PATHS)
+    if (pathname === from || pathname.startsWith(`${from}/`))
+      return `${to}${pathname.slice(from.length) || '/'}`;
+  return undefined;
+}
+
 /** The redirect target for this request, or `undefined` to serve it as is. */
 export function redirectTarget(request: Request): string | undefined {
   if (request.method !== 'GET' && request.method !== 'HEAD') return undefined;
   const url = new URL(request.url);
-  const host = REDIRECT_HOSTS[url.hostname];
-  if (host === undefined) return undefined;
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) return undefined;
-  return `https://${host}${url.pathname}${url.search}`;
+  const host = REDIRECT_HOSTS[url.hostname];
+  const path = movedPath(url.pathname);
+  if (host === undefined && path === undefined) return undefined;
+  const origin = host === undefined ? url.origin : `https://${host}`;
+  return `${origin}${path ?? url.pathname}${url.search}`;
 }
 
 export async function onRequest(context: MiddlewareContext): Promise<Response> {

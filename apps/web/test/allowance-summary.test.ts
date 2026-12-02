@@ -1,5 +1,5 @@
 /**
- * The top of /allowance/ after DES QA (2026-11-24): no wallet is one line and
+ * The top of /dashboard/allowance/ after DES QA (2026-11-24): no wallet is one line and
  * a Connect button; the wallet balance appears only once read, never as
  * "not yet available" or zero.
  */

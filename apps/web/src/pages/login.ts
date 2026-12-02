@@ -93,7 +93,7 @@ const STEPS = {
 
 /** The three-step indicator, its label and the line under the heading. */
 /**
- * True on /login/ (the website's split-screen sign-in), false on /account/
+ * True on /login/ (the website's split-screen sign-in), false on /dashboard/account/
  * (the same controls inside the dashboard shell). One bundle drives both.
  */
 const AUTH_FLOW = document.getElementById('steps') !== null;
@@ -240,12 +240,12 @@ async function loadMe(firstLoad = false): Promise<void> {
   if (r.kind === 'signed-in' && firstLoad && AUTH_FLOW) {
     // Already signed in: the website's link into the dashboard goes straight
     // there, and a bare /login/ opens the account inside the dashboard.
-    window.location.replace(next ?? '/account/');
+    window.location.replace(next ?? '/dashboard/account/');
     return;
   }
   if (r.kind === 'signed-out' && !AUTH_FLOW) {
     // The dashboard's account page needs a session; sign-in comes back here.
-    window.location.replace('/login/?next=/account/');
+    window.location.replace('/login/?next=/dashboard/account/');
     return;
   }
   if (r.kind === 'signed-in') {

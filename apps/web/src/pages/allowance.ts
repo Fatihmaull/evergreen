@@ -1,5 +1,5 @@
 /**
- * /allowance/ in the browser: connect, read, size, review, approve, read back,
+ * /dashboard/allowance/ in the browser: connect, read, size, review, approve, read back,
  * turn autopilot on, revoke (PH2-E3-05, components.md § "B, C, D").
  *
  * The cap is prefilled from the watchlist (components.md § "B, C, D"): the
@@ -784,7 +784,7 @@ $('autopilot-button').addEventListener('click', async () => {
       ? `<p class="small">Autopilot was not turned on for any contract. Each row says why.</p>`
       : `<p class="small">Autopilot is on for ${succeeded} of ${succeeded + failed} ${
           succeeded + failed === 1 ? 'contract' : 'contracts'
-        }.${failed > 0 ? ' The others are still off; each row says why.' : ''} <a href="/dashboard/watchlist/">Back to the watchlist →</a></p>`;
+        }.${failed > 0 ? ' The others are still off; each row says why.' : ''} <a href="/dashboard/contracts/">Back to Contracts →</a></p>`;
   $('autopilot-result').innerHTML = summary;
   button.disabled = false;
 });

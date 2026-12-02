@@ -1,8 +1,8 @@
 /**
- * /account/ — the signed-in account inside the dashboard (revamp-all, Fatih
+ * /dashboard/account/ — the signed-in account inside the dashboard (revamp-all, Fatih
  * 2026-11-30): email, wallets, sign out. The same page /login/ was before the
  * new website moved sign-in to its own split screen; login.ts drives both, and
- * sends a visitor with no session from here to /login/?next=/account/.
+ * sends a visitor with no session from here to /login/?next=/dashboard/account/.
  *
  * Original notes, PH2-E3-01:
  *
@@ -20,7 +20,7 @@ export const meta = {
   title: 'Account — Evergreen',
   description:
     'Sign in with your email to keep a watchlist, and link a Varial wallet by signing a sign-in challenge. Stellar testnet.',
-  active: '/account/',
+  active: '/dashboard/account/',
   eyebrow: 'Settings',
   heading: 'Account',
   bare: true,
@@ -70,7 +70,7 @@ export function render() {
           <p class="note">Only a signature from your own wallet ever can move XLM. Signing in again does not resume anything that spends: autopilot and allowances need a new signature from your wallet first.</p>
           <p class="note">You can add contracts to your watchlist with the email sign-in alone. A linked wallet is needed only for autopilot and allowances.</p>
           <p class="note">Linking proves you control a Stellar account. Varial will ask you to sign a sign-in challenge: a transaction with sequence number 0, which the network rejects, so it cannot move anything. Nothing on this page asks your wallet to sign a payment, an allowance or an extension.</p>
-          <p class="note" id="unlink-allowance-note">Unlinking a wallet from your account does not revoke the allowance it granted Evergreen’s engine: the allowance stays on chain until it is revoked or reaches its expiry ledger. <a href="/allowance/">Revoke it on the allowance page</a>.</p>
+          <p class="note" id="unlink-allowance-note">Unlinking a wallet from your account does not revoke the allowance it granted Evergreen’s engine: the allowance stays on chain until it is revoked or reaches its expiry ledger. <a href="/dashboard/allowance/">Revoke it on the allowance page</a>.</p>
         </div>
       </details>
     </section>`;

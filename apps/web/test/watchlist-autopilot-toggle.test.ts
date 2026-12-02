@@ -1,6 +1,6 @@
 /**
  * PH2-E3-05 § A (components.md): the watchlist row's autopilot control.
- * Turn on goes to /allowance/; Turn off is a PATCH that leaves the allowance
+ * Turn on goes to /dashboard/allowance/; Turn off is a PATCH that leaves the allowance
  * on chain. No network.
  */
 import { describe, expect, test } from 'vitest';
@@ -76,7 +76,9 @@ describe('autopilot cell controls', () => {
     const missing = at({ kind: 'missing' });
     expect(missing).toContain('chip warning');
     expect(missing).toContain('allowance missing');
-    expect(missing).toMatch(/href="\/allowance\/\?for=[^"]+">Approve an allowance →<\/a>/);
+    expect(missing).toMatch(
+      /href="\/dashboard\/allowance\/\?for=[^"]+">Approve an allowance →<\/a>/,
+    );
     const unread = at({ kind: 'unread' });
     expect(unread).toContain('chip undetermined');
     expect(unread).not.toContain('chip healthy');
@@ -123,7 +125,7 @@ describe('what Turn off says', () => {
   test('success says the allowance is unchanged and links revoke', () => {
     expect(autopilotOffOutcomeText({ kind: 'off' })).toBeUndefined();
     expect(AUTOPILOT_OFF_TEXT).toMatch(/allowance is unchanged/);
-    expect(AUTOPILOT_OFF_TEXT).toContain('href="/allowance/"');
+    expect(AUTOPILOT_OFF_TEXT).toContain('href="/dashboard/allowance/"');
   });
 
   test('a failure claims neither on nor off', () => {

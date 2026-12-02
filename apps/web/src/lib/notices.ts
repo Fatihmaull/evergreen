@@ -216,7 +216,7 @@ export function allowanceNotice(
       at: now.toISOString(),
       title: 'No allowance for autopilot',
       body: `Wallet ${esc(short(fact.wallet, 4, 4))} has no live allowance, so autopilot cannot pay. Approve one.`,
-      href: '/allowance/',
+      href: '/dashboard/allowance/',
     };
   }
   const mark = MARKS.find((m) => fact.daysLeft <= m);
@@ -229,7 +229,7 @@ export function allowanceNotice(
     at: now.toISOString(),
     title: `Allowance ends in ${days === 0 ? 'under a day' : `about ${days} ${days === 1 ? 'day' : 'days'}`}`,
     body: `It is live until ledger ${esc(formatCount(fact.liveUntilLedger))}. Re-approve before then, or autopilot stops.`,
-    href: '/allowance/',
+    href: '/dashboard/allowance/',
   };
 }
 

@@ -45,7 +45,7 @@ export const ROUTES: readonly DashboardRoute[] = [
     reads: 'live',
   },
   {
-    route: '/dashboard/watchlist/',
+    route: '/dashboard/contracts/',
     does: "A signed-in user's watched contracts, binding expiry first, from the Evergreen API.",
     reads: 'live',
   },
@@ -65,12 +65,12 @@ export const ROUTES: readonly DashboardRoute[] = [
     reads: 'live',
   },
   {
-    route: '/account/',
+    route: '/dashboard/account/',
     does: 'Show the signed-in account: its email and linked wallets, unlink a wallet, sign out.',
     reads: 'live',
   },
   {
-    route: '/allowance/',
+    route: '/dashboard/allowance/',
     does: 'Read the native XLM allowance a wallet granted the engine, and revoke it with a wallet signature.',
     reads: 'live',
   },
@@ -90,8 +90,8 @@ export const ROUTES: readonly DashboardRoute[] = [
     reads: 'committed',
   },
   {
-    route: '/dashboard/contracts/',
-    does: 'What each of A, B and C is for, and which entry binds it.',
+    route: '/our-contracts/',
+    does: 'What each of A, B and C is for, and which entry binds it. Not linked from the dashboard (fatih, 2026-12-02).',
     reads: 'committed',
   },
   {

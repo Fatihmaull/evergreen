@@ -1,5 +1,5 @@
 /**
- * Cap sizing for /allowance/ (PH2-E3-05).
+ * Cap sizing for /dashboard/allowance/ (PH2-E3-05).
  *
  * One hosted action is one extend of one contract. The fee is
  * `hostedFeeStroops` of that action's rent, so the minimum binds once per

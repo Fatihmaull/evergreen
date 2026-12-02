@@ -111,7 +111,9 @@ function revealActiveNavItem(): void {
  * goes through sign-in when there is no session.
  */
 async function labelAccountItem(): Promise<void> {
-  const item = document.querySelector<HTMLElement>('.sidebar nav a.nav-item[href="/account/"]');
+  const item = document.querySelector<HTMLElement>(
+    '.sidebar nav a.nav-item[href="/dashboard/account/"]',
+  );
   if (!item) return;
   try {
     const res = await fetch('/api/v1/me', {
