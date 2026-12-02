@@ -19,7 +19,7 @@
 export const meta = {
   title: 'Account — Evergreen',
   description:
-    'Sign in with your email to keep a watchlist, and link a Freighter wallet by signing a sign-in challenge. Stellar testnet.',
+    'Sign in with your email to keep a watchlist, and link a Varial wallet by signing a sign-in challenge. Stellar testnet.',
   active: '/dashboard/account/',
   eyebrow: 'Settings',
   heading: 'Account',
@@ -57,7 +57,7 @@ export function render() {
       <div class="block-head">
         <h2 id="wallets-h">Wallets</h2>
         <div class="actions">
-          <button id="connect-button" class="secondary" type="button">Connect Freighter</button>
+          <button id="connect-button" class="secondary" type="button">Connect Varial</button>
           <button id="link-button" type="button">Link this wallet</button>
         </div>
       </div>
@@ -69,7 +69,7 @@ export function render() {
         <div class="stack">
           <p class="note">Only a signature from your own wallet ever can move XLM. Signing in again does not resume anything that spends: autopilot and allowances need a new signature from your wallet first.</p>
           <p class="note">You can add contracts to your watchlist with the email sign-in alone. A linked wallet is needed only for autopilot and allowances.</p>
-          <p class="note">Linking proves you control a Stellar account. Freighter will ask you to sign a sign-in challenge: a transaction with sequence number 0, which the network rejects, so it cannot move anything. Nothing on this page asks your wallet to sign a payment, an allowance or an extension.</p>
+          <p class="note">Linking proves you control a Stellar account. Varial will ask you to sign a sign-in challenge: a transaction with sequence number 0, which the network rejects, so it cannot move anything. Nothing on this page asks your wallet to sign a payment, an allowance or an extension.</p>
           <p class="note" id="unlink-allowance-note">Unlinking a wallet from your account does not revoke the allowance it granted Evergreen’s engine: the allowance stays on chain until it is revoked or reaches its expiry ledger. <a href="/dashboard/allowance/">Revoke it on the allowance page</a>.</p>
         </div>
       </details>

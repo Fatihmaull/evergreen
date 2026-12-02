@@ -48,13 +48,13 @@ export function render() {
     </div>
     <section class="stack wizard-step" id="al-wallet" data-wizard-step="0" role="tabpanel" aria-label="1. Wallet">
       <div id="standing" aria-live="polite"><p class="standing-line">Connect a wallet to read its allowance.</p></div>
-      <div class="row"><button id="connect-button" class="secondary" type="button">Connect Freighter</button></div>
+      <div class="row"><button id="connect-button" class="secondary" type="button">Connect Varial</button></div>
       <div id="wallet-result" aria-live="polite"></div>
       <div class="actions"><button type="button" data-wizard-go="1">Continue</button></div>
     </section>
     <section class="stack wizard-step" id="step-2" data-wizard-step="1" role="tabpanel" aria-label="2. Set a limit" hidden>
       <p class="small muted">One allowance covers every contract on your watchlist that this wallet pays for.</p>
-      <div id="cap-rows" aria-live="polite"><div class="prompt" role="status"><p>Connect your wallet to see which contracts it can pay for.</p><div class="prompt-action"><button type="button" data-connect>Connect Freighter</button></div></div></div>
+      <div id="cap-rows" aria-live="polite"><div class="prompt" role="status"><p>Connect your wallet to see which contracts it can pay for.</p><div class="prompt-action"><button type="button" data-connect>Connect Varial</button></div></div></div>
       <details id="add-by-id">
         <summary>Add a contract that is not on your watchlist</summary>
         <form id="add-id-form" class="stack" novalidate>
@@ -76,7 +76,7 @@ export function render() {
     <section class="stack wizard-step" id="al-review" data-wizard-step="2" role="tabpanel" aria-label="3. Review and turn on" hidden>
       <div class="card card-pad stack">
         <div id="review" aria-live="polite"></div>
-        <div id="sign-row" class="row"><button id="approve-button" type="button" disabled>Sign approve in Freighter →</button></div>
+        <div id="sign-row" class="row"><button id="approve-button" type="button" disabled>Sign approve in Varial →</button></div>
         <div id="approve-disclosure" aria-live="polite"></div>
         <p id="sign-help" class="small muted">Your wallet shows the same amount and ledger. If it does not, reject it there.</p>
         <div id="approve-result" aria-live="polite"></div>

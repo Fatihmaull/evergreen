@@ -334,21 +334,21 @@ async function verifyEmail(event: Event): Promise<void> {
 function walletSentence(f: WalletFailure): string {
   switch (f.kind) {
     case 'not-installed':
-      return 'Freighter is not installed in this browser, or this page cannot see it.';
+      return 'Varial is not installed in this browser, or this page cannot see it.';
     case 'locked':
-      return 'Freighter is locked. Unlock it and try again.';
+      return 'Varial is locked. Unlock it and try again.';
     case 'not-connected':
-      return 'Freighter did not share an account with this page. It may be locked or not yet allowed; this page cannot tell which.';
+      return 'Varial did not share an account with this page. It may be locked or not yet allowed; this page cannot tell which.';
     case 'wrong-network':
-      return `Freighter is on a different network (it reports “${esc(f.reported)}”). Switch it to testnet.`;
+      return `Varial is on a different network (it reports “${esc(f.reported)}”). Switch it to testnet.`;
     case 'account-mismatch':
-      return `Freighter's active account is <span class="mono">${esc(short(f.reported))}</span>, not <span class="mono">${esc(short(f.expected))}</span>. Switch account, or connect again.`;
+      return `Varial's active account is <span class="mono">${esc(short(f.reported))}</span>, not <span class="mono">${esc(short(f.expected))}</span>. Switch account, or connect again.`;
     case 'rejected':
-      return 'You declined in Freighter. Nothing was signed.';
+      return 'You declined in Varial. Nothing was signed.';
     case 'timeout':
-      return 'Freighter did not answer in time. Nothing was signed by this page.';
+      return 'Varial did not answer in time. Nothing was signed by this page.';
     case 'unavailable':
-      return `Freighter could not be reached: ${esc(f.detail)}.`;
+      return `Varial could not be reached: ${esc(f.detail)}.`;
   }
 }
 
@@ -375,7 +375,7 @@ async function connectWallet(): Promise<void> {
 async function linkWallet(): Promise<void> {
   const out = $('wallet-result');
   if (!connected) {
-    out.innerHTML = note('Connect Freighter first.');
+    out.innerHTML = note('Connect Varial first.');
     return;
   }
   if (!me) {

@@ -684,7 +684,7 @@ export function signBlockHtml(s: {
   if (!s.connected)
     return promptHtml(
       'Connect your wallet first.',
-      '<button type="button" data-connect>Connect Freighter</button>',
+      '<button type="button" data-connect>Connect Varial</button>',
     );
   if (!s.linked)
     return promptHtml(

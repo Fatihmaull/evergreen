@@ -5,7 +5,7 @@
 body.v2 {
   --ink: #0b1f19;
   --ink2: #4a5f58;
-  --ink3: #6f817a;
+  --ink3: #5b6d66;
   --rule: #e1e7e4;
   --surface: #f6f8f7;
   --card: #fff;
@@ -59,7 +59,7 @@ body.v2 a {
 body.v2 .mono,
 body.v2 code {
   font-family: var(--mono);
-  font-size: 0.92em;
+  font-size: max(12px, 0.92em);
 }
 body.v2 .c {
   max-width: 1280px;
@@ -400,7 +400,7 @@ body.v2 .hero .hcopy {
   padding: 180px 0 0;
 }
 body.v2 .hero h1 {
-  font: 500 clamp(44px, 7vw, 100px)/0.98 var(--sans);
+  font: 500 clamp(40px, 5.2vw, 64px)/1.02 var(--sans);
   letter-spacing: -0.05em;
   max-width: 13ch;
   text-wrap: balance;
@@ -1162,7 +1162,7 @@ body.v2 .alt {
     padding: 20px 12px;
   }
   body.v2 .term {
-    font-size: 11px;
+    font-size: 12px;
     max-height: 420px;
   }
   body.v2 .kinds > div {
@@ -1226,8 +1226,8 @@ body.v2 .photo .cred {
   position: absolute;
   right: 10px;
   bottom: 8px;
-  font: 400 10.5px var(--sans);
-  color: rgba(255, 255, 255, 0.75);
+  font: 400 12px var(--sans);
+  color: rgba(255, 255, 255, 0.85);
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6);
   z-index: 2;
 }
@@ -1284,6 +1284,18 @@ body.v2 .logo img {
 body.v2 .logo img.ic {
   height: 26px;
   width: 26px;
+}
+body.v2 a.logo {
+  text-decoration: none;
+}
+body.v2 a.logo:focus-visible {
+  outline: 2px solid var(--cta);
+  outline-offset: -2px;
+}
+body.v2 .logo.txt span {
+  font: 600 19px/1 var(--sans);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 body.v2 .logo:hover img {
   filter: none;
@@ -1454,7 +1466,7 @@ body.v2 .case .by b {
   font-weight: 700;
 }
 body.v2 .case .by span {
-  opacity: 0.75;
+  color: #3f5aa3;
 }
 body.v2 .case .by .av {
   width: 48px;
@@ -1471,7 +1483,7 @@ body.v2 .case .by .av img {
 }
 body.v2 .draft {
   display: inline-block;
-  font: 400 11.5px var(--mono);
+  font: 400 12px var(--mono);
   background: #fff;
   color: var(--fgc);
   border: 1px dashed var(--fgc);
@@ -1669,7 +1681,7 @@ body.v2 .docs-link.current {
   font-weight: 500;
 }
 body.v2 .docs-tag {
-  font: 400 11px var(--mono);
+  font: 400 12px var(--mono);
   color: var(--ok-ink);
   border: 1px solid rgba(0, 115, 125, 0.3);
   border-radius: 999px;
@@ -1883,7 +1895,7 @@ body.v2 .docs-toc-link:first-of-type {
     display: block;
   }
   body.v2 .terminal {
-    font-size: 11px;
+    font-size: 12px;
   }
 }
 body.v2 .split {
@@ -2767,7 +2779,7 @@ body.v2 .xw-xl {
   opacity: 0.85;
 }
 body.v2 .xw-yt {
-  font: 600 11px/1 var(--sans);
+  font: 600 12px/1 var(--sans);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: #fff;
