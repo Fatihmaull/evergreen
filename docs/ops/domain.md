@@ -12,7 +12,7 @@ On 2026-11-30 Fatih bought `useevergreen.dev` and made it the production domain.
 | `evergreen-stellar.pages.dev` | 301 to `useevergreen.dev` (GET/HEAD pages only) | `/api/*` is not redirected, so old tabs, links and the CLI keep working. |
 | `preview.evergreen-stellar.pages.dev` | 301 to `preview.useevergreen.dev` (GET/HEAD pages only) | Same rule as above. |
 | `<branch>.evergreen-stellar.pages.dev` | unchanged | Branch previews, from [`pages-branch-preview.yml`](../../.github/workflows/pages-branch-preview.yml). |
-| `mail.useevergreen.dev` | Resend sending domain, region `ap-northeast-1`, verified 2026-11-30 | `EMAIL_FROM` is `alerts@mail.useevergreen.dev` on both API environments. The old domain `mail.evergreenstellar.biz.id` stays verified in Resend as a fallback. |
+| `mail.useevergreen.dev` | Resend sending domain, region `ap-northeast-1`, verified 2026-11-30 | `EMAIL_FROM` is `alerts@mail.useevergreen.dev` on both API environments; preview carries the display name `Evergreen <alerts@mail.useevergreen.dev>` since 2026-12-02, production follows. DMARC: `_dmarc.useevergreen.dev` TXT `v=DMARC1; p=none` (2026-12-02, domain-setup run 46921967070), reports via Cloudflare DMARC Management. The old domain `mail.evergreenstellar.biz.id` stays verified in Resend as a fallback. |
 
 ## Configuration
 
