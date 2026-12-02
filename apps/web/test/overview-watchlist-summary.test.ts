@@ -21,7 +21,7 @@ describe('watchlist summary on the Overview', () => {
     expect(html).toContain('1 at risk');
     expect(html).toContain('1 undetermined');
     expect(html).toContain('3 contracts watched');
-    expect(html).toContain('href="/dashboard/watchlist/"');
+    expect(html).toContain('href="/dashboard/contracts/"');
   });
 
   test('a contract the engine has not observed is never counted healthy', () => {

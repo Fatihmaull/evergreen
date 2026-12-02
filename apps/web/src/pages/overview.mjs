@@ -70,7 +70,7 @@ export function render() {
       <section class="block" aria-labelledby="contracts-h">
         <div class="block-head">
           <h2 id="contracts-h">Contracts</h2>
-          <a href="/dashboard/watchlist/">All contracts</a>
+          <a href="/dashboard/contracts/">All contracts</a>
         </div>
         <div id="ov-list"></div>
       </section>

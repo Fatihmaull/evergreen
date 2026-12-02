@@ -26,7 +26,7 @@ const page = mountPanel(
     rows,
     renderList: () => undefined,
     panelHtml: (r) => contractPageHtml(r, jobs),
-    removed: () => location.assign('/dashboard/watchlist/'),
+    removed: () => location.assign('/dashboard/contracts/'),
     renamed: (id, label) => {
       items = items.map((i) => (i.contractId === id ? { ...i, label } : i));
       draw();
@@ -73,7 +73,7 @@ async function load(): Promise<void> {
   const status = $('ct-status');
   if (id === undefined || id === '') {
     status.innerHTML =
-      'No contract chosen. Open one from <a href="/dashboard/watchlist/">Contracts</a>.';
+      'No contract chosen. Open one from <a href="/dashboard/contracts/">Contracts</a>.';
     return;
   }
   const outcome = await apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(
@@ -90,7 +90,7 @@ async function load(): Promise<void> {
   const found = (outcome.data.items as WatchItem[]).find((i) => i.contractId === id);
   if (found === undefined) {
     status.innerHTML =
-      'That contract is not on your watchlist. <a href="/dashboard/watchlist/">Contracts</a>';
+      'That contract is not on your watchlist. <a href="/dashboard/contracts/">Contracts</a>';
     return;
   }
   items = [found];

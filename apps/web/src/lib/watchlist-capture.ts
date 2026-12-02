@@ -1,6 +1,6 @@
 /**
  * PH2-E3-02 evidence capture: the five things Fatih looks at on
- * `/dashboard/watchlist/` once the first engine observation lands (checklist,
+ * `/dashboard/contracts/` once the first engine observation lands (checklist,
  * "Step 7, second look"), printed as pass / fail / undetermined from the
  * `GET /watchlist` answer.
  *

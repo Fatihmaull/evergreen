@@ -10,7 +10,7 @@ export const meta = {
   title: 'Contract — Evergreen',
   description:
     'One watched Soroban testnet contract: how long it has left, its health, autopilot, and Extend now.',
-  active: '/dashboard/watchlist/',
+  active: '/dashboard/contracts/',
   eyebrow: 'Contract · Stellar testnet',
   heading: 'Contract',
   script: '/assets/contract.js',
@@ -22,7 +22,7 @@ export function render() {
       <div>
         <p class="eyebrow">Contract</p>
       </div>
-      <div class="actions"><a class="pill secondary" href="/dashboard/watchlist/">All contracts</a></div>
+      <div class="actions"><a class="pill secondary" href="/dashboard/contracts/">All contracts</a></div>
     </div>
     <p class="note" id="ct-status" role="status">${skeleton('detail')}</p>
     <noscript><p class="note">This page needs JavaScript to ask the Evergreen API.</p></noscript>

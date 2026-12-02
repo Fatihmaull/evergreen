@@ -164,9 +164,9 @@ function coverageHtml(c: Coverage, payer: string): string {
     case 'covered':
       return `<p class="note">Your allowance from ${who} has ${esc(exactXlm(c.allowanceStroops).xlm)} left, which covers this.</p>`;
     case 'short':
-      return `<p class="warn-line">Your allowance from ${who} has ${esc(exactXlm(c.allowanceStroops).xlm)} left, less than this pull. <a href="/allowance/">Raise the allowance</a> first.</p>`;
+      return `<p class="warn-line">Your allowance from ${who} has ${esc(exactXlm(c.allowanceStroops).xlm)} left, less than this pull. <a href="/dashboard/allowance/">Raise the allowance</a> first.</p>`;
     case 'none':
-      return `<p class="warn-line">There is no live allowance from ${who} to the engine. <a href="/allowance/">Set one up</a> first.</p>`;
+      return `<p class="warn-line">There is no live allowance from ${who} to the engine. <a href="/dashboard/allowance/">Set one up</a> first.</p>`;
     case 'unread':
       return `<p class="warn-line">The allowance from ${who} could not be read, so we cannot confirm it covers this. Try again in a moment.</p>`;
   }

@@ -165,7 +165,7 @@ export function setupStepsHtml(input: {
   if (done === 4) return '';
   if (states[2] === 'reading' && states[3] === 'done') return '';
   const labels = ['Signed in', 'Add a contract', 'Set an allowance', 'Turn on autopilot'];
-  const hrefs = ['', '#add-id', '/allowance/', '/allowance/'];
+  const hrefs = ['', '#add-id', '/dashboard/allowance/', '/dashboard/allowance/'];
   const current = states.indexOf('now');
   const rows = states
     .map((st, i) => {
@@ -200,11 +200,11 @@ function allowanceCell(a: AllowanceFact, now: Date): string {
     case 'reading':
       return `${k}<p class="v unavailable">reading…</p>`;
     case 'no-wallet':
-      return `${k}<p class="v"><a href="/allowance/">Not approved</a></p><p class="s">no wallet linked yet</p>`;
+      return `${k}<p class="v"><a href="/dashboard/allowance/">Not approved</a></p><p class="s">no wallet linked yet</p>`;
     case 'unread':
       return `${k}<p class="v"><span class="chip undetermined"><span class="shape"></span>undetermined</span></p><p class="s">the chain did not answer</p>`;
     case 'none':
-      return `${k}<p class="v"><a href="/allowance/">Not approved</a></p><p class="s">for <span class="mono">${esc(short(a.wallet, 4, 4))}</span></p>`;
+      return `${k}<p class="v"><a href="/dashboard/allowance/">Not approved</a></p><p class="s">for <span class="mono">${esc(short(a.wallet, 4, 4))}</span></p>`;
     case 'live':
       return `${k}<p class="v">${esc(formatCount(a.amountStroops))}</p><p class="s">stroops · until ledger <span class="mono">${esc(
         formatCount(a.liveUntilLedger),
@@ -330,7 +330,7 @@ export function listHtml(rows: readonly Row[], openId?: string, opts: ListOption
     .join('');
   const more =
     rows.length > limit
-      ? `<p class="note">${formatCount(rows.length - limit)} more on <a href="/dashboard/watchlist/">Contracts</a>.</p>`
+      ? `<p class="note">${formatCount(rows.length - limit)} more on <a href="/dashboard/contracts/">Contracts</a>.</p>`
       : '';
   const head = opts.wide
     ? '<th scope="col">Contract</th><th scope="col">State</th><th scope="col" class="hide-m">Binds on</th><th scope="col" class="num">Ledgers left</th><th scope="col" class="hide-m">Ends (est.)</th><th scope="col" class="hide-m">Autopilot</th><th scope="col" class="hide-m">Read</th>'
@@ -488,7 +488,7 @@ export function panelAutopilotHtml(r: Row, page: 'overview' | 'contracts'): stri
   const a = item.autopilot;
   const ap: [string, string][] = [];
   let actions = '';
-  const forId = `/allowance/?for=${encodeURIComponent(item.contractId)}`;
+  const forId = `/dashboard/allowance/?for=${encodeURIComponent(item.contractId)}`;
   if (a?.enabled === true) {
     ap.push([
       'State',
@@ -554,7 +554,7 @@ export function panelHtml(
   const { facts, fix } = panelFacts(r);
   const details =
     page === 'overview'
-      ? `<a href="/dashboard/watchlist/?c=${encodeURIComponent(item.contractId)}">Full details</a> · `
+      ? `<a href="/dashboard/contracts/?c=${encodeURIComponent(item.contractId)}">Full details</a> · `
       : '';
   return `${top}
     ${kv(facts)}

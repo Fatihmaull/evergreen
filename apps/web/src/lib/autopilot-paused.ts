@@ -105,7 +105,7 @@ export const PAUSE_REASON_TEXT: Record<PauseReason, string> = {
 
 /** The one-line fix, as HTML. */
 export function pauseFixHtml(p: Paused, contractId: string, payer?: string): string {
-  const edit = `/allowance/?for=${encodeURIComponent(contractId)}`;
+  const edit = `/dashboard/allowance/?for=${encodeURIComponent(contractId)}`;
   switch (p.reason) {
     case 'budget': {
       const need = p.neededStroops;

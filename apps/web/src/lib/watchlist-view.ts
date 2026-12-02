@@ -251,7 +251,7 @@ const short = (g: string): string => `${g.slice(0, 6)}…${g.slice(-6)}`;
 /**
  * What the watchlist knows about the account's linked wallets, from `GET /me`.
  * `undefined` when `/me` did not answer: the cell then offers the turn-on
- * path, and `/allowance/` checks the wallet itself (components.md, step 1).
+ * path, and `/dashboard/allowance/` checks the wallet itself (components.md, step 1).
  */
 export interface AutopilotContext {
   readonly linkedWallets?: readonly string[];
@@ -276,7 +276,7 @@ export type PayerAllowance =
 
 /** After a successful `Turn off` (components.md § A). */
 export const AUTOPILOT_OFF_TEXT =
-  'Autopilot is off for this contract. Your allowance is unchanged; revoke it on <a href="/allowance/">the Allowance page</a>.';
+  'Autopilot is off for this contract. Your allowance is unchanged; revoke it on <a href="/dashboard/allowance/">the Allowance page</a>.';
 
 const UNDETERMINED =
   '<span class="chip undetermined"><span class="shape"></span>undetermined</span>';
@@ -297,7 +297,7 @@ export function allowancePartHtml(
   if (read.kind === 'unread')
     return `<br />${UNDETERMINED} <span class="small muted">Allowance not read: the chain did not answer.</span>`;
   if (read.kind === 'missing')
-    return `<br /><span class="chip warning"><span class="shape"></span>allowance missing</span> <a class="small" href="/allowance/?for=${encodeURIComponent(
+    return `<br /><span class="chip warning"><span class="shape"></span>allowance missing</span> <a class="small" href="/dashboard/allowance/?for=${encodeURIComponent(
       contractId,
     )}">Approve an allowance →</a>`;
   return `<br /><span class="small muted">allowance until ledger <span class="mono">${esc(
@@ -308,7 +308,7 @@ export function allowancePartHtml(
 /**
  * The autopilot cell (components.md § A, PH2-E3-05). It stays a cell: the
  * stored state, then at most one control. Nothing here moves XLM. Turning on
- * goes to `/allowance/?for=…`, where the wallet signs; turning off is a
+ * goes to `/dashboard/allowance/?for=…`, where the wallet signs; turning off is a
  * `PATCH` that leaves the allowance on chain, and the row says so.
  */
 export function autopilotCell(item: WatchItem, ctx: AutopilotContext = {}): string {
@@ -580,6 +580,6 @@ export function watchlistSummaryHtml(
   const watched =
     items.length === 1 ? '1 contract watched' : `${formatCount(items.length)} contracts watched`;
   return `<div class="row">${chips}</div>
-    <p class="small">${watched}. <a href="/dashboard/watchlist/">Open the watchlist</a> for each contract's binding expiry, ordered by the entry that expires first.</p>
+    <p class="small">${watched}. <a href="/dashboard/contracts/">Open the watchlist</a> for each contract's binding expiry, ordered by the entry that expires first.</p>
     <p class="small muted">Counted from the engine's last scan of each contract. A contract the engine has not checked yet counts as undetermined, never as healthy.</p>`;
 }

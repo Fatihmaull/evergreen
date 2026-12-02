@@ -1,7 +1,7 @@
 /**
  * A page may not present a ledger that has already passed as a future expiry.
  *
- * On 2026-10-19 `/dashboard/contracts/` and `/dashboard/decay/` told visitors
+ * On 2026-10-19 `/our-contracts/` and `/dashboard/decay/` told visitors
  * that the shared code entry — the one this product calls 98% of the bill, the
  * entry that binds all three contracts and takes them down together — expires
  * about 20 October 2026 at ledger 5,290,829. It had been extended to 8,297,162

@@ -183,7 +183,7 @@ async function load(): Promise<void> {
 
   if (jobs.length === 0) {
     status.innerHTML =
-      'No jobs yet. A job appears here when autopilot extends one of your contracts. <a href="/dashboard/watchlist/">Contracts</a>';
+      'No jobs yet. A job appears here when autopilot extends one of your contracts. <a href="/dashboard/contracts/">Contracts</a>';
     return;
   }
   const oldest = jobs[jobs.length - 1];

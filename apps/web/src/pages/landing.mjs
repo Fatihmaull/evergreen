@@ -291,14 +291,14 @@ export function render(ctx) {
       title: 'Watch',
       body: 'Each entry you <a href="/docs/engine/config/">configure</a> is read against two thresholds: seven days for a warning, one day to act. Email alerts for those thresholds are written but not switched on yet.',
       label: 'Watchlist',
-      href: signInFirst('/dashboard/watchlist/'),
+      href: signInFirst('/dashboard/contracts/'),
     },
     {
       img: 'allowance.jpg',
       title: 'Extend',
       body: 'Evergreen has no authority over your contract. Extending a TTL needs no permission from anyone — it is a property of the chain, not a promise from us. It can pay rent, and nothing else.',
       label: 'Allowance',
-      href: signInFirst('/allowance/'),
+      href: signInFirst('/dashboard/allowance/'),
     },
     {
       img: 'blast-radius.jpg',

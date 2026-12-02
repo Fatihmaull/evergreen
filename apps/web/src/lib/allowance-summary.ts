@@ -1,5 +1,5 @@
 /**
- * The top of /allowance/ in the revamp (components.md § "The other screens",
+ * The top of /dashboard/allowance/ in the revamp (components.md § "The other screens",
  * Allowance): the dominant figure is what is left to pull, then four facts.
  *
  * An allowance is a permission, so it gets no healthy chip: the state is a

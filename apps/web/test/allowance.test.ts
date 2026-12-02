@@ -1,5 +1,5 @@
 /**
- * /allowance/ (PH2-E3-05): the unset spender, the raw read, the revoke flow
+ * /dashboard/allowance/ (PH2-E3-05): the unset spender, the raw read, the revoke flow
  * against stand-ins, and one distinct sentence per outcome.
  */
 import { StrKey, nativeToScVal, xdr } from '@stellar/stellar-sdk';

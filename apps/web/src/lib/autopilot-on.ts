@@ -1,6 +1,6 @@
 /**
  * Turning autopilot on: `PATCH /watchlist/{network}/{contractId}` with
- * `autopilot.enabled` set (`docs/API.md` §6). Step D of /allowance/
+ * `autopilot.enabled` set (`docs/API.md` §6). Step D of /dashboard/allowance/
  * (components.md § "B, C, D").
  *
  * The only caller is `pages/allowance.ts`, and only after the chain reads back

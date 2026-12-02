@@ -702,7 +702,7 @@ const PAGES = [
     module: 'src/pages/watchlist.mjs',
     entry: 'src/pages/watchlist.ts',
     js: 'assets/watchlist.js',
-    to: 'dashboard/watchlist/index.html',
+    to: 'dashboard/contracts/index.html',
   },
   {
     module: 'src/pages/contract.mjs',
@@ -735,7 +735,7 @@ const PAGES = [
     to: 'dashboard/decay/index.html',
   },
   { module: 'src/pages/decay.mjs', to: 'dashboard/decay/evidence/index.html' },
-  { module: 'src/pages/contracts.mjs', to: 'dashboard/contracts/index.html' },
+  { module: 'src/pages/contracts.mjs', to: 'our-contracts/index.html' },
   { module: 'src/pages/engine.mjs', to: 'dashboard/engine/index.html' },
   { module: 'src/pages/history.mjs', to: 'dashboard/history/index.html' },
   {
@@ -760,14 +760,14 @@ const PAGES = [
     module: 'src/pages/account.mjs',
     entry: 'src/pages/login.ts',
     js: 'assets/account.js',
-    to: 'account/index.html',
+    to: 'dashboard/account/index.html',
     login: true,
   },
   {
     module: 'src/pages/allowance.mjs',
     entry: 'src/pages/allowance.ts',
     js: 'assets/allowance.js',
-    to: 'allowance/index.html',
+    to: 'dashboard/allowance/index.html',
   },
 ];
 

@@ -1,5 +1,5 @@
 /**
- * /allowance/ — the allowance a wallet has granted Evergreen's engine, and its
+ * /dashboard/allowance/ — the allowance a wallet has granted Evergreen's engine, and its
  * revoke (PH2-E3-05).
  *
  * Three steps and a Stop (components.md § "B, C, D"): the standing line, 1
@@ -21,7 +21,7 @@ export const meta = {
   title: 'Allowance — Evergreen',
   description:
     'Read the native XLM allowance your wallet has granted Evergreen, size and approve one for autopilot, and revoke it with one signature from your own wallet. Stellar testnet.',
-  active: '/allowance/',
+  active: '/dashboard/allowance/',
   eyebrow: 'Allowance · Stellar testnet',
   heading: 'Allowance',
   bare: true,

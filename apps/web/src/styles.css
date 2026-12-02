@@ -2531,7 +2531,7 @@ body.app .alerts .mark-incomplete {
   vertical-align: middle;
 }
 
-/* /allowance/ (PH2-E3-05, components.md § "B, C, D"). The standing line is one
+/* /dashboard/allowance/ (PH2-E3-05, components.md § "B, C, D"). The standing line is one
    sentence and at most one chip; the review panel is label-over-value lines on
    hairlines, and its cap is the page's only serif number. */
 .standing-line {
@@ -3890,7 +3890,7 @@ dialog.extend-now .kv .total {
 }
 
 /* A prompt: a message that blocks the next step, with its one action (DES,
-   /allowance/ fix spec A, 2026-11-28). Full ink, never muted; muted text
+   /dashboard/allowance/ fix spec A, 2026-11-28). Full ink, never muted; muted text
    stays for explanations. */
 .prompt {
   background: var(--paper);

@@ -1,5 +1,5 @@
 /**
- * Step 2 of /allowance/ (components.md § "B, C, D"): the cap is prefilled from
+ * Step 2 of /dashboard/allowance/ (components.md § "B, C, D"): the cap is prefilled from
  * the watchlist, not typed. Pure functions only; the page does the reads.
  *
  * A row's rent is the in-browser simulation of one extend, the same

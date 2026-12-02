@@ -1,5 +1,5 @@
 /**
- * /allowance/ fix (fatih's note and the DES spec, 2026-11-28): blocking
+ * /dashboard/allowance/ fix (fatih's note and the DES spec, 2026-11-28): blocking
  * messages are prompts with one action, a contract can be added by ID and
  * priced like a watchlist row, and a grey Sign button says why.
  */
