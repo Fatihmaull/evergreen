@@ -13,6 +13,7 @@
  */
 import {
   health,
+  isChainTimeout,
   isValidContractId,
   quoteRent,
   report,
@@ -20,6 +21,7 @@ import {
   type ScanReport,
   type ScanResult,
 } from './evergreen';
+import { chainTimeoutHtml } from './chain-timeout-view';
 import { approxDate, approxXlm, esc, formatCount } from './format';
 import { bindingFromScan } from './watchlist-view';
 import { NETWORK } from './network';
@@ -64,8 +66,8 @@ export function resultHead(result: ScanResult, rep: ScanReport, cli: string): st
 let lastScan:
   { result: ScanResult; report: ScanReport; id: string; dataKeys: readonly string[] } | undefined;
 
-async function runScan(event: Event): Promise<void> {
-  event.preventDefault();
+async function runScan(event?: Event): Promise<void> {
+  event?.preventDefault();
   const id = $<HTMLInputElement>('contract-id').value.trim();
   const keysRaw = $<HTMLTextAreaElement>('data-keys').value.trim();
   const out = $('result');
@@ -108,6 +110,11 @@ async function runScan(event: Event): Promise<void> {
     $('cost-button').addEventListener('click', () => void runCost());
     $('watch-button').addEventListener('click', () => void runAdd());
   } catch (error) {
+    if (isChainTimeout(error)) {
+      out.innerHTML = chainTimeoutHtml();
+      out.querySelector('[data-chain-retry]')?.addEventListener('click', () => void runScan());
+      return;
+    }
     out.innerHTML = `<div class="error-box"><p><strong>The scan could not be completed.</strong> ${esc(
       (error as Error).message,
     )}</p><p class="small muted">The endpoint is <span class="mono">${esc(NETWORK.rpcUrl)}</span>. The contract is unaffected by our failure to read it.</p></div>`;
