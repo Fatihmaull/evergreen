@@ -9,8 +9,8 @@
 //   DASHBOARD_EXTRA_ORIGINS  optional (exact origins, comma-separated); production only while moving domains
 //   EMAIL_FROM        alerts@mail.useevergreen.dev on both environments
 //                     (Resend domain mail.useevergreen.dev, verified 2026-11-30).
-//                     Preview sends as "Evergreen <alerts@…>" (display name, 2026-12-02,
-//                     spam fix in plan v2); production follows once preview mail lands in the inbox.
+//                     Both send as "Evergreen <alerts@…>" (display name, 2026-12-02, spam fix
+//                     in plan v2; a preview test landed in a Gmail inbox, SPF/DKIM/DMARC pass).
 // Until all of these are set, the auth routes answer 503 UPSTREAM_UNAVAILABLE.
 // No account_id: wrangler reads it from CLOUDFLARE_ACCOUNT_ID or the
 // logged-in account.
@@ -51,7 +51,7 @@
     // once evergreen-stellar.pages.dev redirects to the new domain.
     "DASHBOARD_ORIGIN": "https://useevergreen.dev",
     "DASHBOARD_EXTRA_ORIGINS": "https://evergreen-stellar.pages.dev",
-    "EMAIL_FROM": "alerts@mail.useevergreen.dev",
+    "EMAIL_FROM": "Evergreen <alerts@mail.useevergreen.dev>",
     // Extend now (POST /jobs): OFF in production until DoD-2 ends (Fatih, 2026-11-24).
     // Only the exact string "true" turns it on.
     "EXTEND_NOW_ENABLED": "false",
