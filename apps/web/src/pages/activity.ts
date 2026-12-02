@@ -13,6 +13,7 @@ import {
   listHtml,
   matches,
   moneyByJob,
+  noJobsHtml,
   panelHtml,
   type ActivityFilter,
   type ApiJob,
@@ -154,7 +155,9 @@ async function load(): Promise<void> {
   const status = $('ac-status');
   const since = Date.now() - 30 * DAY_MS;
 
-  const watch = apiRequest<{ items?: { contractId: string; label?: string }[] }>('/watchlist', {
+  const watch = apiRequest<{
+    items?: { contractId: string; label?: string; autopilot?: { enabled?: boolean } }[];
+  }>('/watchlist', {
     method: 'GET',
   }).catch(() => undefined);
 
@@ -177,13 +180,18 @@ async function load(): Promise<void> {
   }
 
   const w = await watch;
-  if (w?.kind === 'ok' && Array.isArray(w.data?.items)) {
-    for (const it of w.data.items) if (it.label) labels.set(it.contractId, it.label);
-  }
+  const watched = w?.kind === 'ok' && Array.isArray(w.data?.items) ? w.data.items : undefined;
+  for (const it of watched ?? []) if (it.label) labels.set(it.contractId, it.label);
 
   if (jobs.length === 0) {
-    status.innerHTML =
-      'No jobs yet. A job appears here when autopilot extends one of your contracts. <a href="/dashboard/contracts/">Contracts</a>';
+    status.innerHTML = noJobsHtml(
+      watched === undefined
+        ? undefined
+        : {
+            contracts: watched.length,
+            autopilotOn: watched.filter((i) => i.autopilot?.enabled === true).length,
+          },
+    );
     return;
   }
   const oldest = jobs[jobs.length - 1];

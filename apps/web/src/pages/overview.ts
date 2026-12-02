@@ -5,10 +5,11 @@
  * has not observed yet, and the allowance of the payer (or the first linked
  * wallet) to the engine. The side panel is driven by `?c=<contractId>`.
  */
+import { chainTimeoutNoteHtml, scanPending, showChainNote } from '../lib/chain-timeout-view';
 import { SECONDS_PER_LEDGER } from '../../../../packages/core/src/index';
 import { readAllowance, type ReadResult } from '../lib/allowance';
 import { apiRequest } from '../lib/api';
-import { isValidContractId, scanOne, type ScanResult } from '../lib/evergreen';
+import { isValidContractId, type ScanResult } from '../lib/evergreen';
 import { readSession } from '../lib/login';
 import {
   factsHtml,
@@ -107,6 +108,17 @@ function renderSummary(): void {
   panel.render();
 }
 
+/** Browser scans for rows the engine has not observed; a timeout says so, with Try again. */
+async function scanRows(paint = true): Promise<void> {
+  const pending = items.filter(
+    (i) => i.lastObservation === null && i.network === 'testnet' && !scans.has(i.contractId),
+  );
+  if (pending.length === 0) return;
+  const timedOut = await scanPending(pending, scans);
+  if (paint) renderSummary();
+  showChainNote($('ov-next'), chainTimeoutNoteHtml(timedOut), () => void scanRows());
+}
+
 function fromRead(wallet: string, read: ReadResult): AllowanceFact {
   if (read.kind !== 'read') return { kind: 'unread' };
   const { amountStroops, liveUntilLedger, observedAtLedger } = read.raw;
@@ -148,14 +160,7 @@ async function load(): Promise<void> {
   if (new URLSearchParams(location.search).has('add')) $('add-toggle').click();
 
   // Rows the engine has not observed yet: this browser reads their expiry.
-  const pending = items.filter((i) => i.lastObservation === null && i.network === 'testnet');
-  const scanned = Promise.all(
-    pending.map((i) =>
-      scanOne(i.contractId, 'dataKeys' in i.scope ? (i.scope.dataKeys as readonly string[]) : [])
-        .then((s) => void scans.set(i.contractId, s))
-        .catch(() => undefined),
-    ),
-  );
+  const scanned = scanRows(false);
 
   // The allowance: the payer autopilot names, else the first linked wallet.
   const payer = items

@@ -5,6 +5,7 @@
  * `?show=all` draws every entry, not just code; `?sel=` is the selected node
  * and opens the side panel.
  */
+import { chainTimeoutHtml } from '../lib/chain-timeout-view';
 import { apiRequest } from '../lib/api';
 import {
   blastPanelHtml,
@@ -13,7 +14,13 @@ import {
   sharedEntries,
   type MapShow,
 } from '../lib/blast-view';
-import { isValidContractId, report, scanMany, type ScanReport } from '../lib/evergreen';
+import {
+  isChainTimeout,
+  isValidContractId,
+  report,
+  scanMany,
+  type ScanReport,
+} from '../lib/evergreen';
 import { esc } from '../lib/format';
 import { NETWORK } from '../lib/network';
 import { wireCopyButtons } from '../lib/ui';
@@ -81,6 +88,11 @@ async function scan(ids: readonly string[]): Promise<void> {
   try {
     rep = report(await scanMany(ids));
   } catch (error) {
+    if (isChainTimeout(error)) {
+      status.innerHTML = chainTimeoutHtml();
+      status.querySelector('[data-chain-retry]')?.addEventListener('click', () => void scan(ids));
+      return;
+    }
     status.innerHTML = `The chain could not be read: ${esc((error as Error).message)}. The endpoint is <span class="mono">${esc(NETWORK.rpcUrl)}</span>.`;
     return;
   }

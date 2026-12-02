@@ -3,10 +3,11 @@
  * the chain for rows the engine has not observed yet, as Overview does. The
  * charted row is `?c=` (else the one needing attention first).
  */
+import { chainTimeoutNoteHtml, scanPending, showChainNote } from '../lib/chain-timeout-view';
 import { apiRequest } from '../lib/api';
 import { signedOutHtml } from '../lib/signed-out';
 import { bigChartHtml, selectedRow, stripsHtml } from '../lib/decay-view';
-import { scanOne, type ScanResult } from '../lib/evergreen';
+import type { ScanResult } from '../lib/evergreen';
 import { noWatchlistSentence, rowFor, type Row, type WatchItem } from '../lib/watchlist-view';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -54,15 +55,16 @@ async function load(): Promise<void> {
   }
   status.hidden = true;
   render();
-  const pending = items.filter((i) => i.lastObservation === null);
-  await Promise.all(
-    pending.map((i) =>
-      scanOne(i.contractId, 'dataKeys' in i.scope ? (i.scope.dataKeys as readonly string[]) : [])
-        .then((s) => void scans.set(i.contractId, s))
-        .catch(() => undefined),
-    ),
-  );
-  if (pending.length > 0) render();
+  await scanRows();
+}
+
+/** Browser scans for rows the engine has not observed; a timeout says so, with Try again. */
+async function scanRows(): Promise<void> {
+  const pending = items.filter((i) => i.lastObservation === null && !scans.has(i.contractId));
+  if (pending.length === 0) return;
+  const timedOut = await scanPending(pending, scans);
+  render();
+  showChainNote($('td-chart'), chainTimeoutNoteHtml(timedOut), () => void scanRows());
 }
 
 document.addEventListener('click', (ev) => {

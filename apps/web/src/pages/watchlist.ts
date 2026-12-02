@@ -5,9 +5,10 @@
  * the panel (`panel-controller.ts`); turning on goes to /dashboard/allowance/, where
  * the wallet signs (components.md § A).
  */
+import { chainTimeoutNoteHtml, scanPending, showChainNote } from '../lib/chain-timeout-view';
 import { apiRequest } from '../lib/api';
 import { signedOutHtml } from '../lib/signed-out';
-import { scanOne, type ScanResult } from '../lib/evergreen';
+import type { ScanResult } from '../lib/evergreen';
 import { formatCount } from '../lib/format';
 import {
   filtersHtml,
@@ -135,15 +136,17 @@ async function load(): Promise<void> {
     renderList();
     panel.render();
   });
-  const pending = items.filter((i) => i.lastObservation === null && i.network === 'testnet');
-  await Promise.all(
-    pending.map((i) =>
-      scanOne(i.contractId, 'dataKeys' in i.scope ? (i.scope.dataKeys as readonly string[]) : [])
-        .then((s) => void scans.set(i.contractId, s))
-        .catch(() => undefined),
-    ),
+  await scanRows();
+}
+
+/** Browser scans for rows the engine has not observed; a timeout says so, with Try again. */
+async function scanRows(): Promise<void> {
+  const pending = items.filter(
+    (i) => i.lastObservation === null && i.network === 'testnet' && !scans.has(i.contractId),
   );
+  const timedOut = await scanPending(pending, scans);
   if (scans.size > 0) render();
+  showChainNote($('cl-list'), chainTimeoutNoteHtml(timedOut), () => void scanRows());
 }
 
 void load();
