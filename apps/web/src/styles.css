@@ -4137,3 +4137,134 @@ body.app button.filter:disabled {
   color: var(--warn-ink);
   font-weight: 500;
 }
+
+/* The bell (fatih, 2026-12-02): right end of the top bar, red dot while unread. */
+.statusbar {
+  position: relative;
+}
+.notices {
+  margin-left: auto;
+  position: relative;
+  font-family: var(--sans);
+}
+.bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -6px -8px -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.bell:hover,
+.bell[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+.bell:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: 2px;
+}
+.bell-dot {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--crit);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.notices-panel {
+  position: absolute;
+  right: -8px;
+  top: calc(100% + 12px);
+  z-index: 60;
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  font: 400 14px/1.45 var(--sans);
+  color: var(--ink);
+}
+.notices-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.notices-title {
+  margin: 0;
+  font-weight: 500;
+}
+.notices-empty {
+  margin: 0;
+  padding: 18px 16px;
+}
+.notices-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.notice {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.notice.is-new {
+  background: color-mix(in srgb, var(--ok) 7%, transparent);
+}
+.notice-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.notice.tone-warn .notice-dot {
+  background: var(--warn);
+}
+.notice.tone-bad .notice-dot {
+  background: var(--crit);
+}
+.notice-title {
+  font-weight: 500;
+  color: var(--ink);
+}
+.notice-body {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.notice-when {
+  margin: 4px 0 0;
+  color: var(--ink-3);
+  font: 400 11.5px/1.3 var(--mono);
+}
+.notices-foot {
+  margin: 0;
+  padding: 10px 16px 14px;
+}
+@media (max-width: 600px) {
+  .notices {
+    position: static;
+  }
+  .notices-panel {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    width: auto;
+    top: calc(100% + 6px);
+  }
+}
