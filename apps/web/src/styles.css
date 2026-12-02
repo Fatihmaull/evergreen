@@ -4363,3 +4363,23 @@ button.retry:hover {
 .offline-bar .retry:hover {
   background: rgba(255, 255, 255, 0.1);
 }
+
+/* Autopilot is paused (CEF, 2026-12-02): the latest autopilot job was refused for a user-side reason. */
+.paused-banner {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  border-radius: 6px;
+}
+.paused-banner p {
+  margin: 0;
+  color: var(--warn-ink);
+}
+.paused-banner p + p {
+  margin-top: 0.25rem;
+}
+.paused-word {
+  color: var(--warn-ink);
+  font-weight: 500;
+}

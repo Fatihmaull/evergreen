@@ -47,6 +47,7 @@ import {
   type ScanResult,
 } from '../lib/evergreen';
 import { readSession } from '../lib/login';
+import { readRecentJobs } from '../lib/recent-jobs';
 import { signedOutHtml } from '../lib/signed-out';
 import type { WatchItem } from '../lib/watchlist-view';
 import { createApprover } from '../lib/allowance-approve';
@@ -68,6 +69,8 @@ import {
   budgetProblem,
   coverageSentence,
   defaultBudget,
+  lastPullByContract,
+  perJobEstimateText,
   liveCovers,
   budgetFigure,
   budgetFloorStroops,
@@ -170,6 +173,8 @@ let readBackMatched = false;
 /** Whether the connected wallet is one of the account's linked wallets. */
 let linked = false;
 let autopilotRows: { row: AutopilotRow; contractId: string; capIndex: number }[] = [];
+/** The latest real pull per contract, for the per-job default (CEF, 2 Dec). Empty until read. */
+let lastPulls = new Map<string, bigint>();
 const forContract = new URLSearchParams(window.location.search).get('for') ?? undefined;
 
 function liveUntilFor(observed: number): number {
@@ -286,10 +291,12 @@ async function readStanding(from: string): Promise<void> {
 async function loadCapRows(connected: string): Promise<void> {
   const out = $('cap-rows');
   out.innerHTML = '<p class="small muted">Asking the Evergreen API…</p>';
-  const [session, listed] = await Promise.all([
+  const [session, listed, ran] = await Promise.all([
     readSession().catch(() => undefined),
     apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(() => undefined),
+    readRecentJobs(),
   ]);
+  lastPulls = ran.kind === 'read' ? lastPullByContract(ran.jobs) : new Map();
   linked = false;
   if (session?.kind !== 'signed-in') {
     rows = rows.filter((r) => r.added === true);
@@ -675,6 +682,7 @@ function syncAutopilotStep(): void {
         gapLedgers: r.extendToLedgers! - r.thresholdLedgers!,
         spent30Stroops,
       },
+      lastPulls.get(r.item.contractId),
     );
     if (budget === undefined) return;
     next.push({
@@ -687,6 +695,11 @@ function syncAutopilotStep(): void {
         extendToLedgers: r.extendToLedgers!,
         ...budget,
         floorStroops: budgetFloorStroops(rent),
+        estimateText: perJobEstimateText(
+          rent,
+          ALLOWANCE_RETRY_MARGIN_STROOPS,
+          lastPulls.get(r.item.contractId),
+        ),
         ...(spent30Stroops === undefined ? {} : { spent30Stroops }),
       },
     });

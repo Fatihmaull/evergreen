@@ -128,12 +128,13 @@ test('🔴 the live cap is computed from the rows: one added row at 274,921, 2 e
 
 describe('30-day spend and how long the cap lasts (CEF and fatih, 28 Nov)', () => {
   test('🔴 per 30 days defaults to the spend plus a month at this cadence', () => {
-    // fatih: 274,921 rent → 500,000 per job; every 10,000 ledgers → 52 extends; spent 13,390,160.
+    // fatih: 274,921 rent → 500,000 per extend; every 10,000 ledgers → 52 extends; spent 13,390,160.
+    // Per job since 2 Dec (CEF): 399,921 + 500,000, up to 900,000.
     const b = defaultBudget(274_921n, 2n, 100_000n, 1_000_000n, {
       gapLedgers: 10_000,
       spent30Stroops: 13_390_160n,
     })!;
-    expect(b.perJobMaxStroops).toBe(500_000n);
+    expect(b.perJobMaxStroops).toBe(900_000n);
     expect(b.per30DaysMaxStroops).toBe(39_400_000n);
     // Spend unknown: a month of extends alone, never "spend 0" said aloud.
     const unknown = defaultBudget(274_921n, 2n, 100_000n, 1_000_000n, {
