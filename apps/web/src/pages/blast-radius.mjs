@@ -1,5 +1,5 @@
 /**
- * /dashboard/blast-radius/ — Shared code (components.md § "Dashboard revamp",
+ * /dashboard/blast-radius/ — Blast radius (components.md § "Dashboard revamp",
  * Blast radius). The watched contracts and the code they run on as a
  * two-column map, the largest shared entry as the one figure, and a side
  * panel for the selected node. `blast-radius.ts` draws every state.
@@ -12,7 +12,7 @@ export const meta = {
     'Which of your Soroban testnet contracts run on the same code, so they stop together when it is archived.',
   active: '/dashboard/blast-radius/',
   eyebrow: 'Blast radius · Stellar testnet',
-  heading: 'Shared code',
+  heading: 'Blast radius',
   script: '/assets/blast-radius.js',
   bare: true,
   panel: true,
@@ -21,7 +21,8 @@ export const meta = {
 export function render() {
   return `<div class="ov-head">
       <div>
-        <h1>Shared code</h1>
+        <h1>Blast radius</h1>
+        <p class="ov-sub">Which of your contracts share one code entry, and would fail together</p>
       </div>
       <div class="actions"><button class="secondary" type="button" id="br-add-toggle" aria-expanded="false" aria-controls="br-add">Add other contracts</button></div>
     </div>

@@ -61,7 +61,7 @@ export const ROUTES: readonly DashboardRoute[] = [
   },
   {
     route: '/login/',
-    does: 'Sign in by email, and link a Freighter wallet by signing a sign-in challenge.',
+    does: 'Sign in by email, and link a Varial wallet by signing a sign-in challenge.',
     reads: 'live',
   },
   {

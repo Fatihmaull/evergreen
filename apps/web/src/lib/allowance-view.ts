@@ -116,23 +116,23 @@ export function revokeOutcomeHtml(o: RevokeOutcome): string {
         )}</span>; its outcome is undetermined. This page will not send another.`,
       );
     case 'not-installed':
-      return panel('error', 'Freighter is not installed in this browser.');
+      return panel('error', 'Varial is not installed in this browser.');
     case 'locked':
-      return panel('error', 'Freighter is locked. Unlock it and try again.');
+      return panel('error', 'Varial is locked. Unlock it and try again.');
     case 'not-connected':
-      return panel('error', 'Freighter has not given this site access. Connect it and try again.');
+      return panel('error', 'Varial has not given this site access. Connect it and try again.');
     case 'wrong-network':
       return panel(
         'error',
-        `Freighter is on another network (${esc(o.reported)}). Switch it to testnet.`,
+        `Varial is on another network (${esc(o.reported)}). Switch it to testnet.`,
       );
     case 'account-mismatch':
       return panel(
         'error',
-        `Freighter answered for ${esc(short(o.reported))}, not ${esc(short(o.expected))}. Switch accounts in Freighter.`,
+        `Varial answered for ${esc(short(o.reported))}, not ${esc(short(o.expected))}. Switch accounts in Varial.`,
       );
     case 'unavailable':
-      return panel('error', `Freighter did not answer usably: ${esc(o.detail)}`);
+      return panel('error', `Varial did not answer usably: ${esc(o.detail)}`);
     case 'timeout':
       return panel('undetermined', 'Your wallet did not answer in time.');
   }
@@ -408,23 +408,23 @@ export function approveOutcomeHtml(o: ApproveOutcome): string {
         )}</span>; its outcome is undetermined. This page will not send another.`,
       );
     case 'not-installed':
-      return panel('error', 'Freighter is not installed in this browser.');
+      return panel('error', 'Varial is not installed in this browser.');
     case 'locked':
-      return panel('error', 'Freighter is locked. Unlock it and try again.');
+      return panel('error', 'Varial is locked. Unlock it and try again.');
     case 'not-connected':
-      return panel('error', 'Freighter has not given this site access. Connect it and try again.');
+      return panel('error', 'Varial has not given this site access. Connect it and try again.');
     case 'wrong-network':
       return panel(
         'error',
-        `Freighter is on another network (${esc(o.reported)}). Switch it to testnet.`,
+        `Varial is on another network (${esc(o.reported)}). Switch it to testnet.`,
       );
     case 'account-mismatch':
       return panel(
         'error',
-        `Freighter answered for ${esc(short(o.reported))}, not ${esc(short(o.expected))}. Switch accounts in Freighter.`,
+        `Varial answered for ${esc(short(o.reported))}, not ${esc(short(o.expected))}. Switch accounts in Varial.`,
       );
     case 'unavailable':
-      return panel('error', `Freighter did not answer usably: ${esc(o.detail)}`);
+      return panel('error', `Varial did not answer usably: ${esc(o.detail)}`);
     case 'timeout':
       return panel('undetermined', 'Your wallet did not answer in time.');
   }

@@ -6,7 +6,7 @@
 import { expect, test } from 'vitest';
 import { allowanceFactsHtml, allowanceNextHtml } from '../src/lib/allowance-summary';
 
-test('no wallet: one line and Connect Freighter, no figure', () => {
+test('no wallet: one line and Connect Varial, no figure', () => {
   const html = allowanceNextHtml({ kind: 'no-wallet' });
   expect(html).toContain('No wallet linked');
   expect(html).toContain('data-connect');

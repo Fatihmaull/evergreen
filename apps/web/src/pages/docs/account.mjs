@@ -51,11 +51,11 @@ export function render() {
       needed only for autopilot and allowances.
     </p>
     <p>
-      To link one, set Freighter to testnet, press <strong>Connect Freighter</strong>, then
+      To link one, set Varial to testnet, press <strong>Connect Varial</strong>, then
       <strong>Link this wallet</strong> and approve the signature. What you sign is a sign-in
       challenge: a transaction with sequence number 0, which the network rejects. <strong>It moves
       nothing and grants nothing</strong>: it is not a payment and it is not an allowance. If
-      Freighter ever asks you to sign a payment on that page, decline it.
+      Varial ever asks you to sign a payment on that page, decline it.
     </p>
     <p>
       <strong>Unlink</strong> sits beside each linked wallet on the same page.
