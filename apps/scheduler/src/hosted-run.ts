@@ -38,6 +38,7 @@ import {
   type Query,
   type Transaction,
 } from './hosted-store.js';
+import { holdAfterRefusal, lastAutopilotJob } from './refusal-hold.js';
 
 export interface HostedEnv {
   HOSTED_MODE?: string;
@@ -96,6 +97,8 @@ export interface HostedStageSummary extends HostedJobCounts {
   /** Due items with budget that this tick would hand to the money path. */
   readonly due: number;
   readonly enqueued: number;
+  /** Due items not enqueued because their last job was refused for the same user-side reason. */
+  readonly held: number;
   /** Open jobs skipped because their item is no longer in the plan. Needs an operator. */
   readonly orphaned: number;
   readonly deadlineHit: boolean;
@@ -117,17 +120,40 @@ export async function runHostedStage(
       payerAccount: request.payerAccount,
     })),
   );
-  const empty = { due: due.length, enqueued: 0, orphaned: 0, deadlineHit: false };
+  const empty = { due: due.length, enqueued: 0, held: 0, orphaned: 0, deadlineHit: false };
   if (config.mode !== 'live') return { ...hostedJobCounts([]), ...empty };
 
-  const enqueued = await enqueueAutopilotJobs(
-    deps.query,
-    due,
-    autopilotWindow(input.observedLedger),
-  );
   const items = new Map<string, TenantItem>();
   for (const plan of input.plans)
     for (const item of plan.items) items.set(key(item.userId, item.contractId), item);
+
+  // Backoff after a user-side refusal (refusal-hold.ts): no new job each tick for the same reason.
+  const toEnqueue: EnqueueItem[] = [];
+  let held = 0;
+  for (const d of due) {
+    const item = items.get(key(d.userId, d.contractId));
+    const last = await lastAutopilotJob(deps.query, d.userId, d.contractId);
+    const verdict =
+      item === undefined
+        ? 'run'
+        : holdAfterRefusal(
+            last,
+            {
+              payerAccount: d.payerAccount,
+              perJobMaxStroops: item.budget.perJobMax,
+              per30dRemainingStroops: item.budget.per30dRemaining,
+            },
+            config.retryMarginStroops,
+            now(),
+          );
+    if (verdict === 'run') toEnqueue.push(d);
+    else held += 1;
+  }
+  const enqueued = await enqueueAutopilotJobs(
+    deps.query,
+    toEnqueue,
+    autopilotWindow(input.observedLedger),
+  );
 
   const outcomes: HostedJobOutcome[] = [];
   let orphaned = 0;
@@ -180,6 +206,7 @@ export async function runHostedStage(
     dryRun: false,
     due: due.length,
     enqueued,
+    held,
     orphaned,
     deadlineHit,
   };

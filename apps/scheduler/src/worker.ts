@@ -188,6 +188,7 @@ async function moneyStep(
       dryRun: counts.dryRun,
       due: counts.due,
       enqueued: counts.enqueued,
+      held: counts.held,
       jobs: counts.jobs,
       submitted: counts.submitted,
       refunded: counts.refunded,
