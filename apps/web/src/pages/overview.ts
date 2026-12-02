@@ -5,6 +5,7 @@
  * has not observed yet, and the allowance of the payer (or the first linked
  * wallet) to the engine. The side panel is driven by `?c=<contractId>`.
  */
+import { SECONDS_PER_LEDGER } from '../../../../packages/core/src/index';
 import { readAllowance, type ReadResult } from '../lib/allowance';
 import { apiRequest } from '../lib/api';
 import { isValidContractId, scanOne, type ScanResult } from '../lib/evergreen';
@@ -177,6 +178,26 @@ async function load(): Promise<void> {
   });
   await Promise.all([scanned, read, ran]);
   renderSummary();
+  handAllowanceToBell();
+}
+
+/** The bell's allowance reminder (notices-client.ts): only from a real read. */
+function handAllowanceToBell(): void {
+  const autopilotOn = items.some((i) => i.autopilot?.enabled === true);
+  const a = allowance;
+  const detail =
+    a.kind === 'live'
+      ? {
+          kind: 'live',
+          liveUntilLedger: a.liveUntilLedger,
+          daysLeft: ((a.liveUntilLedger - a.observedAtLedger) * SECONDS_PER_LEDGER) / 86_400,
+          autopilotOn,
+        }
+      : a.kind === 'none'
+        ? { kind: 'none', wallet: a.wallet, autopilotOn }
+        : undefined;
+  if (detail !== undefined)
+    document.dispatchEvent(new CustomEvent('evergreen:allowance', { detail }));
 }
 
 $('add-toggle').addEventListener('click', () => {

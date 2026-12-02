@@ -1216,6 +1216,7 @@ for (const page of PAGES) {
 
 // The shell's live-ledger script. No core, no SDK — one getHealth read.
 await bundle('src/chrome-client.ts', 'assets/chrome.js');
+await bundle('src/notices-client.ts', 'assets/notices.js');
 
 mkdirSync(join(out, 'assets'), { recursive: true });
 cpSync(join(here, 'src/styles.css'), join(out, 'assets/styles.css'));
