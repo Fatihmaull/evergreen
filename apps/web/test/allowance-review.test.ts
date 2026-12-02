@@ -209,14 +209,16 @@ describe('read-back', () => {
 });
 
 describe('step D', () => {
-  test('🔴 per job is the pull on rent + 25%, rounded up to 0.01 XLM; per 30 days follows', () => {
-    // 103,849 × 1.25 = 129,812; + 25,000 fee + 100,000 margin = 254,812, up to 300,000.
+  test('🔴 per job is max(2 × pull, pull + 500,000), rounded up to 0.01 XLM; per 30 days follows', () => {
+    // CEF, 2 Dec: 103,849 + 25,000 fee + 100,000 margin = 228,849; + 500,000 = 728,849, up to 800,000.
     expect(defaultBudget(103_849n, 2n, 100_000n, 457_698n)).toEqual({
-      perJobMaxStroops: 300_000n,
-      per30DaysMaxStroops: 457_698n,
+      perJobMaxStroops: 800_000n,
+      per30DaysMaxStroops: 800_000n,
     });
+    // 30 days at rent + 25%: 300,000 × 4 = 1,200,000, capped at the cap.
+    expect(defaultBudget(103_849n, 4n, 100_000n, 1_000_000n)?.per30DaysMaxStroops).toBe(1_000_000n);
     // Capped at the cap, but never under per job (the API's rule).
-    expect(defaultBudget(103_849n, 2n, 100_000n, 200_000n)?.per30DaysMaxStroops).toBe(300_000n);
+    expect(defaultBudget(103_849n, 2n, 100_000n, 200_000n)?.per30DaysMaxStroops).toBe(800_000n);
     expect(defaultBudget(103_849n, 2n, undefined, 457_698n)).toBeUndefined();
   });
 
@@ -231,8 +233,9 @@ describe('step D', () => {
 
   test('🔴 fatih, 28 Nov: the default covers the real pull that the old one did not', () => {
     // Simulated 274,921; the old default 399,921; the 05:00 job pulled 410,752.
+    // Since 2 Dec (CEF): 399,921 + 500,000, up to 900,000.
     const perJob = defaultBudget(274_921n, 2n, 100_000n, 10_000_000n)!.perJobMaxStroops;
-    expect(perJob).toBe(500_000n);
+    expect(perJob).toBe(900_000n);
     expect(perJob).toBeGreaterThan(410_752n);
   });
 

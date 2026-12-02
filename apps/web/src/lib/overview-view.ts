@@ -9,6 +9,7 @@
  * and a value with no source yet says "not yet available", never zero.
  */
 import { DAY_MS, statusHtml, when, type ApiJob } from './activity-view';
+import { autopilotPause, pausedBannerHtml } from './autopilot-paused';
 import { extendNowPanelHtml } from './extend-now';
 import { approxDate, approxDateShort, esc, formatCount, short, stamp } from './format';
 import { approxDateOfLedger } from './view';
@@ -288,6 +289,8 @@ export interface ListOptions {
   /** Contracts adds Binds on and Read. */
   readonly wide?: boolean;
   readonly now?: Date;
+  /** The jobs read once per page: a paused autopilot says "paused", not "on". */
+  readonly jobs?: JobsFact;
 }
 
 export function listHtml(rows: readonly Row[], openId?: string, opts: ListOptions = {}): string {
@@ -311,7 +314,13 @@ export function listHtml(rows: readonly Row[], openId?: string, opts: ListOption
         <td>${stateChip(r)}</td>${opts.wide ? `\n        <td class="hide-m">${binds}</td>` : ''}
         <td class="num${left === undefined ? '' : ' mono'}">${left === undefined ? NONE : esc(formatCount(left))}</td>
         <td class="hide-m">${ends}</td>
-        <td class="hide-m">${r.item.autopilot?.enabled === true ? 'on' : 'off'}</td>${
+        <td class="hide-m">${
+          r.item.autopilot?.enabled !== true
+            ? 'off'
+            : opts.jobs !== undefined && autopilotPause(r.item, opts.jobs) !== undefined
+              ? '<span class="paused-word">paused</span>'
+              : 'on'
+        }</td>${
           opts.wide
             ? `\n        <td class="hide-m muted-cell">${esc(ago(r.item.lastObservation?.observedAt, now))}</td>`
             : '\n        <td class="hide-m chev" aria-hidden="true">›</td>'
@@ -540,7 +549,8 @@ export function panelHtml(
   )}</p></div><button class="close" type="button" data-panel-close>Close</button></div>
     <p class="panel-state">${stateChip(r)}<a class="pill secondary small-pill" href="${esc(
       contractPageHref(item.contractId),
-    )}">Open page →</a></p>`;
+    )}">Open page →</a></p>
+    ${pausedBannerHtml(item, jobs)}`;
   const { facts, fix } = panelFacts(r);
   const details =
     page === 'overview'

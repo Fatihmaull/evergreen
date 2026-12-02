@@ -291,10 +291,49 @@ export function budgetFloorStroops(rentStroops: bigint): bigint {
 }
 
 /**
- * Step D's two budget fields, prefilled. Per job: the pull on today's rent
- * plus headroom, rounded up to 0.01 XLM. Per 30 days: per job × extends,
- * capped at the cap but never under per job (the API's own rule). Undefined
- * when the pull is not a number yet.
+ * Room over the last pull in the default per-job budget (CEF, 2026-12-02). A
+ * cap with 10% headroom over a normal pull turned a few late ticks into a
+ * `budget` refusal on 1 Dec: rent grows about 6,500 stroops per 15-minute
+ * tick once the contract is below Act below. Default per job is the larger of
+ * 2× the last pull and the last pull plus this.
+ */
+export const PER_JOB_ROOM_STROOPS = 500_000n;
+
+/** max(2 × pull, pull + 500,000), rounded up to 0.01 XLM. */
+export function perJobDefaultStroops(lastPullStroops: bigint): bigint {
+  const twice = lastPullStroops * 2n;
+  const plus = lastPullStroops + PER_JOB_ROOM_STROOPS;
+  return roundUp(twice > plus ? twice : plus, BUDGET_STEP_STROOPS);
+}
+
+/**
+ * The latest real pull per contract, from `GET /jobs` (any kind): the figure
+ * the per-job default is sized from. A contract with no pull read is absent.
+ */
+export function lastPullByContract(
+  jobs: readonly {
+    readonly contractId: string;
+    readonly createdAt: string;
+    readonly steps: { readonly pull?: { readonly amountStroops?: string } };
+  }[],
+): Map<string, bigint> {
+  const out = new Map<string, { at: number; amount: bigint }>();
+  for (const j of jobs) {
+    const a = j.steps.pull?.amountStroops;
+    if (typeof a !== 'string' || !/^\d+$/.test(a)) continue;
+    const at = Date.parse(j.createdAt);
+    const seen = out.get(j.contractId);
+    if (seen === undefined || at > seen.at) out.set(j.contractId, { at, amount: BigInt(a) });
+  }
+  return new Map([...out].map(([id, v]) => [id, v.amount]));
+}
+
+/**
+ * Step D's two budget fields, prefilled. Per job: max(2 × the last pull, the
+ * last pull + 500,000), rounded up to 0.01 XLM, where the last pull is the
+ * larger of the latest real pull and today's estimate (rent + fee + margin).
+ * Per 30 days: a month of extends at today's rent plus headroom, never under
+ * per job (the API's own rule). Undefined when the pull is not a number yet.
  */
 export function defaultBudget(
   rentStroops: bigint,
@@ -307,21 +346,57 @@ export function defaultBudget(
    * the engine subtracts the spend before it lets a job run.
    */
   cadence?: { readonly gapLedgers: number; readonly spent30Stroops: bigint | undefined },
+  /** The contract's latest real pull, from `GET /jobs`. */
+  lastPullStroops?: bigint,
 ): { readonly perJobMaxStroops: bigint; readonly per30DaysMaxStroops: bigint } | undefined {
+  const estimate = pullAmountStroops({ simulatedRentStroops: rentStroops, retryMarginStroops });
   const pull = pullAmountStroops({
     simulatedRentStroops: withHeadroomStroops(rentStroops),
     retryMarginStroops,
   });
-  if (pull === undefined || capStroops === undefined) return undefined;
-  const perJob = roundUp(pull.totalStroops, BUDGET_STEP_STROOPS);
+  if (estimate === undefined || pull === undefined || capStroops === undefined) return undefined;
+  const base =
+    lastPullStroops !== undefined && lastPullStroops > estimate.totalStroops
+      ? lastPullStroops
+      : estimate.totalStroops;
+  const perJob = perJobDefaultStroops(base);
+  const perExtend = roundUp(pull.totalStroops, BUDGET_STEP_STROOPS);
+  const atLeastPerJob = (n: bigint): bigint => (n < perJob ? perJob : n);
   if (cadence !== undefined && cadence.gapLedgers > 0) {
     const month =
-      (cadence.spent30Stroops ?? 0n) + perJob * BigInt(extendsPerMonth(cadence.gapLedgers));
-    return { perJobMaxStroops: perJob, per30DaysMaxStroops: roundUp(month, BUDGET_STEP_STROOPS) };
+      (cadence.spent30Stroops ?? 0n) + perExtend * BigInt(extendsPerMonth(cadence.gapLedgers));
+    return {
+      perJobMaxStroops: perJob,
+      per30DaysMaxStroops: atLeastPerJob(roundUp(month, BUDGET_STEP_STROOPS)),
+    };
   }
-  const wanted = perJob * extendsToCover;
-  const per30 = wanted > capStroops ? capStroops : wanted;
-  return { perJobMaxStroops: perJob, per30DaysMaxStroops: per30 < perJob ? perJob : per30 };
+  const wanted = perExtend * extendsToCover;
+  return {
+    perJobMaxStroops: perJob,
+    per30DaysMaxStroops: atLeastPerJob(wanted > capStroops ? capStroops : wanted),
+  };
+}
+
+/**
+ * The line under Per job: today's estimate as its three parts, and where the
+ * default came from. Rent, fee and margin stay three figures (spec F).
+ */
+export function perJobEstimateText(
+  rentStroops: bigint,
+  retryMarginStroops: bigint | undefined,
+  lastPullStroops?: bigint,
+): string {
+  const e = pullAmountStroops({ simulatedRentStroops: rentStroops, retryMarginStroops });
+  if (e === undefined) return BUDGET_HEADROOM_TEXT;
+  const f = (n: bigint): string => formatCount(n);
+  const est = `Estimate today: rent ${f(e.rentStroops)} + fee ${f(e.feeStroops)} + margin ${f(
+    e.marginStroops,
+  )} = ${f(e.totalStroops)} stroops.`;
+  const from =
+    lastPullStroops !== undefined && lastPullStroops > e.totalStroops
+      ? `the last pull, ${f(lastPullStroops)}`
+      : 'the estimate';
+  return `${est} Suggested: 2× ${from}, or it plus ${f(PER_JOB_ROOM_STROOPS)}, whichever is larger, so a few late ticks still fit.`;
 }
 
 /**
@@ -480,6 +555,8 @@ export interface AutopilotRow {
   readonly floorStroops: bigint;
   /** The engine's net 30-day spend for this item; undefined when the API did not say. */
   readonly spent30Stroops?: bigint;
+  /** The line under Per job (`perJobEstimateText`). */
+  readonly estimateText?: string;
 }
 
 /**
@@ -510,7 +587,7 @@ export function autopilotRowsHtml(rows: readonly AutopilotRow[]): string {
             <td data-label="Contract">${name}<br /><span class="small" data-auto-result aria-live="polite"></span></td>
             <td class="mono" data-label="Act below">${esc(formatCount(r.thresholdLedgers))}</td>
             <td class="mono" data-label="Extend to">${esc(formatCount(r.extendToLedgers))}</td>
-            <td data-label="Per-job budget, XLM"><input class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="10" data-auto-per-job="${index}" aria-label="Per-job budget in XLM, ${esc(who)}" value="${esc(xlmValue(r.perJobMaxStroops))}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.perJobMaxStroops))}</span><br /><span class="small muted">${esc(BUDGET_HEADROOM_TEXT)}</span><div data-auto-low>${budgetLowHtml(r.perJobMaxStroops, r.floorStroops, index)}</div></td>
+            <td data-label="Per-job budget, XLM"><input class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="10" data-auto-per-job="${index}" aria-label="Per-job budget in XLM, ${esc(who)}" value="${esc(xlmValue(r.perJobMaxStroops))}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.perJobMaxStroops))}</span><br /><span class="small muted">${esc(r.estimateText ?? BUDGET_HEADROOM_TEXT)}</span><div data-auto-low>${budgetLowHtml(r.perJobMaxStroops, r.floorStroops, index)}</div></td>
             <td data-label="Per 30 days, XLM"><input class="mono" type="text" inputmode="decimal" autocomplete="off" spellcheck="false" size="10" data-auto-per-30="${index}" aria-label="Per 30 days in XLM, ${esc(who)}" value="${esc(xlmValue(r.per30DaysMaxStroops))}" /><br /><span class="small muted mono" data-auto-fmt>${esc(budgetFigure(r.per30DaysMaxStroops))}</span><br /><div data-auto-spent>${spentHtml(r.per30DaysMaxStroops, r.perJobMaxStroops, r.spent30Stroops, index)}</div><span class="small" data-auto-cadence>${esc(per30CoverageText(r.per30DaysMaxStroops, r.perJobMaxStroops, r.thresholdLedgers, r.extendToLedgers, r.spent30Stroops))}</span></td>
           </tr>`;
         })

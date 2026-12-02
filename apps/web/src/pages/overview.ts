@@ -59,7 +59,7 @@ mountExtendNow({
 
 const panel = mountPanel({
   rows,
-  renderList: (open) => ($('ov-list').innerHTML = listHtml(rows(), open)),
+  renderList: (open) => ($('ov-list').innerHTML = listHtml(rows(), open, { jobs })),
   panelHtml: (r) => panelHtml(r, 'overview', jobs),
   removed: (id) => {
     items = items.filter((i) => i.contractId !== id);
@@ -102,7 +102,7 @@ function renderSummary(): void {
   $('ov-next').innerHTML = nextHtml(all);
   $('ov-facts').innerHTML = factsHtml(all, allowance, new Date(), jobs);
   $('ov-activity').innerHTML = recentActivityHtml(jobs, namesOf(items));
-  $('ov-list').innerHTML = listHtml(all, openIdFromUrl());
+  $('ov-list').innerHTML = listHtml(all, openIdFromUrl(), { jobs });
   panel.render();
 }
 
