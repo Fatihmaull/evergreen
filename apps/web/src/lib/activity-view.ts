@@ -319,3 +319,22 @@ export function panelHtml(job: ApiJob, money: Money, labels: Labels): string {
     ${identity}
     <p class="note">Network fees are paid by Evergreen, not you.</p>`;
 }
+
+/**
+ * Activity with no jobs (plan v2 #18, Rakha's audit): say why, and the next
+ * step. `undefined` when the watchlist was not read: then only the plain
+ * sentence, never a guess about autopilot.
+ */
+export function noJobsHtml(
+  watch: { readonly contracts: number; readonly autopilotOn: number } | undefined,
+): string {
+  const plain = 'No jobs yet. A job appears here when autopilot extends one of your contracts.';
+  if (watch === undefined) return `${plain} <a href="/dashboard/contracts/">Contracts</a>`;
+  if (watch.contracts === 0)
+    return `No jobs yet, and nothing is watched. <a href="/dashboard/?add=1">Add a contract</a> first; autopilot runs only for watched contracts.`;
+  const n = watch.contracts;
+  const mine = `your ${formatCount(n)} ${n === 1 ? 'contract' : 'contracts'}`;
+  if (watch.autopilotOn === 0)
+    return `<span class="empty-why">No jobs yet: autopilot is off for ${mine}, so Evergreen has not run anything. Next: set an allowance, then turn autopilot on for a contract.</span> <a class="pill" href="/dashboard/allowance/">Set an allowance</a>`;
+  return `No jobs yet. Autopilot is on for ${formatCount(watch.autopilotOn)} of ${mine}. A job appears when one of them drops below its Act below. <a href="/dashboard/contracts/">Contracts</a>`;
+}

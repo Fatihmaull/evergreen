@@ -43,3 +43,23 @@ describe('what the page says', () => {
     expect(chainTimeoutNoteHtml(2)).toContain('they stay undetermined');
   });
 });
+
+import { noJobsHtml } from '../src/lib/activity-view';
+
+describe('Activity with no jobs (plan v2 #18)', () => {
+  test('🔴 autopilot off everywhere: says so, with the next step and Set an allowance', () => {
+    const html = noJobsHtml({ contracts: 1, autopilotOn: 0 });
+    expect(html).toContain('autopilot is off for your 1 contract');
+    expect(html).toContain('href="/dashboard/allowance/">Set an allowance</a>');
+    expect(noJobsHtml({ contracts: 3, autopilotOn: 0 })).toContain('your 3 contracts');
+  });
+  test('🔴 an unread watchlist never guesses about autopilot', () => {
+    const html = noJobsHtml(undefined);
+    expect(html).not.toContain('autopilot is off');
+    expect(html).toContain('No jobs yet.');
+  });
+  test('nothing watched, and some on', () => {
+    expect(noJobsHtml({ contracts: 0, autopilotOn: 0 })).toContain('Add a contract');
+    expect(noJobsHtml({ contracts: 2, autopilotOn: 1 })).toContain('on for 1 of your 2 contracts');
+  });
+});
