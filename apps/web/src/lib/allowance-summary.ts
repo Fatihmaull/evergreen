@@ -25,7 +25,7 @@ export type AllowanceSummary =
 export function allowanceNextHtml(s: AllowanceSummary, now = new Date()): string {
   const label = '<p class="label">Left to pull</p>';
   if (s.kind === 'no-wallet')
-    return `<div><p class="label">Wallet</p><p class="who">No wallet linked</p></div><button type="button" data-connect>Connect Freighter</button>`;
+    return `<div><p class="label">Wallet</p><p class="who">No wallet linked</p></div><button type="button" data-connect>Connect Varial</button>`;
   if (s.kind === 'unread')
     return `<div>${label}<p><span class="chip undetermined"><span class="shape"></span>undetermined</span></p><p class="caption">The chain did not answer for <span class="mono">${esc(short(s.wallet, 4, 4))}</span>.</p></div>`;
   if (s.kind === 'none')

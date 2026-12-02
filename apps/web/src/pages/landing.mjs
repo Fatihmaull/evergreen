@@ -9,7 +9,7 @@
  *   photo (Unsplash photo-1522071820081, Unsplash License), not a video;
  * - a logo marquee of official marks only: Stellar, Soroban and Varial
  *   (formerly Freighter) from their own sites, the rest from Simple Icons.
- *   Instawards uses the Stellar mark, as he asked;
+ *   SCF Instawards is a text tile (fatih, 2026-12-02). Every logo links out;
  * - the four kinds of entry are links into the docs;
  * - the blue card quotes three real Stellar Indonesia posts on X, verbatim;
  * - "Evergreen on X" (fatih, 2026-12-01): a wall of our own posts, two rows
@@ -25,7 +25,7 @@ const B = 'CCYGO7KQ6FCAZBZAUWAPCAX4RBDIPZK4BJR2KGKISEIGARTJPB7KLTTQ';
 const IMG = '/assets/site';
 
 export const meta = {
-  title: 'Evergreen — Soroban contract rent, configured once',
+  title: 'Evergreen · Soroban contract rent, watched and extended',
   description:
     'Soroban contract state expires on a schedule nobody is watching. Evergreen reports what expires first, what it costs, and what fails with it.',
   active: '/',
@@ -37,31 +37,46 @@ const PLUS =
 
 /** Real marks only. `text` is shown beside a square icon; wordmarks need none. */
 const LOGOS_1 = [
-  { file: 'stellar.svg', alt: 'Stellar' },
-  { file: 'soroban.svg', alt: 'Soroban' },
-  { file: 'varial.svg', alt: 'Varial, formerly Freighter' },
-  { file: 'si-stellar.svg', alt: 'Stellar Instawards', text: 'Instawards' },
-  { file: 'si-rust.svg', alt: 'Rust', text: 'Rust' },
+  { file: 'stellar.svg', alt: 'Stellar', href: 'https://stellar.org' },
+  {
+    file: 'soroban.svg',
+    alt: 'Soroban',
+    href: 'https://developers.stellar.org/docs/build/smart-contracts',
+  },
+  { file: 'varial.svg', alt: 'Varial, formerly Freighter', href: 'https://varialwallet.com' },
+  { alt: 'SCF Instawards', text: 'SCF Instawards', href: 'https://communityfund.stellar.org' },
+  { file: 'si-rust.svg', alt: 'Rust', text: 'Rust', href: 'https://rust-lang.org' },
 ];
 const LOGOS_2 = [
-  { file: 'si-github.svg', alt: 'GitHub', text: 'GitHub' },
-  { file: 'si-githubactions.svg', alt: 'GitHub Actions', text: 'GitHub Actions' },
-  { file: 'si-npm.svg', alt: 'npm', text: 'npm' },
-  { file: 'si-nodedotjs.svg', alt: 'Node.js', text: 'Node.js' },
-  { file: 'si-cloudflare.svg', alt: 'Cloudflare', text: 'Cloudflare' },
-  { file: 'si-resend.svg', alt: 'Resend', text: 'Resend' },
+  { file: 'si-github.svg', alt: 'GitHub', text: 'GitHub', href: GITHUB },
+  {
+    file: 'si-githubactions.svg',
+    alt: 'GitHub Actions',
+    text: 'GitHub Actions',
+    href: `${GITHUB}/actions`,
+  },
+  { file: 'si-npm.svg', alt: 'npm', text: 'npm', href: NPM_PACKAGE },
+  { file: 'si-nodedotjs.svg', alt: 'Node.js', text: 'Node.js', href: 'https://nodejs.org' },
+  {
+    file: 'si-cloudflare.svg',
+    alt: 'Cloudflare',
+    text: 'Cloudflare',
+    href: 'https://cloudflare.com',
+  },
+  { file: 'si-resend.svg', alt: 'Resend', text: 'Resend', href: 'https://resend.com' },
 ];
 
 function marquee(logos, reverse = false) {
-  const cells = logos
-    .map(
-      (l) =>
-        `<div class="logo" title="${l.alt}"><img ${l.text ? 'class="ic" ' : ''}src="${IMG}/${l.file}" alt="${l.alt}" />${l.text ? `<span>${l.text}</span>` : ''}</div>`,
-    )
-    .join('');
+  const cells = (hidden) =>
+    logos
+      .map(
+        (l) =>
+          `<a class="logo${l.file ? '' : ' txt'}" href="${l.href}" target="_blank" rel="noopener" title="${l.alt}"${hidden ? ' tabindex="-1"' : ''}>${l.file ? `<img ${l.text ? 'class="ic" ' : ''}src="${IMG}/${l.file}" alt="${l.alt}" />` : ''}${l.text ? `<span${l.file ? '' : ` aria-label="${l.alt}"`}>${l.text}</span>` : ''}</a>`,
+      )
+      .join('');
   // Two identical tracks make the loop seamless; the second is hidden from screen readers.
   const track = (hidden) =>
-    `<div class="track"${hidden ? ' aria-hidden="true"' : ''}>${cells}${cells}</div>`;
+    `<div class="track"${hidden ? ' aria-hidden="true"' : ''}>${cells(hidden)}${cells(true)}</div>`;
   return `<div class="mq${reverse ? ' rev' : ''}">${track(false)}${track(true)}</div>`;
 }
 
@@ -254,7 +269,7 @@ export function render(ctx) {
   const hero = `<section class="hero" data-tone="dark"><div class="c">
         <div class="hcopy"><h1>Your contract expires. You just don't know when.</h1>
           <p class="sub">Soroban state runs on a timer measured in ledgers, about five seconds each, and nothing tells you it is running out.</p>
-          <div class="cta"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a><a class="btn s" href="${NPM_PACKAGE}">Download the CLI <span aria-hidden="true">→</span></a></div>
+          <div class="cta"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a><a class="btn s" href="${NPM_PACKAGE}">Install the CLI <span aria-hidden="true">→</span></a></div>
           ${checks(['No key and no account to scan', 'Stellar testnet', 'Public on GitHub under MIT'])}
         </div>
         <div class="shot"><div class="glass"><div class="photo" style="background-image:url(${IMG}/stock-office.jpg)">
@@ -263,7 +278,7 @@ export function render(ctx) {
         </div></div></div>
       </div></section>`;
 
-  const logos = `<div class="rails"><section style="border-top:0">${marquee(LOGOS_1, true)}<div class="band">Built for <b>Stellar</b>, backed by <b>Instawards</b>.</div>${marquee(LOGOS_2)}</section>`;
+  const logos = `<div class="rails"><section style="border-top:0">${marquee(LOGOS_1, true)}<div class="band">Built for <b>Stellar</b>, funded by an <b>SCF Instawards</b> grant.</div>${marquee(LOGOS_2)}</section>`;
 
   const thesis = `<section class="stmt"><div class="c">${eyebrow('The thesis')}
           <p class="big"><span class="a">One entry.</span> Every contract built from <span class="b2">that Wasm</span>. They <span class="d">fail together</span>.</p></div>
@@ -303,8 +318,8 @@ export function render(ctx) {
     {
       img: 'blast-radius.jpg',
       title: 'Blast radius',
-      body: 'One entry. Every contract built from that Wasm. They fail together.',
-      label: 'See it on our three contracts',
+      body: 'Contracts built from one Wasm share one code entry. When it expires, they all stop.',
+      label: 'Open Blast radius',
       href: signInFirst('/dashboard/blast-radius/'),
     },
     {
@@ -328,7 +343,7 @@ export function render(ctx) {
       </section>`;
 
   const capture = `<section class="pad"><div class="c agent">
-        <div>${eyebrow('What the tool actually prints')}<h2>The honest parts are the persuasive parts</h2>
+        <div>${eyebrow('What the tool actually prints')}<h2>What a real scan reports, and what it cannot tell</h2>
           <p class="lede">A real scan of guinea-pig A. It reports what it read, says that a single-contract scan cannot settle whether the code entry is shared, and says that storage it was not given keys for is unread.</p>
           <p class="prov">${ctx.capture.provenance}</p></div>
         <div class="r"><div class="term" tabindex="0" role="region" aria-label="Scan output">${esc(ctx.capture.text)}</div></div>
@@ -421,7 +436,7 @@ export function render(ctx) {
 
   const closing = `<section class="ctab"><h2>Ready to see what expires first in your Soroban contracts?</h2>
         <p class="lede">Open the dashboard, run the CLI against any contract, or read the evidence we recorded doing it. Stellar testnet. You need no key and no account to scan; an account is optional, and <a href="/docs/account/">what it does today</a> is written down.</p>
-        <div class="cmd"><span>$ <code>${esc(command)}</code></span><button type="button" data-copy="${esc(command)}" hidden>Copy</button></div>
+        <!--email_off--><div class="cmd"><span>$ <code>${esc(command)}</code></span><button type="button" data-copy="${esc(command)}" hidden>Copy</button></div><!--/email_off-->
         <div class="row"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a><a class="btn s" href="${GITHUB}">View on GitHub</a></div>
       </section></div>`;
 

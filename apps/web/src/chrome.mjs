@@ -95,7 +95,7 @@ function statusBar(cadence) {
   return `<div class="statusbar">
       <span class="status-item"><span class="dot"></span>Soroban testnet</span>
       <span class="status-item">ledger <span class="mono" id="live-ledger" data-live-ledger>reading…</span></span>
-      <span class="status-item dim">ledger close ${cadence.value} <span class="dim">· measured, not assumed</span></span>
+      <span class="status-item dim" title="Measured: ${cadence.value}">Ledger close ≈ 5 s</span>
     </div>`;
 }
 
@@ -135,7 +135,7 @@ export function shell({
     <meta name="description" content="${description}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400&family=Newsreader:opsz,wght@6..72,400&family=Space+Mono&display=swap" />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400&family=Space+Mono&display=swap" />
     <link rel="stylesheet" href="/assets/styles.css" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />

@@ -98,7 +98,7 @@ export function bigChartHtml(
         : esc(r.why ?? 'Its expiry could not be established, so there is nothing to draw.');
     return `<div class="chart-top"><div>${head}<p>${stateChip(r)}</p></div></div><p class="note">${why}</p>`;
   }
-  const W = 1100;
+  const W = 1120;
   const H = 340;
   const L = 64;
   const R = 968;
