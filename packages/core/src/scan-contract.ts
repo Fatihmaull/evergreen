@@ -352,6 +352,11 @@ export async function scanContracts(
     const consumers = instances.get(instance)!.contracts;
     if (executable.type === 'contractExecutableWasm') {
       for (const id of consumers) expectEntry(data, codeKey(executable.wasmHash.value), 'code', id);
+    } else if (executable.type === 'contractExecutableStellarAsset') {
+      // A Stellar Asset Contract (native XLM or any classic asset) runs built-in
+      // host code: there is no ContractCode entry to read, and none can expire.
+      // Its instance entry is real and has a TTL, so the instance (and any data
+      // keys supplied) is the whole footprint. Not an issue: nothing is unknown.
     } else {
       issue(
         'unsupported-executable',

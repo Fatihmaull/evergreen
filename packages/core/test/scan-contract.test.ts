@@ -168,7 +168,7 @@ describe('scanContract — recorded four-entry scan', () => {
     },
   );
 
-  it('reports non-Wasm executable without inventing code, and retains instance/data', async () => {
+  it('🔴 a Stellar Asset Contract is instance-only: no code entry expected, no issue', async () => {
     const original = xdr.LedgerEntryData.fromXDR(recorded[0]!.entryXdr, 'base64');
     if (original.type !== 'contractData') throw new Error('fixture');
     const changed = xdr.LedgerEntryData.contractData(
@@ -186,8 +186,11 @@ describe('scanContract — recorded four-entry scan', () => {
       i === 0 ? { ...e, entryXdr: changed.toXDR('base64') } : e,
     );
     const result = await scanContract(reader(rows), { id: A }, DATA_KEYS);
+    // Instance + the two supplied data keys; the Wasm fixture's code entry is never asked for.
     expect(Object.keys(result.entries)).toHaveLength(3);
-    expect(result.issues[0]?.kind).toBe('unsupported-executable');
+    expect(result.entries[CODE]).toBeUndefined();
+    expect(result.issues.filter((i) => i.kind === 'unsupported-executable')).toEqual([]);
+    expect(result.issues.filter((i) => i.kind === 'entry-not-found')).toEqual([]);
   });
 });
 
