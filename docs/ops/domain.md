@@ -12,7 +12,7 @@ On 2026-11-30 Fatih bought `useevergreen.dev` and made it the production domain.
 | `evergreen-stellar.pages.dev` | 301 to `useevergreen.dev` (GET/HEAD pages only) | `/api/*` is not redirected, so old tabs, links and the CLI keep working. |
 | `preview.evergreen-stellar.pages.dev` | 301 to `preview.useevergreen.dev` (GET/HEAD pages only) | Same rule as above. |
 | `<branch>.evergreen-stellar.pages.dev` | unchanged | Branch previews, from [`pages-branch-preview.yml`](../../.github/workflows/pages-branch-preview.yml). |
-| `mail.useevergreen.dev` | Resend sending domain, region `ap-northeast-1`, verified 2026-11-30 | `EMAIL_FROM` is `alerts@mail.useevergreen.dev` on both API environments; preview carries the display name `Evergreen <alerts@mail.useevergreen.dev>` since 2026-12-02, production follows. DMARC: `_dmarc.useevergreen.dev` TXT `v=DMARC1; p=none` (2026-12-02, domain-setup run 46921967070), reports via Cloudflare DMARC Management. The old domain `mail.evergreenstellar.biz.id` stays verified in Resend as a fallback. |
+| `mail.useevergreen.dev` | Resend sending domain, region `ap-northeast-1`, verified 2026-11-30 | `EMAIL_FROM` is `alerts@mail.useevergreen.dev` on both API environments; both carry the display name `Evergreen <alerts@mail.useevergreen.dev>` since 2026-12-02 (a preview sign-in email landed in a Gmail inbox with SPF, DKIM and DMARC pass). DMARC: `_dmarc.useevergreen.dev` TXT `v=DMARC1; p=none` (2026-12-02, domain-setup run 46921967070), reports via Cloudflare DMARC Management. The old domain `mail.evergreenstellar.biz.id` stays verified in Resend as a fallback. |
 
 ## Configuration
 
@@ -39,3 +39,7 @@ On 2026-11-30 Fatih bought `useevergreen.dev` and made it the production domain.
    Resend reported the domain verified a few minutes later.
 4. The preview API was deployed from #707. Fatih signed in by email on `preview.useevergreen.dev`: the code came from `alerts@mail.useevergreen.dev` and the session worked.
 5. #707 was merged (`991c88b`). `GET /api/v1/health` returned that commit on `useevergreen.dev`, `preview.useevergreen.dev` and `evergreen-stellar.pages.dev`.
+
+## Keep Bot Fight Mode off (2026-12-02)
+
+From about 16:36 UTC on 2026-12-02, the production deploy's smoke step (`api-deploy.yml`, a GitHub runner calling `https://useevergreen.dev/api/v1/health`) got a Cloudflare `403 text/html`. Requests from elsewhere got `200`. The cause was Bot Fight Mode on the `useevergreen.dev` zone, which blocks datacenter traffic such as GitHub Actions runners. Users in browsers were not affected. On the Free plan a WAF skip rule cannot exempt a path from it. Fatih turned it off on 2026-12-03, and the re-run smoke passed (`200`, commit `349b2db`). Keep it off: it would also block CLI users who call the API from CI or servers.
