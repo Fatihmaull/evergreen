@@ -140,8 +140,9 @@ export function render(ctx) {
     body: `<p>
               Soroban keeps a contract's compiled code in a ledger entry of its own, and every
               contract deployed from that same code points at that one entry. So a contract's own
-              state can be healthy until December while the code it runs expires in October — and
-              without its code a contract cannot execute at all.
+              state can be healthy until December while the code it runs expires in October — and an
+              archived code entry stops every contract built from it until something pays to
+              restore it.
             </p>
             <p>
               The real expiry is therefore the earliest entry, which is rarely the obvious one, and
@@ -247,8 +248,9 @@ export function render(ctx) {
             <div>
               <p class="how-name">Watch</p>
               <p>
-                A scheduled job re-reads the entries you configure and alerts before they cross the
-                thresholds: seven days for a warning, one day to act.
+                Each entry you <a href="/docs/engine/config/">configure</a> is read against two thresholds: seven days for a warning,
+                one day to act. Email alerts for those thresholds are written but not
+                switched on yet.
               </p>
             </div>
             <div>
@@ -283,7 +285,8 @@ export function render(ctx) {
           <h2>Ready to see what expires first in your Soroban contracts?</h2>
           <p class="lead">
             Open the dashboard, run the CLI against any contract, or read the evidence we recorded
-            doing it. Stellar testnet. You need no key and no account to scan.
+            doing it. Stellar testnet. You need no key and no account to scan; an account is optional, and
+            <a href="/docs/account/">what it does today</a> is written down.
           </p>
           <div class="command">
             <span class="command-prompt" aria-hidden="true">$</span>

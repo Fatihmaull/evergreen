@@ -21,6 +21,21 @@ export const NAV = [
       { href: '/dashboard/decay/', label: 'TTL decay' },
     ],
   },
+  /**
+   * The signed-in surface (PH2-E3-02). The link is always shown; the page
+   * itself says when this browser has no session, rather than the nav hiding
+   * it and the reader never learning the watchlist exists.
+   */
+  {
+    section: 'Your account',
+    items: [
+      { href: '/dashboard/watchlist/', label: 'Watchlist' },
+      // After Watchlist, per the alert preferences spec (components.md §5).
+      { href: '/dashboard/alerts/', label: 'Alerts' },
+      { href: '/login/', label: 'Sign in' },
+      { href: '/allowance/', label: 'Allowance' },
+    ],
+  },
   {
     section: 'Our own record',
     items: [
@@ -95,6 +110,10 @@ export function shell({
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400&family=Newsreader:opsz,wght@6..72,400&family=Space+Mono&display=swap" />
     <link rel="stylesheet" href="/assets/styles.css" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
   </head>
   <body class="app">
     <a class="skip" href="#main">Skip to content</a>

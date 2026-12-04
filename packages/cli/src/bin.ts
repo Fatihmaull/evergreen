@@ -4,6 +4,7 @@ import console from 'node:console';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { createRequire } from 'node:module';
 import { rpc } from '@stellar/stellar-sdk';
 import {
   connectNetwork,
@@ -28,9 +29,10 @@ import { takeNetworkFlag } from './network-args.js';
 import type { NetworkChoice } from '@evergreen-stellar/core';
 import { EXIT_ERROR } from './scan.js';
 import {
-  dismissSupportTip,
-  parseSupportTipState,
-  supportTip,
+  dismissTip,
+  supportTipText,
+  tipHatch,
+  TIP_DISMISS_USAGE,
   type SupportTipState,
 } from './support-tip.js';
 
@@ -46,22 +48,16 @@ async function writeTipState(state: SupportTipState): Promise<void> {
   await writeFile(SUPPORT_TIP_STATE, `${JSON.stringify(state)}\n`, 'utf8');
 }
 
-/** Best effort: a tip must never change a command's output or exit code. */
-async function maybeShowSupportTip(args: readonly string[]): Promise<void> {
+/**
+ * The installed version, from the package.json shipped beside dist/ (npm always packs it).
+ * Read, never typed, so `--version` cannot drift from what was published.
+ */
+function installedVersion(): string | undefined {
   try {
-    const raw = await readFile(SUPPORT_TIP_STATE, 'utf8').catch(() => undefined);
-    const decision = supportTip({
-      args,
-      stderrIsTTY: process.stderr.isTTY === true,
-      env: process.env,
-      now: new Date(),
-      state: parseSupportTipState(raw),
-    });
-    if (decision.text === undefined) return;
-    console.error(decision.text);
-    if (decision.nextState !== undefined) await writeTipState(decision.nextState);
+    const pkg = createRequire(import.meta.url)('../package.json') as { version?: unknown };
+    return typeof pkg.version === 'string' ? pkg.version : undefined;
   } catch {
-    // Ignored on purpose.
+    return undefined;
   }
 }
 
@@ -90,22 +86,29 @@ async function main(): Promise<number> {
   // evidence stay clean, and NO_COLOR is honoured (no-color.org). The health
   // WORD prints either way — colour is never the only carrier of the state.
   const color = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
-  if (args[0] === 'tip') {
-    if (args.length === 2 && args[1] === '--dismiss') {
-      await writeTipState(dismissSupportTip(new Date()));
-      console.error('The Support Evergreen tip is hidden until next month.');
-      return 0;
-    }
-    console.error('usage: evergreen tip --dismiss');
+  const version = installedVersion();
+  // Not a listed command. Exact dismiss hatch only; see tipHatch.
+  const hatch = tipHatch(args);
+  if (hatch === 'usage') {
+    console.error(TIP_DISMISS_USAGE);
     return EXIT_ERROR;
   }
+  if (hatch === 'dismiss') {
+    const dismissed = await dismissTip(new Date(), writeTipState, SUPPORT_TIP_STATE);
+    console.error(dismissed.stderr);
+    return dismissed.exitCode;
+  }
   const output = await runCli(args, {
+    ...(version === undefined ? {} : { version }),
     extend: {
       ...(process.env.EVERGREEN_SOURCE_ACCOUNT
         ? { sourceAccount: process.env.EVERGREEN_SOURCE_ACCOUNT }
         : {}),
       readKeysFile: (path) => readFile(path, 'utf8'),
       preview: (text) => console.error(text),
+      // The name alone, with resolveNetwork's precedence (an empty value counts
+      // as unset), so extend can refuse mainnet without a mainnet RPC (PH2-E1-04).
+      network: () => networkFlag || process.env.EVERGREEN_NETWORK || 'testnet',
       // Writes stay testnet-only whatever --network says (hard rule 1):
       // runExtension compares the RPC against testnet and refuses anything else.
       run: (request, preview) => runExtension(network().rpcUrl, request, preview),
@@ -126,7 +129,22 @@ async function main(): Promise<number> {
   });
   if (output.stdout) console.log(output.stdout);
   if (output.stderr) console.error(output.stderr);
-  await maybeShowSupportTip(args);
+  // After the command's own output. Stderr only, and only when the command exited 0.
+  // A write failure is swallowed inside supportTipText, so it cannot change this exit code.
+  const tip = await supportTipText(
+    {
+      args,
+      stderrIsTTY: process.stderr.isTTY === true,
+      env: process.env,
+      now: new Date(),
+      exitCode: output.exitCode,
+    },
+    {
+      readState: () => readFile(SUPPORT_TIP_STATE, 'utf8'),
+      writeState: writeTipState,
+    },
+  );
+  if (tip !== undefined) console.error(tip);
   return output.exitCode;
 }
 

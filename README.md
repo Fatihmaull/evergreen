@@ -14,7 +14,7 @@ Soroban ledger entries expire. An entry is still live on its final ledger — re
 | **Auto-Bump Engine** | A scheduled worker that submits `extendTTL` before expiry. You self-host it and fund its hot payer account; the normal engine path restricts operations and fees, but the raw v1 key is not cryptographically scoped. Email alerts on every bump. |
 | **Dashboard + `evergreen-check`** | A public view — scan any contract's TTL health, no wallet or signup — plus a GitHub Action that fails CI when a contract's TTL gets dangerously low. |
 
-**Try it without installing anything: [evergreen-stellar.pages.dev/dashboard/](https://evergreen-stellar.pages.dev/dashboard/)** — paste any testnet contract ID. No wallet, no signup, no account.
+**Try it without installing anything: [useevergreen.dev/dashboard/](https://useevergreen.dev/dashboard/)** — paste any testnet contract ID. No wallet, no signup, no account.
 
 **Or watch it work: [the 4-minute demo](https://youtu.be/MIv26uSiOAQ)** — scan, shared-entry blast radius, an unattended save, the refusal that protected a proof, dashboard and CI check.
 
@@ -101,8 +101,9 @@ Cost to extend 2 entries by 518,400 more ledgers
 ```
 
 Priced by simulating the real operation against live network config, not by a
-local formula. It is an estimate: rent varies with network state, and we have
-measured ~18% between days.
+local formula. It is an estimate: rent varies with network state. On our own contract we
+measured simulated rent of 0.13496–0.13855 stroops per ledger on 10 September
+2026, against 0.11768 for a real extension priced on 9 September.
 
 ### The thing most people do not know they have
 
@@ -216,6 +217,8 @@ This repo is built with heavy agent assistance, so context lives in files rather
 ## Scope boundaries (v1)
 
 Testnet only. No mainnet auto-bump, no hosted billing, no rent subsidy, no multi-sig custody, no non-Soroban chains, no audit tooling. The engine is self-hosted by you; we do not run infrastructure on anyone's behalf. Those are deliberate non-goals for this grant — see [`docs/PRD.md`](docs/PRD.md) §3.
+
+**Phase 2 (testnet).** The hosted pieces now store email accounts, the wallet addresses linked to them, and watchlists on testnet. What the sign-in, the wallet link and the watchlist do today: [Account and watchlist](https://useevergreen.dev/docs/account/).
 
 ## Team
 

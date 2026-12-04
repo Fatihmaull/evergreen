@@ -23,7 +23,7 @@ Evergreen becomes a product people use. Success is real adoption (Q4), starting 
 
 ## Definitions of Done
 
-**Official, Fatih, 2026-10-20; refined the same day.** Two gates. The thresholds are written as Fatih set them. The first version's measurability note found five gaps, and Fatih closed them: P1 defined, the failure-mode list assigned, the refund wording, the testnet-reset rule, and the cold reader. The note below keeps what is still open.
+**Official, Fatih, 2026-10-20; refined the same day; DoD-2 shortened 2026-11-02.** Two gates. The thresholds are written as Fatih set them. The first version's measurability note found five gaps, and Fatih closed them: P1 defined, the failure-mode list assigned, the refund wording, the testnet-reset rule, and the cold reader. The note below keeps what is still open.
 
 **P0** = loss of funds, failed protection, or a false health state shown to a user.
 
@@ -42,17 +42,31 @@ Met when:
 
 ### DoD-2 — Stable (testnet, post-beta)
 
-Measured over 30 consecutive days after DoD-1. **A testnet reset during the 30 days restarts the window.**
+**Shortened by Fatih, 2026-11-02,** so DoD-2 fits inside one 30-day SOW 2 sprint. It replaces "measured over 30 consecutive days after DoD-1; a testnet reset restarts the window".
+
+**The window.** 14 days, starting at the first real autopilot extend: a job that pulls from a user's allowance and lands an `extendTTL` on testnet. It does not wait for the rest of DoD-1, so recruiting users runs alongside it. **A testnet reset excludes the affected days from the count** instead of restarting the window; the window ends once 14 unaffected days are counted.
+
+**Window start, decided by Fatih on 2026-11-24:** the window started at **2026-11-23 13:30 UTC (20:30 WIB)**, the first real autopilot extend on preview testnet (job `15f87fd6-2860-42cd-89ae-427d2bf68962`, autopilot window 32685: one allowance pull, `extendTTL` landed, margin refunded, fee ledger balanced). It ends around **2026-12-07**, later by one day for each day excluded by a testnet reset.
+
+**Where it is measured: preview.** DoD-2's metrics are read from the preview environment (testnet, `HOSTED_MODE=live`), not production, which stays dry-run until DoD-2. From the window start, **every preview job counts**: each job that fails, is refunded, is subsidised (`fee_ledger_job_subsidy`), or leaves the float above its cap counts against the window. There is no allow-list of test or guinea-pig jobs.
+
+Measured over the window:
 - zero missed protections (no watched entry archived while its allowance was valid and funded);
 - ≥99% of autopilot jobs succeed and 100% of pulls whose extend finally failed are refunded from the engine pool;
 - zero subsidy (the fee ledger shows the engine never paid a user's rent, and reconciliation has no unexplained differences);
-- the worst scheduler gap is measured, dated, and below the 17,280-ledger act threshold;
-- no open P0/P1, every incident has a postmortem;
+- the float never exceeded its cap.
+
+Met at any time, before or during the window, even before DoD-1:
+- the scheduler gap is measured and dated, and **4 × the worst observed gap, in ledgers, is below the lowest act threshold in use** (Fatih, 2026-10-28; this is core's own rule that a threshold needs four scheduler runs of margin, `MIN_ACTION_RUNS_IN_WINDOW`, and it replaces "below the 17,280-ledger act threshold", which would have passed a gap of 17,000 ledgers);
 - every failure mode on `PH2-E4-05`'s failure-mode list is shown to alert both user and operator, and a Neon backup restore has been exercised;
-- engine and treasury keys are separate and the float never exceeded its cap;
+- engine and treasury keys are separate;
 - a cold reader can onboard from the docs alone (`B-D31-03`). The cold reader is an external beta user.
 
-**Mainnet launch (`PH2-E5-02`..`PH2-E5-04`) comes only after DoD-2.** `PH2-E5-02`'s core criterion is "DoD-2 met".
+Checked when the window closes:
+- DoD-1 is met;
+- no open P0/P1, every incident has a postmortem.
+
+**Mainnet launch (`PH2-E5-02`..`PH2-E5-04`) comes only after DoD-2, and no immutable contract goes to mainnet before a written router audit** (a precondition of `PH2-E5-02`; Fatih, 2026-10-26, #414). `PH2-E5-02`'s core criterion is "DoD-2 met".
 
 ### Measurability: what these need that nothing yet provides
 
@@ -62,17 +76,20 @@ Checked against `origin/main` on 2026-10-20. Most thresholds are measurable from
 - **P1 is defined** (above), and the `P0` and `P1` labels exist with the definitions in their descriptions.
 - **The failure-mode list is a deliverable of `PH2-E4-05`.** "Every failure mode" means every mode on that list.
 - **The refund threshold now counts pulls whose extend finally failed.** That matches §3.3 step 5 and §4.3. A failed pull moves no XLM, so the first wording was vacuous.
-- **A testnet reset restarts the 30-day window.**
+- ~~**A testnet reset restarts the 30-day window.**~~ *Replaced 2026-11-02: the window is 14 days and a reset excludes the affected days (DoD-2 above).*
 - **The cold reader is an external beta user.** `B-D31-03`'s own row says Fatih no longer qualifies.
+- **The scheduler check is against the lowest threshold in use**, with four runs of margin (Fatih, 2026-10-28). It replaces "below the 17,280-ledger act threshold", and the gap is measured in ledgers from the scheduler heartbeat (`docs/PH2-E4-04-SCHEDULER-DESIGN.md` §4).
 
 **Still open:**
 1. **"Run ≥1 extend (manual) recorded in the fee ledger" is measurable only for allowance users.** Their one-click extend is an engine job, so reconcile writes the ledger (§3.3 step 4). A user without an allowance extends through `PH2-E4-07`'s router contract, a transaction they sign themselves. No card says that transaction reaches the fee ledger. If the router is not viable, dashboard extend requires an allowance (§3.3), and the gap closes by itself.
-2. **"Below the 17,280-ledger act threshold" assumes one threshold.** 17,280 is the CLI's default (`packages/cli/src/command.ts`, `--threshold`). The engine's action threshold is configurable (`bumpWhenRemainingLedgersBelow`, `packages/core/src/config.ts`), and the hosted engine's is not decided yet (`PH2-E4-01`). If users can lower it, the worst gap has to clear the lowest one in use.
+2. ~~**"Below the 17,280-ledger act threshold" assumes one threshold.**~~ *Resolved 2026-10-28, above.*  Kept for the record: 17,280 is the CLI's default (`packages/cli/src/command.ts`, `--threshold`). The engine's action threshold is configurable (`bumpWhenRemainingLedgersBelow`, `packages/core/src/config.ts`), and the hosted engine's is not decided yet (`PH2-E4-01`). If users can lower it, the worst gap has to clear the lowest one in use.
 
 Measurable with records still to be built:
 - *zero missed protections*: §3.3's pre-flight reads the allowance and the user's balance before every job. It is measurable only for entries the scan can see (instance, code, and declared data keys).
-- *≥99% of autopilot jobs succeed*: below 100 jobs in the window, 99% means zero failures. Whether a clean pre-flight abort (a user's empty balance, alerted) counts as a failure is not defined.
+- *≥99% of autopilot jobs succeed*: below 100 jobs in the window, 99% means zero failures. **Decided by Fatih, 2026-12-02:** a job refused at pre-flight for a user-side reason (`budget`, `allowance-short`, `balance-short`) is **not** a failure. It moved no XLM, and only the user can fix it. These refusals are reported separately as "refused by the user's limits", counted by episode. Engine-side refusals (`simulation-failed`, `margin-unset`) and failed or refunded jobs still count. The user must be alerted for these refusals before the window closes. Evidence: `docs/evidence/2026-12-02-canz-preflight-refusals/`.
 - *the float never exceeded its cap*: needs the cap recorded as a number (`PH2-E4-03`), and the engine account's balance recorded continuously or reconstructed from its history.
+  - **Cap, PROVISIONAL (Fatih, 2026-11-27, #689; revisit after the window closes, about 2026-12-07, from its 14 days of data):** cap = refund headroom (the pulls in flight, jobs still `pulled`) + `SWEEP_BUFFER_STROOPS` = **20,000,000 stroops (2 XLM)**. The buffer is 1 XLM for the engine account's minimum balance (two base reserves) plus 1 XLM of operating fees: the preview network fee per job is 10,464 stroops (pull 9,032 + extend 1,332 + refund 100, every job since #661), so 1 XLM covers about 95 jobs. Set on the preview scheduler only; `SWEEP_MODE` stays dry-run, so nothing is swept.
+  - **What "float" means in the window.** The preview engine was seeded by friendbot, and that seed is the operator's money, not users'. Its raw balance therefore sits far above any cap and says nothing about user money. The window measures the **hosted float** from the fee ledger instead: pulls in flight + Σ `evergreen-fee` − Σ `network-fee` over every job since the window start. With nothing swept, the in-flight term cancels and the check is **Σ `evergreen-fee` − Σ `network-fee` ≤ 20,000,000** at the window close (it only grows, so the close is its maximum). Job `15f87fd6`'s extend `network-fee` row predates #661 and includes its rent (9,883,312); its true network fee is 10,464, and the check uses that. At 2026-11-27 15:00 UTC: 8 jobs, retained 288,955 stroops (0.029 XLM), under the cap.
 - *zero subsidy*: from the fee ledger plus each transaction's charged fee. ADR-007's `[to verify]` on resource-fee refunds changes what reconcile records, not whether it is measurable.
 
 ---
@@ -89,7 +106,7 @@ Measurable with records still to be built:
 | Q6 | Lighter process. Keep mutation proof on write paths and `origin/main` verification. | Gate inventory needs sign-off |
 | Q7 | Docs hygiene now. | — |
 | Q8 | **Allowance, not custody** (spike #297: viable with four limits). | Re-sign about every 180 days; per-contract caps are off-chain |
-| Q9 | Fee is a percentage per transaction. The percentage is set from mainnet data. | — |
+| Q9 | Fee is a percentage per transaction. The percentage is set from mainnet data. **Amended 2026-10-27 (Fatih, #414):** a percentage **with a per-action minimum of 25,000 stroops**, because a pure percentage subsidises small jobs. **Set the same day, PROVISIONALLY: 2% of the rent actually charged, `fee = max(2% × charged rent, 25,000 stroops)`.** Re-measured with real transactions in `PH2-E5-02`; not final until Fatih confirms it there. See §3.3 and `PH2-E5-03` | A fee below the fixed cost of an action is a subsidy (ADR-007) |
 | Q10 | Open-core: CLI and self-hosted engine are MIT; hosted is paid. | — |
 | Q11 | One revenue destination, no profit split; all of it funds development. | — |
 | Q12 | Cloudflare: Free, then Workers Paid if PH2-E2-01 measures the engine over the free limits. Render was evaluated and rejected (§3.2). | At most about $5/month, on one platform |
@@ -111,7 +128,7 @@ Measurable with records still to be built:
 **ADR changes (card PH2-E0-05):**
 - ADR-004 is superseded by a new ADR covering allowance funding and the fee. The invariant *Apex never subsidises rent* survives.
 - ADR-002 is amended: the capped property is achieved at the token layer (#297); the no-go stands.
-- ADR-003 is amended: Cloudflare + Neon.
+- ADR-003 is amended: Cloudflare + Neon. *(2026-10-22: one shared Cloudflare account, superseding the project-owned one from #299; see #310 and ADR-003's update log. Reviewed again at PH2-E5-02.)*
 - New ADR for authentication (§3.1).
 
 ---
@@ -141,6 +158,8 @@ These are recommendations for the ADRs to record. Facts marked **[verified]** we
 **Sessions.**
 - Server-side session rows in Neon, referenced by an `httpOnly; Secure; SameSite=Lax` cookie.
 - Short-lived and rotated. CSRF protection on state-changing routes. Logout invalidates server-side.
+
+**Account deletion is a soft delete** (Fatih, 2026-10-22, from Rakha's review of `PH2-E2-02`). The account is deactivated: the email and personal data stay in the database. So the custody statement (`PH2-E4-06`) and all public copy say accounts are **"deactivated and can be reactivated by email", never "deleted"**. Observation and allowance history are kept forever until the DoD-2 evidence is gathered. Signing in again with the same email **reactivates the old account** (one email never has two accounts), but never re-enables autopilot or allowance use by itself: the user re-signs with their wallet first, because an email session never authorises XLM movement (ADR-008). All of this is recorded in `docs/API.md` §10.
 
 **Recovery.** Email recovers the account, never funds. Funds were never ours to recover, which is the point of Q8.
 
@@ -203,8 +222,17 @@ An autopilot users pay for cannot run on a host that sleeps, and keeping it awak
    - **Router fees skip this step** (ADR-009, Fatih 2026-10-22): the router pays its fee straight to the treasury address. Spike `PH2-E4-07`: instance 5,443,860 → 6,322,913, code 5,443,859 → 6,322,913, persistent unchanged at 5,443,867; instance + code = 99.21% of simulated rent; fee 0.1 XLM; user paid ~6.1 XLM rent (tx `3c112235…de24a`).
    - **Wording rule:** for a user without an allowance, no UI or custody copy (`PH2-E4-06`) may call a contract "fully safe"; the router does not extend persistent data.
 
+**The fee (PROVISIONAL, `PH2-E5-03`; Fatih, 2026-10-27, #414):** `fee = max(2% × charged rent, 25,000 stroops)` per hosted action. A hosted action is one job (one pull), not one entry.
+- **Provisional.** It is used now for the allowance-cap estimate (`PH2-E3-05`) and for the hosted-tier copy (`PH2-BL-05`), once `claims-and-copy.md` allows a fee number. It is re-measured with real transactions in `PH2-E5-02`, after the router audit, and `PH2-E5-03` stays open until Fatih confirms the value is final.
+- **One home in code:** `PROVISIONAL_HOSTED_FEE` and `hostedFeeStroops()` in `packages/core/src/fee.ts`: integer stroops, the percentage as basis points (200), the minimum 25,000. The engine, reconcile and the cap estimate all call it; none carries its own number.
+- **Why a minimum:** a hosted action's network fees are about 18,400 stroops (about 24,500 with one failed retry), simulated on mainnet. The minimum is what keeps DoD-2's zero subsidy, and it binds only below 0.125 XLM of rent.
+- **Rounding** is up, so rounding never goes against Evergreen (at most one stroop; confirmed by Fatih, 2026-10-28).
+- **The router path** (one signature, no allowance) charges **2% of rent with no minimum** (Fatih, 2026-10-28, #414). The minimum exists to cover the engine's network costs, and on that path the user pays them as the transaction's source. It replaces the fixed 0.1 XLM used on testnet. In code: `PROVISIONAL_ROUTER_FEE` and `routerFeeStroops()` in the same file, **reading the percentage from `PROVISIONAL_HOSTED_FEE`**, so there is no second literal. On-chain it stays voluntary (ADR-009 §3): the dashboard sets it, the contract doesn't enforce it.
+- **Network fees are evidence, never billed** (Fatih, 2026-10-28). The user pays rent plus the Evergreen fee, and the fee covers the engine's network costs. Zero subsidy per job is `evergreen-fee` ≥ the sum of `network-fee` rows (`docs/API.md` §7).
+- **If the pull succeeds and the extend finally fails, the user is refunded in full, fee included** (Fatih, 2026-10-28). Evergreen absorbs its network cost (about 8,000 to 12,400 stroops) as operating cost; that is not a rent subsidy. A per-user failure-rate signal is part of `PH2-E4-05`'s failure-mode list.
+
 **Sizing the user's cap:**
-- Shown to the user as: estimated rent for the watched contracts × chosen horizon × (1 + fee) × a safety margin.
+- Shown to the user as: estimated rent for the watched contracts × chosen horizon, plus the fee on that rent (`hostedFeeStroops`, not a bare percentage, because of the minimum), × a safety margin. An item whose per-job budget is below the minimum plus its rent can never run, so the screen shows the minimum.
 - The margin exists because the CLI already measured rent varying about 18% between days.
 - The UI must say plainly that a new approve **replaces** the cap rather than adding to it.
 
@@ -216,7 +244,7 @@ An autopilot users pay for cannot run on a host that sleeps, and keeping it awak
 
 **Manual extend with a fee (§4.2):**
 - **Allowance users: one click, zero wallet prompts.** "Extend now" is just an on-demand engine job, running the same flow as above.
-  - **It has a daily limit per user, and every one-click extend sends the user an email notice** (Rakha's proposal on #299, accepted 2026-10-15). A one-click money path with no ceiling and no receipt is the shape an account takeover would use.
+  - **It has a daily limit per (user, contract)** (3 per rolling 24 hours; only a job that pulled funds counts; amended 2026-10-22 from "per user" to per contract, then 2026-10-23 to per (user, contract), Fatih's decisions recorded in `docs/API.md` §7 and §10) **and every one-click extend sends the user an email notice** (Rakha's proposal on #299, accepted 2026-10-15). A one-click money path with no ceiling and no receipt is the shape an account takeover would use.
 - **Users without an allowance:** card PH2-E4-07 researches an Evergreen **router contract** that takes the fee and extends in **one invocation, one signature**.
   - **[to verify]**: whether a contract can extend another contract's instance and code (believed yes), and whether it can extend another contract's *persistent data* (believed no).
   - If it can cover only instance and code, say so and measure how much of a typical contract's rent that is. In #296, the code entry was 99% of the bill.
@@ -316,7 +344,7 @@ PH2-E0-03 contents:
 | PH2-E2-03 | Neon schema: users, sessions, wallets, watchlist, allowances, jobs, fee ledger | CER | M | PH2-E2-02 |
 | PH2-E2-04 | Auth (§3.1): passwordless email plus SEP-10-style wallet linking, sessions | CEF | L | PH2-E2-03 |
 | PH2-E2-05 | Watchlist API (Q14) | CER | M | PH2-E2-04 |
-| PH2-E2-06 | Per-user alerts via Resend | CER | M | PH2-E2-05 |
+| PH2-E2-06 | Per-user alerts via Resend. *Moved CER → CEF 2026-10-26 (Fatih's offer, accepted by Rakha on #385); Rakha reviews* | CEF | M | PH2-E2-05 |
 
 ### E3 — Dashboard usable by anyone
 
@@ -336,10 +364,10 @@ PH2-E0-03 contents:
 | Card | What | Owner | Wt | Depends on |
 |---|---|---|---|---|
 | PH2-E4-01 | Multi-tenant engine (N contracts × M payers); per-contract budgets in the DB | CER | L | PH2-E2-03 |
-| PH2-E4-02 | The §3.3 flow: pre-flight, idempotent pull, extend, reconcile, refund from pool. On-demand "Extend now" jobs are capped by a **daily limit** per user and send an **email notice** | CER | L | PH2-E4-01 |
+| PH2-E4-02 | The §3.3 flow: pre-flight, idempotent pull, extend, reconcile, refund from pool. **A pull whose extend finally fails is refunded in full, fee included** (Fatih, 2026-10-28). On-demand "Extend now" jobs are capped by a **daily limit** per (user, contract) and send an **email notice** | CER | L | PH2-E4-01 |
 | PH2-E4-03 | Key separation: float limit, refund headroom, sweep to treasury. Testnet treasury key in F's OS secure store (#299); mainnet treasury key generated offline before PH2-E5-02 | CER + F | M | PH2-E4-02 |
-| PH2-E4-04 | Scheduler: Workers cron with enqueue fan-out, or per PH2-E2-01's verdict | CER | M | PH2-E2-01, PH2-E4-02 |
-| PH2-E4-05 | Operator monitoring: failed pulls or extends, float low, allowance expiries. **Deliverable: the failure-mode list** DoD-2 checks (every mode alerts both user and operator) | CER | M | PH2-E4-04 |
+| PH2-E4-04 | Scheduler: Workers cron with enqueue fan-out, or per PH2-E2-01's verdict. Built against `planTenants`/`checkBudget` (#440). *Moved CER → CEF, with Fatih's DevOps agent, 2026-10-26 (accepted on #385); Rakha reviews* | CEF | M | PH2-E2-01, PH2-E4-02 |
+| PH2-E4-05 | Operator monitoring: failed pulls or extends, float low, allowance expiries. **Deliverable: the failure-mode list** DoD-2 checks (every mode alerts both user and operator), **including a per-user failure rate** so abuse of the full-refund rule is visible (Fatih, 2026-10-28). *Moved CER → CEF 2026-10-26 (accepted on #385); Rakha reviews* | CEF | M | PH2-E4-04 |
 | PH2-E4-06 | Public custody statement: exact exposure (#297 §6) | CEF → F | S | PH2-E4-02 |
 | PH2-E4-07 | Spike: router contract for one-signature fee + extend (§3.3). Verdict: covers all entries / instance+code only / not viable. If not viable, PH2-E3-04 requires an allowance | CEF | M | — |
 | PH2-E4-08 | Production router (ADR-009): audit, Rust CI (DevOps Assistant), final fee address = treasury | CEF | L | PH2-E4-03, PH2-E4-07 |
@@ -349,8 +377,8 @@ PH2-E0-03 contents:
 | Card | What | Owner | Wt | Depends on |
 |---|---|---|---|---|
 | PH2-E5-01 | Initial release on testnet; recruit 10–20 users; feedback loop and adoption metrics | F | M | E3, E4 |
-| PH2-E5-02 | Mainnet readiness checklist. Core criterion: **DoD-2 met** (see Definitions of Done) | F + R | S | PH2-E5-01 |
-| PH2-E5-03 | Set the fee percentage from measured mainnet costs | F | S | PH2-E1-03 data (mainnet scan) |
+| PH2-E5-02 | Mainnet readiness checklist. Core criterion: **DoD-2 met** (see Definitions of Done). **Precondition: a written router audit**, before any immutable contract goes to mainnet (Fatih, 2026-10-26). Measuring fees with real mainnet transactions happens here, after the audit (moved from PH2-E5-03) | F + R | S | PH2-E5-01 |
+| PH2-E5-03 | Set the fee percentage from **read-only mainnet simulation** plus #382's measured charged/declared ratio. **No mainnet transactions, no rule-5 override, no mainnet router deploy** (Fatih, 2026-10-26, #414). The fee must cover the two or three network transactions per hosted action. **Fee form: percentage with a 25,000-stroop minimum per action** (Fatih, 2026-10-27; departs from Q9, see the Q9 row). **Value set PROVISIONALLY: 2% of charged rent, minimum 25,000 stroops** (Fatih, 2026-10-27, #414); not done until Fatih confirms it final at `PH2-E5-02` | F | S | PH2-E1-03 data (mainnet scan) |
 | PH2-E5-04 | Mainnet launch with small caps (release owner: R) | R + F | M | PH2-E5-02, PH2-E5-03 |
 
 ### BL — Backlog (unscheduled, same scheme)
@@ -373,6 +401,8 @@ PH2-E0-03 contents:
 | **Fatih** (F 8.5 + CEF 24 + WEBF 6) | 38.5 | 5 | 43.5 |
 | **Rakha** (R 2.5 + CER 22 + WEBR 6) | 30.5 | 7 | 37.5 |
 
+**Recomputed 2026-10-26 from `BACKLOG.md`**, E0–E5 only, 73 points. Shared cards are split half each, and `PH2-E0-01`'s row has no weight tag, so its S comes from this plan's table. The table above dates from 2026-10-15 and predates cards added since, such as `PH2-E4-08`. **Before today's move: Fatih 42.5, Rakha 30.5. After it: Fatih 48.5, Rakha 24.5.** The move is `PH2-E2-06`, `PH2-E4-04` and `PH2-E4-05`, each M, from CER to CEF: Fatih's offer on #385, accepted by Rakha the same day. The money path (`PH2-E4-01`..`03`) stays Rakha's.
+
 **Rebalanced 2026-10-15** after the ownership moves accepted on #299. Before the moves it was Fatih 34.5 and Rakha 32.5 scheduled, recomputed from the tables above.
 - PH2-E0-06 moved CER → CEF (S, 1 point).
 - PH2-E1-03 grew M → L when it took the mainnet scan path (+1).
@@ -382,7 +412,7 @@ PH2-E0-03 contents:
 
 Shared cards are split half each. **Equal by weight, not by hours** — Rakha's available hours are his to confirm.
 
-**The concentration risk to know about:** the entire hosted autopilot (PH2-E4-01 to PH2-E4-05) is Rakha's critical path. If he slips, revenue slips. That fits his history, but you should see it before confirming.
+**The concentration risk to know about** *(eased 2026-10-26: PH2-E4-04 and PH2-E4-05 moved to CEF)*: the entire hosted autopilot (PH2-E4-01 to PH2-E4-05) is Rakha's critical path. If he slips, revenue slips. That fits his history, but you should see it before confirming.
 
 ---
 

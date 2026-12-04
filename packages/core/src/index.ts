@@ -10,6 +10,7 @@ export {
   estimateEndsAt,
   hasExpired,
   isLive,
+  isValidBumpWindow,
   isValidThreshold,
   measureCadence,
   needsAction,
@@ -39,6 +40,67 @@ export {
 } from './config.js';
 export { SHARED_CODE_ENTRY_KEY } from './shared-code.js';
 export { ARCHIVED_ENTRY_ADVICE } from './archived-advice.js';
+export {
+  lowestPassingActionWindowLedgers,
+  marginLedgers,
+  schedulerGapCheck,
+  tickGapsLedgers,
+  worstGapLedgers,
+} from './scheduler-gap.js';
+export {
+  PROVISIONAL_HOSTED_FEE,
+  PROVISIONAL_ROUTER_FEE,
+  hostedFeeStroops,
+  routerFeeStroops,
+} from './fee.js';
+export type { HostedFeeConfig } from './fee.js';
+export { assessFloat, planSweep, runSweep, TESTNET_TREASURY_ADDRESS } from './float-sweep.js';
+export type {
+  FloatAssessment,
+  FloatAssessmentInput,
+  SweepInput,
+  SweepPlan,
+  SweepReason,
+  SweepRun,
+  SweepSend,
+} from './float-sweep.js';
+export { pullAmountStroops } from './pull-amount.js';
+export type { PullAmountBreakdown, PullAmountInput } from './pull-amount.js';
+export {
+  EXTEND_NOW_DAILY_LIMIT,
+  HOSTED_EXTEND_TRANSIENT_RETRIES,
+  ledgerUnexplained,
+  preflightHostedJob,
+  settleHostedJob,
+} from './hosted-job.js';
+export type {
+  BudgetAnswer,
+  HostedKind,
+  LedgerKind,
+  NetworkFeeEvidence,
+  PreflightHosted,
+  PreflightHostedInput,
+  PreflightReason,
+  SettleHosted,
+  SettleHostedInput,
+  SettleLedgerRow,
+} from './hosted-job.js';
+export {
+  ALLOWANCE_EXPIRING_BANDS,
+  TEMPORARY_APPROACHING_LEDGERS,
+  allowanceExpiringDue,
+  allowanceExpiringEventId,
+  approachingCriticalDue,
+  approachingCriticalEventId,
+  approachingCriticalThresholdLedgers,
+} from './alert-ledger.js';
+export type {
+  AlertEntryKind,
+  AllowanceExpiringBand,
+  AllowanceExpiringEventId,
+  AllowanceSeverity,
+  ApproachingCriticalEventId,
+} from './alert-ledger.js';
 export type { ConfigLoadResult } from './config.js';
 export {
   DEFAULT_CRITICAL_LEDGERS,
@@ -118,3 +180,5 @@ export {
 export type { NetworkChoice } from './network.js';
 export { priceExtend } from './price-extend.js';
 export type { ExtendPrice } from './price-extend.js';
+export { MIN_ACTION_RUNS_IN_WINDOW } from './config.js';
+export { gapMarginLedgers, gapMarginHolds, belowGapMargin } from './gap-margin.js';

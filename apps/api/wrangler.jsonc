@@ -1,0 +1,105 @@
+// The API Worker (docs/API.md §1). No secrets here. Worker secrets, set with
+// `wrangler secret put <NAME> [--env preview]` per environment:
+//   DATABASE_URL           Neon Postgres connection string
+//   SIGNIN_CODE_PEPPER     HMAC key sign-in codes are stored under
+//   EMAIL_API_KEY          Resend API key (same name as the engine's)
+//   CHALLENGE_SIGNING_KEY  S… seed of the unfunded SEP-10 challenge-signing key
+// Plain vars auth also needs (not secret):
+//   DASHBOARD_ORIGIN  set below per environment (one exact origin, no wildcard)
+//   DASHBOARD_EXTRA_ORIGINS  optional (exact origins, comma-separated); production only while moving domains
+//   EMAIL_FROM        alerts@mail.useevergreen.dev on both environments
+//                     (Resend domain mail.useevergreen.dev, verified 2026-11-30).
+//                     Both send as "Evergreen <alerts@…>" (display name, 2026-12-02, spam fix
+//                     in plan v2; a preview test landed in a Gmail inbox, SPF/DKIM/DMARC pass).
+// Until all of these are set, the auth routes answer 503 UPSTREAM_UNAVAILABLE.
+// No account_id: wrangler reads it from CLOUDFLARE_ACCOUNT_ID or the
+// logged-in account.
+{
+  "name": "evergreen-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-22",
+  "workers_dev": false,
+  // Workers Logs, so auth.email_send_failed (docs/API.md §9) can be read. Console output
+  // only: invocation logs are OFF because they record the whole request, and the
+  // platform redacts Cookie and Authorization but NOT X-Evergreen-CSRF, the client IP
+  // or the user agent (observed with `wrangler tail`, docs/ops/observability.md).
+  // Production: the F10/F11 checks every 15 minutes (PM, 2026-10-31: Neon budget).
+  // Live once the API is deployed with this file.
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "invocation_logs": false,
+    },
+  },
+  "vars": {
+    "ENVIRONMENT": "production",
+    // 3 x the prod scheduler interval (*/15 = 900 s); worst detection ~3600 s with a */15 check.
+    "HEARTBEAT_STALE_SECONDS": "2700",
+    // Same as preview (PM-approved 2026-10-31).
+    "TESTNET_RESET_LOOKBACK_TICKS": "12",
+    // Watchlist floor (src/watchlist/mount.ts). The rule is 4 x the worst production tick gap
+    // (packages/core/src/scheduler-gap.ts); the worst gap is 541 ledgers (2026-11-03, K19, re-measured
+    // by DevOps 2026-11-23, PR #644). 2165 = 4 x 541 + 1 left a 1-ledger margin, so the floor is now
+    // 4329 = 4 x 1082 + 1 ledgers (about 6 hours): the rule still holds if the worst gap doubles to
+    // 1082 (about 90 minutes).
+    // Raised 2026-11-23 (CEF, under Fatih's standing authority). Lower it only with a new measurement.
+    "THRESHOLD_FLOOR_LEDGERS": "4329",
+    // Production domain useevergreen.dev (Fatih, 2026-11-30). The old Pages hostname stays an
+    // extra origin during the move, so open sessions and links from it keep working; drop it
+    // once evergreen-stellar.pages.dev redirects to the new domain.
+    "DASHBOARD_ORIGIN": "https://useevergreen.dev",
+    "DASHBOARD_EXTRA_ORIGINS": "https://evergreen-stellar.pages.dev",
+    "EMAIL_FROM": "Evergreen <alerts@mail.useevergreen.dev>",
+    // Extend now (POST /jobs): OFF in production until DoD-2 ends (Fatih, 2026-11-24).
+    // Only the exact string "true" turns it on.
+    "EXTEND_NOW_ENABLED": "false",
+    "EXTEND_NOW_PER_USER_CONTRACT_PER_DAY": "1",
+  },
+  "env": {
+    "preview": {
+      "name": "evergreen-api-preview",
+      "workers_dev": false,
+      // Preview cron (2026-12-02): only the F1/F2 autopilot-refusal user alerts run on it
+      // (src/index.ts returns after that step on preview). F9/F10/F11 stay manual (PR #519).
+      "triggers": { "crons": ["*/15 * * * *"] },
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "logs": {
+          "invocation_logs": false,
+        },
+      },
+      "vars": {
+        "ENVIRONMENT": "preview",
+        "HEARTBEAT_STALE_SECONDS": "900",
+        // F10 testnet-reset check (src/alerts/testnet-reset.ts): compare the last 12 ticks (~1 h at */5).
+        "TESTNET_RESET_LOOKBACK_TICKS": "12",
+        // Watchlist floor (src/watchlist/mount.ts): the same as production (4329, see above), so
+        // preview accepts and refuses what production will.
+        "THRESHOLD_FLOOR_LEDGERS": "4329",
+        "DASHBOARD_ORIGIN": "https://preview.useevergreen.dev",
+        // Extra exact origins CSRF accepts besides DASHBOARD_ORIGIN (comma-separated, no
+        // wildcard, no path). Preview only: the dashboard revamp branch (Fatih, 2026-11-24)
+        // and the webr-preview Pages preview (PR #697), plus the old preview hostname during the
+        // move to useevergreen.dev (2026-11-30), and the revamp-all branch (the new website,
+        // Fatih 2026-11-30) on its custom domain and its Pages alias.
+        "DASHBOARD_EXTRA_ORIGINS": "https://preview.evergreen-stellar.pages.dev, https://revamp-dashboard.evergreen-stellar.pages.dev, https://webr-preview.evergreen-stellar.pages.dev, https://revamp-all.useevergreen.dev, https://revamp-all.evergreen-stellar.pages.dev",
+        "EMAIL_FROM": "Evergreen <alerts@mail.useevergreen.dev>",
+        // User alerts on preview (Fatih, 2026-12-03, DoD-2 option A: autopilot-refusal emails
+        // must reach the user). A plain var, so a deploy cannot drop it. Recipients are still
+        // limited to the ALERTS_ALLOWLIST secret. Production keeps its own ALERTS_SEND secret.
+        "ALERTS_SEND": "send",
+        // Extend now on preview testnet (Fatih, 2026-11-24, option A): queues an extend-now job
+        // that the hosted engine runs through the autopilot money path. 1 per (user, contract)
+        // per rolling 24 h, the same as core's EXTEND_NOW_DAILY_LIMIT.
+        "EXTEND_NOW_ENABLED": "true",
+        "EXTEND_NOW_PER_USER_CONTRACT_PER_DAY": "1",
+        // The preview scheduler's retry margin, for the budget refusal email's "raise Per job to X"
+        // line (src/alerts/refusal-alert.ts). Must match the scheduler's value.
+        "ALLOWANCE_RETRY_MARGIN_STROOPS": "100000",
+      },
+    },
+  },
+}

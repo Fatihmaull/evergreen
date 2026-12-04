@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -17,6 +17,11 @@ import { describe, expect, it } from 'vitest';
  */
 
 const BIN = new URL('../dist/bin.js', import.meta.url).pathname;
+const PACKAGE_VERSION = (
+  JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    version: string;
+  }
+).version;
 
 function run(args: string[]): { stdout: string; stderr: string; status: number } {
   try {
@@ -38,7 +43,14 @@ describe.skipIf(!existsSync(BIN))('the built artifact runs', () => {
     // `dist`, or an ESM specifier that only works under the bundler.
     const { stdout, status } = run(['--help']);
     expect(status).toBe(0);
-    expect(stdout).toContain('usage: evergreen scan');
+    expect(stdout).toContain('usage: evergreen <command>');
+  });
+
+  it('prints the version from the shipped package.json', () => {
+    const { stdout, status } = run(['--version']);
+    expect(status).toBe(0);
+    expect(stdout.trim()).toBe(PACKAGE_VERSION);
+    expect(run(['--help']).stdout.split('\n')[0]).toContain(`evergreen ${PACKAGE_VERSION} `);
   });
 
   it('rejects a malformed contract ID without touching the network', () => {
@@ -56,9 +68,62 @@ describe.skipIf(!existsSync(BIN))('the built artifact runs', () => {
 
   it('documents the four health states in its own help output', () => {
     // Keeps the shipped help honest about the states the shipped code emits.
-    const { stdout } = run(['--help']);
+    const { stdout } = run(['scan', '--help']);
     for (const state of ['HEALTHY', 'WARNING', 'CRITICAL', 'UNKNOWN']) {
       expect(stdout).toContain(state);
     }
+  });
+});
+
+// PH2-E1-04: the mainnet refusal depends on bin.ts handing extend the chosen
+// network's name, which only the built entry point shows. Offline: the refusal
+// comes before any RPC is resolved, so no SOROBAN_RPC_URL is needed.
+describe.skipIf(!existsSync(BIN))('the built artifact refuses extend on mainnet', () => {
+  const A = 'CANZNTAW7DYMCZ6EAY5BP672H4AL2O2HVRBP4O4HRUEZRATHQRRLXL6L';
+  const G = 'GDGAWY723FYFB5TNSHLQFYGRXMPITSP4KDEHTK4IRLKVGSX6QSKZMASE';
+  function runWith(args: string[], env: Record<string, string>) {
+    try {
+      execFileSync('node', [BIN, ...args], {
+        encoding: 'utf8',
+        env: { ...process.env, NO_COLOR: '1', EVERGREEN_NETWORK: '', SOROBAN_RPC_URL: '', ...env },
+        timeout: 20_000,
+      });
+      return { stderr: '', status: 0 };
+    } catch (error) {
+      const e = error as { stderr?: string; status?: number };
+      return { stderr: e.stderr ?? '', status: e.status ?? -1 };
+    }
+  }
+  const EXTEND = ['extend', A, '--ledgers', '20', '--source-account', G];
+
+  it('with --network mainnet', () => {
+    const { stderr, status } = runWith(['--network', 'mainnet', ...EXTEND], {});
+    expect(status).toBe(2);
+    expect(stderr).toContain('extend is testnet-only');
+    expect(stderr).toContain('until DoD-2 is met (PH2-E5-02)');
+  });
+
+  it('with EVERGREEN_NETWORK=mainnet', () => {
+    const { stderr, status } = runWith(EXTEND, { EVERGREEN_NETWORK: 'mainnet' });
+    expect(status).toBe(2);
+    expect(stderr).toContain('extend is testnet-only');
+  });
+
+  it('with --network mainnet even when EVERGREEN_NETWORK=testnet, because the flag wins', () => {
+    const { stderr, status } = runWith(['--network', 'mainnet', ...EXTEND], {
+      EVERGREEN_NETWORK: 'testnet',
+    });
+    expect(status).toBe(2);
+    expect(stderr).toContain('extend is testnet-only');
+  });
+
+  it('not when EVERGREEN_NETWORK is empty and no flag is given: an empty value means testnet', () => {
+    // An invalid payer is checked after the network, so reaching its offline
+    // error proves the network check let the run through.
+    const args = ['extend', A, '--ledgers', '20', '--source-account', 'GBAD'];
+    const { stderr, status } = runWith(args, { EVERGREEN_NETWORK: '' });
+    expect(status).toBe(2);
+    expect(stderr).not.toContain('extend is testnet-only');
+    expect(stderr).toContain('A valid public payer is required');
   });
 });

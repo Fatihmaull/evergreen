@@ -40,6 +40,26 @@ export const ROUTES: readonly DashboardRoute[] = [
   },
   { route: '/dashboard/scanner/', does: 'The scan panel on its own page.', reads: 'live' },
   {
+    route: '/dashboard/watchlist/',
+    does: "A signed-in user's watched contracts, binding expiry first, from the Evergreen API.",
+    reads: 'live',
+  },
+  {
+    route: '/dashboard/alerts/',
+    does: 'Read and edit optional alert preferences. Stores the choice. Does not send mail and does not move XLM.',
+    reads: 'live',
+  },
+  {
+    route: '/login/',
+    does: 'Sign in by email, and link a Freighter wallet by signing a sign-in challenge.',
+    reads: 'live',
+  },
+  {
+    route: '/allowance/',
+    does: 'Read the native XLM allowance a wallet granted the engine, and revoke it with a wallet signature.',
+    reads: 'live',
+  },
+  {
     route: '/dashboard/blast-radius/',
     does: 'Scan several contracts together to resolve what one scan cannot.',
     reads: 'live',
@@ -82,6 +102,11 @@ export const ROUTES: readonly DashboardRoute[] = [
   {
     route: '/docs/mental-model/',
     does: 'The four kinds of ledger entry, and which endings can be undone.',
+    reads: 'committed',
+  },
+  {
+    route: '/docs/account/',
+    does: 'The optional email sign-in, wallet linking and watchlist, as they are today.',
     reads: 'committed',
   },
   {

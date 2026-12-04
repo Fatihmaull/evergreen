@@ -150,6 +150,24 @@ const FORBIDDEN = [
   'engine-execution-plan.ts',
 ];
 
+/**
+ * The money half of the wallet may never reach a login or account bundle.
+ *
+ * `lib/wallet.ts` (connect, network guard, `signTransaction`) is what login
+ * imports; `lib/wallet-money.ts` (simulate → submit → read back, WEBR) is not.
+ * ADR-008: an email session never appears able to move money, and a submit path
+ * that nothing calls is still a submit path in the bundle. Agreed on #327 by
+ * Fatih and Rakha; `--commission` proves the guard both ways.
+ *
+ * Matched by file name, not full path, so a copy or a move does not slip past.
+ */
+const LOGIN_FORBIDDEN = ['wallet-money.ts'];
+
+/** A login or account page: flagged, or under those routes whether flagged or not. */
+function isLoginPage(page) {
+  return page.login === true || /^(login|account)\//.test(page.to);
+}
+
 /** Measured 2026-09-10 against the live chain; restating it is not observing it. */
 const CADENCE = { value: '5.000000 s ± 0.000050' };
 
@@ -447,7 +465,7 @@ if (evidence.count === 0)
  */
 const capture = {
   text: readFileSync(join(repo, CAPTURE), 'utf8').trimEnd(),
-  provenance: `Captured on 2026-09-12 and committed at <span class="mono">${CAPTURE}</span>. Its ledger numbers are from that day; the dashboard reads the chain now.`,
+  provenance: `Captured on 2026-09-12 and committed at <span class="mono">${CAPTURE}</span>. Its ledger numbers are from that day; the dashboard reads the chain now. The published package, 0.2.0, labels two things differently: the <span class="mono">approx:</span> line reads <span class="mono">expires ~:</span>, and the last line of a scan also names the warning threshold.`,
 };
 
 /**
@@ -680,6 +698,18 @@ const PAGES = [
     to: 'dashboard/scanner/index.html',
   },
   {
+    module: 'src/pages/watchlist.mjs',
+    entry: 'src/pages/watchlist.ts',
+    js: 'assets/watchlist.js',
+    to: 'dashboard/watchlist/index.html',
+  },
+  {
+    module: 'src/pages/alerts.mjs',
+    entry: 'src/pages/alerts.ts',
+    js: 'assets/alerts.js',
+    to: 'dashboard/alerts/index.html',
+  },
+  {
     module: 'src/pages/blast-radius.mjs',
     entry: 'src/pages/blast-radius.ts',
     js: 'assets/blast-radius.js',
@@ -697,6 +727,19 @@ const PAGES = [
     doc: '/docs/archival/',
   },
   { module: 'src/pages/about.mjs', to: 'about/index.html' },
+  {
+    module: 'src/pages/login.mjs',
+    entry: 'src/pages/login.ts',
+    js: 'assets/login.js',
+    to: 'login/index.html',
+    login: true,
+  },
+  {
+    module: 'src/pages/allowance.mjs',
+    entry: 'src/pages/allowance.ts',
+    js: 'assets/allowance.js',
+    to: 'allowance/index.html',
+  },
 ];
 
 for (const page of DOC_PAGES) {
@@ -772,7 +815,19 @@ function reportComposition(metafile, js) {
   );
 }
 
-async function bundle(entry, js) {
+function guardLoginBundle(metafile, label) {
+  const breaches = Object.entries(metafile.outputs)
+    .flatMap(([, o]) => Object.entries(o.inputs))
+    .filter(
+      ([path, info]) => info.bytesInOutput > 0 && LOGIN_FORBIDDEN.includes(path.split('/').pop()),
+    )
+    .map(([path]) => path);
+  if (breaches.length > 0) {
+    throw new Error(`${label}: the money path reached a login bundle: ${breaches.join(', ')}`);
+  }
+}
+
+async function bundle(entry, js, { login = false } = {}) {
   const result = await esbuild.build({
     entryPoints: [join(here, entry)],
     outfile: join(out, js),
@@ -788,6 +843,7 @@ async function bundle(entry, js) {
     logLevel: 'error',
   });
   reportComposition(result.metafile, js);
+  if (login) guardLoginBundle(result.metafile, js);
   return guardBundle(result.metafile, js);
 }
 
@@ -795,7 +851,7 @@ async function buildPage(page) {
   const { meta, render } = await import(join(here, page.module));
   let coreModules = 0;
   if (page.entry) {
-    const included = await bundle(page.entry, page.js);
+    const included = await bundle(page.entry, page.js, { login: isLoginPage(page) });
     coreModules = included.length;
   }
   const isDoc = typeof page.doc === 'string';
@@ -900,8 +956,68 @@ async function commission() {
     // Throwaway. Left behind, it is linted as source.
     rmSync(probe, { force: true });
   }
+  await commissionLoginGuard();
   commissionAssetGuards();
   await commissionFutureEnd();
+}
+
+/**
+ * The login guard, both ways: it refuses a bundle that pulls `wallet-money.ts`
+ * in, AND it passes one that imports only `lib/wallet.ts`. A guard that refused
+ * everything would pass the first half and make login unbuildable.
+ *
+ * `wallet-money.ts` does not exist yet (WEBR writes it), so the refusing half
+ * bundles a throwaway of that name — the guard matches the name, which is the
+ * point.
+ */
+async function commissionLoginGuard() {
+  const dir = join(here, '.commission-probe.login');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'wallet-money.ts'), 'export const submit = () => "submitted";\n');
+  writeFileSync(
+    join(dir, 'refused.ts'),
+    "import { submit } from './wallet-money';\nconsole.log(submit());\n",
+  );
+  writeFileSync(
+    join(dir, 'allowed.ts'),
+    "import { createWallet } from '../src/lib/wallet';\nconsole.log(createWallet);\n",
+  );
+  const probe = (name) =>
+    esbuild.build({
+      entryPoints: [join(dir, name)],
+      bundle: true,
+      format: 'iife',
+      platform: 'browser',
+      metafile: true,
+      write: false,
+      define: NETWORK_DEFINE,
+      nodePaths: [join(repo, 'node_modules')],
+      logLevel: 'error',
+    });
+  try {
+    const refused = await probe('refused.ts');
+    try {
+      guardLoginBundle(refused.metafile, 'login probe');
+      console.error(
+        '✗ the login guard passed a bundle that imports wallet-money.ts — it guards nothing',
+      );
+      process.exitCode = 1;
+    } catch (error) {
+      console.log(`✓ the login guard refuses the money path: ${error.message}`);
+    }
+    const allowed = await probe('allowed.ts');
+    try {
+      guardLoginBundle(allowed.metafile, 'login probe');
+      console.log('✓ the login guard passes a bundle that imports only lib/wallet.ts');
+    } catch (error) {
+      console.error(
+        `✗ the login guard refused lib/wallet.ts, so login cannot build: ${error.message}`,
+      );
+      process.exitCode = 1;
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -1044,7 +1160,7 @@ function commissionAssetGuards() {
  * This read "building the twelve-page preview into apps/dashboard/public" — a
  * fixed string, so it named the wrong directory whenever `EVERGREEN_WEB_OUT`
  * redirected the output, which is every run of `check-published.mjs`. There
- * are 31 routes, not twelve. Same rule as the per-page line below: report the
+ * are `ROUTES.length`, not twelve. Same rule as the per-page line below: report the
  * output, not the intention.
  */
 const where = relative(repo, out);
@@ -1099,6 +1215,17 @@ writeFileSync(
   <image width="1536" height="1536" href="data:image/jpeg;base64,${logoSource}" filter="url(#cutout)" />
 </svg>\n`,
 );
+// Favicons ship at the site root so /favicon.ico is a real file, not the SPA fallback.
+for (const file of [
+  'favicon.ico',
+  'favicon.svg',
+  'apple-touch-icon.png',
+  'icon-192.png',
+  'icon-512.png',
+  'site.webmanifest',
+]) {
+  cpSync(join(repo, 'web-reference/design-language/source/favicon', file), join(out, file));
+}
 cpSync(join(here, 'data/snapshot.json'), join(out, 'assets/snapshot.json'));
 cpSync(join(here, 'data/archival.json'), join(out, 'assets/archival.json'));
 if (heroImage) {

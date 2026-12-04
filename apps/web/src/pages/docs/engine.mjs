@@ -56,8 +56,9 @@ export function render() {
     <p>
       If the schedule does not fire, nothing happens — and nothing happening looks exactly like
       nothing needing to happen. That is the failure mode this shape introduces, so it is treated
-      as one: cold starts and scheduler reliability are alerted on, and a missed run is meant to be
-      noticed rather than silently absorbed.
+      as one: a missed run is meant to be noticed rather than silently absorbed. A heartbeat check
+      now alerts the team if the scheduler stops running for about 45 minutes. A single missed
+      run is still not alerted on, and alerts to users are not switched on yet.
     </p>
   `;
 }
