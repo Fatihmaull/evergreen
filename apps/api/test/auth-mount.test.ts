@@ -3,6 +3,7 @@
  * the 503 without a database. Never touches the network: `fetch` is injected,
  * and the global one throws.
  */
+import { readFileSync } from 'node:fs';
 import { Keypair } from '@stellar/stellar-sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -509,6 +510,45 @@ describe('Worker mount: each route requires only its own settings', () => {
       expect((await call(m, concrete(p), m === 'GET' ? {} : { body: {} })).status).toBe(503);
     },
   );
+
+  it('parses DASHBOARD_EXTRA_ORIGINS as exact https origins only', async () => {
+    const { parseExtraOrigins } = await import('../src/index.js');
+    expect(parseExtraOrigins(undefined)).toEqual([]);
+    expect(parseExtraOrigins(' ')).toEqual([]);
+    expect(parseExtraOrigins('https://a.pages.dev, https://b.pages.dev')).toEqual([
+      'https://a.pages.dev',
+      'https://b.pages.dev',
+    ]);
+    const wrangler = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+    const configured = [...wrangler.matchAll(/"DASHBOARD_EXTRA_ORIGINS":\s*"([^"]+)"/g)];
+    // Production (top level) first, then env.preview. Production carries only the
+    // old Pages hostname while the dashboard moves to useevergreen.dev.
+    expect(configured).toHaveLength(2);
+    expect(parseExtraOrigins(configured[0]?.[1])).toEqual(['https://evergreen-stellar.pages.dev']);
+    expect(parseExtraOrigins(configured[1]?.[1])).toEqual([
+      'https://preview.evergreen-stellar.pages.dev',
+      'https://revamp-dashboard.evergreen-stellar.pages.dev',
+      'https://webr-preview.evergreen-stellar.pages.dev',
+      'https://revamp-all.useevergreen.dev',
+      'https://revamp-all.evergreen-stellar.pages.dev',
+    ]);
+    for (const bad of [
+      'https://*.pages.dev',
+      'https://a.pages.dev/',
+      'https://a.pages.dev/login',
+      'http://a.pages.dev',
+      'a.pages.dev',
+    ]) {
+      expect(parseExtraOrigins(bad)).toBeUndefined();
+    }
+  });
+
+  it('a malformed DASHBOARD_EXTRA_ORIGINS makes session routes answer 503', async () => {
+    env.DASHBOARD_EXTRA_ORIGINS = 'https://*.pages.dev';
+    for (const [m, p] of [...CHALLENGE, ...SESSION_ONLY]) {
+      expect((await call(m, concrete(p), m === 'GET' ? {} : { body: {} })).status).toBe(503);
+    }
+  });
 
   it('without DASHBOARD_ORIGIN: session and wallet routes answer 503, email start does not need it', async () => {
     delete env.DASHBOARD_ORIGIN;

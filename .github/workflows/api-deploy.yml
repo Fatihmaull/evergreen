@@ -15,11 +15,19 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, labeled]
     paths:
       - 'apps/api/**'
+      # workspace packages apps/api builds from (apps/api -> core -> shared-types)
+      - 'packages/core/**'
+      - 'packages/shared-types/**'
+      - 'pnpm-lock.yaml'
       - '.github/workflows/api-deploy.yml'
   push:
     branches: [main]
     paths:
       - 'apps/api/**'
+      # workspace packages apps/api builds from (apps/api -> core -> shared-types)
+      - 'packages/core/**'
+      - 'packages/shared-types/**'
+      - 'pnpm-lock.yaml'
       - '.github/workflows/api-deploy.yml'
   # Manual run: deploys preview from any ref, production only from main.
   workflow_dispatch:
@@ -32,7 +40,9 @@ permissions:
   contents: read
 
 env:
-  WRANGLER_VERSION: '4'
+  # Pinned. `wrangler deploy --tag` and `--message` need >= 4.66.0.
+  # 4.156.0 is the version last seen on a production deploy.
+  WRANGLER_VERSION: '4.156.0'
 
 jobs:
   preview:
@@ -54,6 +64,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # apps/api imports @evergreen-stellar/core helpers (#497); its package
+      # `main` is dist/, so build core and its workspace deps first.
+      - name: build packages/core (and its workspace deps)
+        run: pnpm --filter "@evergreen-stellar/core..." run build
       - name: test apps/api (if a test script exists)
         run: pnpm --filter @evergreen/api run --if-present test
       - name: wrangler deploy --env preview
@@ -64,7 +78,8 @@ jobs:
           # On pull_request, github.sha is GitHub's synthetic MERGE commit, which
           # exists on no branch. The commit under test is the PR head.
           DEPLOY_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy --env preview --var "DEPLOY_COMMIT:${DEPLOY_COMMIT}"
+          DEPLOY_RUN_ID: ${{ github.run_id }}
+        run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy --env preview --var "DEPLOY_COMMIT:${DEPLOY_COMMIT}" --tag "${DEPLOY_COMMIT:0:7}" --message "${DEPLOY_COMMIT} ${DEPLOY_RUN_ID}"
 
   production:
     name: deploy evergreen-api (production)
@@ -84,11 +99,11 @@ jobs:
           RUN_SHA: ${{ github.sha }}
         run: |
           git fetch --no-tags --depth=1 origin main
-          if git diff --quiet "$RUN_SHA" FETCH_HEAD -- apps/api .github/workflows/api-deploy.yml; then
+          if git diff --quiet "$RUN_SHA" FETCH_HEAD -- apps/api packages/core packages/shared-types pnpm-lock.yaml .github/workflows/api-deploy.yml; then
             echo "apps/api at $RUN_SHA matches main"
             exit 0
           fi
-          git diff --stat "$RUN_SHA" FETCH_HEAD -- apps/api .github/workflows/api-deploy.yml
+          git diff --stat "$RUN_SHA" FETCH_HEAD -- apps/api packages/core packages/shared-types pnpm-lock.yaml .github/workflows/api-deploy.yml
           echo "::error::main changed apps/api or this workflow after $RUN_SHA. Reject this run and approve the newest one."
           exit 1
       - uses: pnpm/action-setup@v5
@@ -97,6 +112,10 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # apps/api imports @evergreen-stellar/core helpers (#497); its package
+      # `main` is dist/, so build core and its workspace deps first.
+      - name: build packages/core (and its workspace deps)
+        run: pnpm --filter "@evergreen-stellar/core..." run build
       - name: test apps/api (if a test script exists)
         run: pnpm --filter @evergreen/api run --if-present test
       - name: wrangler deploy
@@ -105,7 +124,8 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           DEPLOY_COMMIT: ${{ github.sha }}
-        run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy --var "DEPLOY_COMMIT:${DEPLOY_COMMIT}"
+          DEPLOY_RUN_ID: ${{ github.run_id }}
+        run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy --var "DEPLOY_COMMIT:${DEPLOY_COMMIT}" --tag "${DEPLOY_COMMIT:0:7}" --message "${DEPLOY_COMMIT} ${DEPLOY_RUN_ID}"
       # Reads what is SERVING, not what was sent: an injected var proves nothing
       # about what shipped. The `commit` field comes from #460; a response
       # without it (a version older than that) passes with a notice, and
@@ -114,7 +134,7 @@ jobs:
         env:
           WANT: ${{ github.sha }}
         run: |
-          url=https://evergreen-stellar.pages.dev/api/v1/health
+          url=https://useevergreen.dev/api/v1/health
           body=$(mktemp)
           for i in 1 2 3 4 5; do
             out=$(curl -sS -o "$body" -w '%{http_code} %{content_type}' "$url" || true)

@@ -1,6 +1,8 @@
 /** In-memory `WatchlistStore` for tests and local runs. Not for production: nothing persists. */
 import {
   DAY_SECONDS,
+  WATCH_ITEMS_PER_USER_MAX,
+  WatchItemCapReached,
   type AddOutcome,
   type AutopilotSettings,
   type NewWatchItem,
@@ -56,6 +58,8 @@ export class MemoryWatchlistStore implements WatchlistStore {
   readonly jobs: MemoryJob[] = [];
   readonly uses: MemoryExtendNowUse[] = [];
   readonly observations: MemoryObservation[] = [];
+  /** Test seam: the 30-day spend per `${userId} ${network} ${contractId}`. Absent means unknown. */
+  readonly spent30d = new Map<string, string>();
 
   private record(r: Row, now: number): WatchRecord {
     const used = this.uses.filter(
@@ -64,6 +68,7 @@ export class MemoryWatchlistStore implements WatchlistStore {
     const latest = this.observations
       .filter((o) => o.network === r.network && o.contractId === r.contractId)
       .sort((a, b) => b.observedAtLedger - a.observedAtLedger)[0];
+    const spent = this.spent30d.get(`${r.userId} ${r.network} ${r.contractId}`);
     return {
       network: r.network,
       contractId: r.contractId,
@@ -75,6 +80,7 @@ export class MemoryWatchlistStore implements WatchlistStore {
         usedToday: used.length,
         ...(used.length === 0 ? {} : { oldestUseAt: Math.min(...used.map((u) => u.pulledAt)) }),
       },
+      ...(spent === undefined ? {} : { spent30dStroops: spent }),
       lastObservation: latest === undefined ? null : { ...latest },
     };
   }
@@ -106,6 +112,9 @@ export class MemoryWatchlistStore implements WatchlistStore {
 
   add(userId: string, item: NewWatchItem, now: number): Promise<AddOutcome> {
     const row = this.rows.find((r) => same(r, userId, item.network, item.contractId));
+    if (row !== undefined && row.removedAt === undefined) return Promise.resolve('existing');
+    const live = this.rows.filter((r) => r.userId === userId && r.removedAt === undefined).length;
+    if (live >= WATCH_ITEMS_PER_USER_MAX) return Promise.reject(new WatchItemCapReached());
     if (row === undefined) {
       this.rows.push({
         userId,
@@ -117,7 +126,6 @@ export class MemoryWatchlistStore implements WatchlistStore {
       });
       return Promise.resolve('created');
     }
-    if (row.removedAt === undefined) return Promise.resolve('existing');
     delete row.removedAt; // old label, scope and budget stay; autopilot is already off
     return Promise.resolve('restored');
   }

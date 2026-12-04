@@ -13,6 +13,7 @@
  * checks that itself.
  */
 import type { SqlClient, SqlQuery, SqlRow } from '../auth/pg-store.js';
+import { WATCH_ITEMS_PER_USER_MAX, WatchItemCapReached } from './store.js';
 import type {
   AddOutcome,
   AutopilotSettings,
@@ -48,7 +49,7 @@ const SELECT_ITEMS = `SELECT w.network::text AS network, w.contract_id::text AS 
   w.budget_per_30d_max::text AS budget_per_30d_max,
   u.used_today, u.oldest_use,
   o.observed_at_ledger::text AS observed_at_ledger, extract(epoch from o.observed_at)::int8 AS observed_at,
-  o.scan, o.health
+  o.scan, o.health, sp.spent, sp.missing_pull
 FROM watch_items w
 LEFT JOIN LATERAL (
   SELECT count(*)::int AS used_today, extract(epoch from min(j.pulled_at))::int8 AS oldest_use
@@ -62,6 +63,22 @@ LEFT JOIN LATERAL (
   WHERE ob.network = w.network AND ob.contract_id = w.contract_id
   ORDER BY ob.observed_at_ledger DESC LIMIT 1
 ) o ON true
+LEFT JOIN LATERAL (
+  -- The engine's 30-day spend (packages/engine/src/pg-tenant-store.ts SPENT_LAST_30D_SQL), same
+  -- definition: pulled minus refunded, per job that pulled in the last 720 hours, plus a count of
+  -- pulled jobs with no pull row, which makes the sum incomplete.
+  SELECT coalesce(sum(s.net), 0)::text AS spent,
+    count(*) FILTER (WHERE NOT s.has_pull)::int AS missing_pull
+  FROM (
+    SELECT j.id,
+      coalesce(sum(CASE WHEN f.kind = 'pull' THEN f.amount WHEN f.kind = 'refund' THEN -f.amount END), 0) AS net,
+      coalesce(bool_or(f.kind = 'pull'), false) AS has_pull
+    FROM jobs j LEFT JOIN fee_ledger f ON f.job_id = j.id AND f.kind IN ('pull', 'refund')
+    WHERE j.user_id = w.user_id AND j.network = w.network AND j.contract_id = w.contract_id
+      AND j.pulled_at > to_timestamp($2) - interval '720 hours'
+    GROUP BY j.id
+  ) s
+) sp ON true
 WHERE w.user_id = $1::uuid AND w.removed_at IS NULL`;
 
 function recordFromRow(r: SqlRow): WatchRecord {
@@ -88,6 +105,9 @@ function recordFromRow(r: SqlRow): WatchRecord {
       usedToday: used,
       ...(used === 0 || r['oldest_use'] === null ? {} : { oldestUseAt: num(r['oldest_use']) }),
     },
+    ...(typeof r['spent'] === 'string' && num(r['missing_pull']) === 0
+      ? { spent30dStroops: r['spent'] }
+      : {}),
     lastObservation:
       r['observed_at_ledger'] === null || r['observed_at_ledger'] === undefined
         ? null
@@ -129,25 +149,46 @@ export class PgWatchlistStore implements WatchlistStore {
   /**
    * One statement. A new row is inserted; a removed row is restored with
    * `removed_at = NULL` and nothing else changed (label, scope and budget stay,
-   * autopilot is already off); a live row is left untouched.
+   * autopilot is already off); a live row is left untouched. The per-user cap
+   * (`WATCH_ITEMS_PER_USER_MAX`, `$7`) is in the same statement: with that many
+   * live items, nothing is inserted or restored and the answer is `full`, which
+   * throws `WatchItemCapReached`. Re-adding a live item is never refused.
+   *
+   * Two concurrent adds by the same user at 49 can both pass the count (READ
+   * COMMITTED) and leave 51 live rows; the cap is a guard against unbounded
+   * rows, not an exact invariant. Undetermined whether that needs a lock.
    */
   async add(userId: string, item: NewWatchItem, now: number): Promise<AddOutcome> {
     const rows = await this.sql.query(
       `WITH prior AS (
   SELECT removed_at IS NOT NULL AS was_removed FROM watch_items
   WHERE user_id = $1::uuid AND network = $2 AND contract_id = $3
+), live AS (
+  SELECT count(*) >= $7 AS at_cap FROM watch_items WHERE user_id = $1::uuid AND removed_at IS NULL
 ), ins AS (
   INSERT INTO watch_items (user_id, network, contract_id, label, scope, added_at)
-  VALUES ($1::uuid, $2, $3, $4, $5::jsonb, to_timestamp($6))
+  SELECT $1::uuid, $2, $3, $4, $5::jsonb, to_timestamp($6)
+  WHERE NOT (SELECT at_cap FROM live)
   ON CONFLICT (user_id, network, contract_id) DO UPDATE SET removed_at = NULL
     WHERE watch_items.removed_at IS NOT NULL
   RETURNING 1
 )
-SELECT CASE WHEN NOT EXISTS (SELECT 1 FROM prior) THEN 'created'
-  WHEN (SELECT was_removed FROM prior) THEN 'restored' ELSE 'existing' END AS outcome`,
-      [userId, item.network, item.contractId, item.label ?? null, JSON.stringify(item.scope), now],
+SELECT CASE WHEN EXISTS (SELECT 1 FROM prior WHERE NOT was_removed) THEN 'existing'
+  WHEN (SELECT at_cap FROM live) THEN 'full'
+  WHEN NOT EXISTS (SELECT 1 FROM prior) THEN 'created'
+  ELSE 'restored' END AS outcome`,
+      [
+        userId,
+        item.network,
+        item.contractId,
+        item.label ?? null,
+        JSON.stringify(item.scope),
+        now,
+        WATCH_ITEMS_PER_USER_MAX,
+      ],
     );
     const outcome = rows[0]?.['outcome'];
+    if (outcome === 'full') throw new WatchItemCapReached();
     if (outcome === 'created' || outcome === 'restored' || outcome === 'existing') return outcome;
     throw new Error('Unexpected answer to the watch item insert.');
   }

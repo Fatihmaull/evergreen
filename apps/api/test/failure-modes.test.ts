@@ -54,6 +54,21 @@ describe('failure-mode mapping', () => {
     expect(emailed).toEqual(['F1', 'F2', 'F4', 'F6', 'F7', 'F10', 'F19']);
   });
 
+  it('F3 and F5 do not map to a user email; F4 stays the refund email', () => {
+    // F4's user email is required: extend failed, whole pull returned, fee included.
+    expect(FAILURE_MODE_ALERTS.F4.user).toEqual({
+      kind: 'email',
+      alerts: ['extend_failed_refund'],
+    });
+    // Reverting either mode to `via` F4 (or F5) maps it to that user email again.
+    expect(FAILURE_MODE_ALERTS.F3.user).toEqual({ kind: 'final-outcome' });
+    expect(FAILURE_MODE_ALERTS.F5.user).toEqual({ kind: 'final-outcome' });
+    expect(FAILURE_MODE_ALERTS.F3.user.kind).not.toBe('email');
+    expect(FAILURE_MODE_ALERTS.F5.user.kind).not.toBe('email');
+    expect(FAILURE_MODE_ALERTS.F3.user.kind).not.toBe('via');
+    expect(FAILURE_MODE_ALERTS.F5.user.kind).not.toBe('via');
+  });
+
   it('marks F6 as the highest-severity operator alert', () => {
     expect(FAILURE_MODE_ALERTS.F6.operator).toEqual({ when: 'every', highest: true });
   });
@@ -185,7 +200,7 @@ describe('detectors over inputs on main', () => {
   });
 });
 
-describe('PROVISIONAL F10 signal 1 and F11 option 1 (pending Tih)', () => {
+describe('F10 signal 1 and F11 option 1 (decided 2026-10-29)', () => {
   it('testnetResetSignal: strict decrease -> operator alert + DoD-2 restart, never user email', () => {
     const r = testnetResetSignal([
       { tickedAt: 2, observedLedger: 120n },
@@ -197,6 +212,7 @@ describe('PROVISIONAL F10 signal 1 and F11 option 1 (pending Tih)', () => {
       restartDod2Window: true,
       userEmail: false,
       decreases: [{ from: 120n, to: 5n }],
+      confirmed: [],
     });
     const stall = testnetResetSignal([
       { tickedAt: 1, observedLedger: 100n },
@@ -205,6 +221,33 @@ describe('PROVISIONAL F10 signal 1 and F11 option 1 (pending Tih)', () => {
     expect(stall.operatorAlert).toBe(false);
     expect(stall.restartDod2Window).toBe(false);
     expect(testnetResetSignal([]).operatorAlert).toBe(false);
+  });
+
+  it('testnetResetSignal signal 2: next tick still <= pre-drop ledger confirms the user email', () => {
+    const r = testnetResetSignal([
+      { tickedAt: 1, observedLedger: 100n },
+      { tickedAt: 2, observedLedger: 5n },
+      { tickedAt: 3, observedLedger: 40n },
+    ]);
+    expect(r.userEmail).toBe(true);
+    expect(r.confirmed).toEqual([{ from: 100n, to: 5n, next: 40n }]);
+    const equal = testnetResetSignal([
+      { tickedAt: 1, observedLedger: 100n },
+      { tickedAt: 2, observedLedger: 5n },
+      { tickedAt: 3, observedLedger: 100n },
+    ]);
+    expect(equal.userEmail).toBe(true);
+  });
+
+  it('testnetResetSignal signal 2: a bounce above the pre-drop ledger is not confirmed', () => {
+    const r = testnetResetSignal([
+      { tickedAt: 1, observedLedger: 100n },
+      { tickedAt: 2, observedLedger: 5n },
+      { tickedAt: 3, observedLedger: 101n },
+    ]);
+    expect(r.operatorAlert).toBe(true);
+    expect(r.userEmail).toBe(false);
+    expect(r.confirmed).toEqual([]);
   });
 
   it('entriesAtRiskFromGap: below 4x worst gap, undefined without a gap', () => {
@@ -216,5 +259,18 @@ describe('PROVISIONAL F10 signal 1 and F11 option 1 (pending Tih)', () => {
     expect(entriesAtRiskFromGap(entries, 10n)).toEqual(['a']);
     expect(entriesAtRiskFromGap(entries, undefined)).toBeUndefined();
     expect(entriesAtRiskFromGap([], 10n)).toEqual([]);
+  });
+
+  it('a negative worst gap (a ledger going down) is undetermined, not a throw', () => {
+    // tickGaps over a reset: the only step goes down.
+    const { worstGapLedgers } = tickGaps([
+      { tickedAt: 1, observedLedger: 100n },
+      { tickedAt: 2, observedLedger: 40n },
+    ]);
+    expect(worstGapLedgers).toBe(-60n);
+    expect(gapMarginHolds(worstGapLedgers, 1000n)).toBeUndefined();
+    expect(
+      entriesAtRiskFromGap([{ entryId: 'a', ledgersLeft: 1 }], worstGapLedgers),
+    ).toBeUndefined();
   });
 });

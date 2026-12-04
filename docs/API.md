@@ -31,8 +31,9 @@ Nothing is built against this until it merges. "Written before either side build
 - `SIGNIN_CODE_PEPPER`: the HMAC key that sign-in codes are stored under.
 - `EMAIL_API_KEY`: the Resend key. Same name the engine's EmailChannel already uses (CONVENTIONS.md).
 - `CHALLENGE_SIGNING_KEY`: the `S…` seed of the challenge-signing key (§4).
+- `ALERTS_UNSUBSCRIBE_SECRET`: HMAC key for the unauthenticated one-click unsubscribe link (§6a). It is not `SIGNIN_CODE_PEPPER`. Unset, blank, or containing whitespace, `POST /alerts/unsubscribe` answers `503` and optional alerts are sent without the one-click header. Auth does not require it. The value is never logged. DevOps sets it on `evergreen-api-preview` first; production waits for Fatih. No value belongs in the repo.
 
-Two plain vars, not secret: `EMAIL_FROM` (the sign-in code's sender) and `DASHBOARD_ORIGIN` (the CSRF `Origin`, and the SEP-10 home and web-auth domain). `DASHBOARD_ORIGIN` is one exact origin per environment, set in `apps/api/wrangler.jsonc`: production `https://evergreen-stellar.pages.dev`, preview `https://preview.evergreen-stellar.pages.dev`. `EMAIL_FROM` is `alerts@mail.evergreenstellar.biz.id` on both production (top-level `vars`) and preview (`env.preview` vars), sent through the verified Resend domain `mail.evergreenstellar.biz.id`. A send Resend refuses surfaces as `502 EMAIL_NOT_SENT` (§4, §9). Until every one is set, the auth routes answer `503 UPSTREAM_UNAVAILABLE`. The Pages project holds the proxy and the service binding, nothing secret.
+Two plain vars, not secret: `EMAIL_FROM` (the sign-in code's sender) and `DASHBOARD_ORIGIN` (the CSRF `Origin`, and the SEP-10 home and web-auth domain). `DASHBOARD_ORIGIN` is one exact origin per environment, set in `apps/api/wrangler.jsonc`: production `https://evergreen-stellar.pages.dev`, preview `https://preview.evergreen-stellar.pages.dev`. An optional third var, `DASHBOARD_EXTRA_ORIGINS`, lists further exact `https` origins (comma-separated, no wildcard, no path) that the CSRF check also accepts; a wallet challenge requested from one of them names that origin's host as its home and web-auth domain. It is set on preview only, to `https://revamp-dashboard.evergreen-stellar.pages.dev` (the dashboard revamp branch, 2026-11-24); production leaves it unset. One malformed entry makes the session and wallet routes answer `503 UPSTREAM_UNAVAILABLE`. `EMAIL_FROM` is `alerts@mail.evergreenstellar.biz.id` on both production (top-level `vars`) and preview (`env.preview` vars), sent through the verified Resend domain `mail.evergreenstellar.biz.id`. A send Resend refuses surfaces as `502 EMAIL_NOT_SENT` (§4, §9). Until every one is set, the auth routes answer `503 UPSTREAM_UNAVAILABLE`. The Pages project holds the proxy and the service binding, nothing secret.
 - **Folder:** `apps/api`.
 - **Worker names:** production `evergreen-api`; preview `evergreen-api-preview`.
 - **Service binding:** the Pages project binds the API Worker as `API`. The dashboard's `/api/*` is a Pages Function that forwards each request over `API` to the Worker; the Worker serves base path `/api/v1`.
@@ -77,6 +78,8 @@ Two plain vars, not secret: `EMAIL_FROM` (the sign-in code's sender) and `DASHBO
 - **an `Origin` check:** it must equal the dashboard's origin;
 - **a synchronizer token:** the `X-Evergreen-CSRF` header must equal the token stored on the session row and returned by `GET /me`.
 
+**Exception:** `POST /alerts/unsubscribe` (§6a). RFC 8058 one-click comes from a mail client, which sends no session cookie and no `X-Evergreen-CSRF` header, and whose `Origin` is not the dashboard. The HMAC on the query token is the authorisation. The route updates optional alert preferences only. It does not send mail and does not move XLM.
+
 **Rate limits:**
 - They answer `429` with `Retry-After` (seconds) and error code `RATE_LIMITED`.
 - They are **required**, not polish. ADR-008: without per-address and per-IP limits, the login form is a free mail relay.
@@ -88,7 +91,7 @@ Every number below is **configuration** (named, read at startup), not a constant
 | `POST /auth/email/start` | `EMAIL_SENDS_PER_ADDRESS`, `EMAIL_SENDS_PER_ADDRESS_WINDOW` | **3 per address per 15 minutes.** A fixed window aligned to the clock (to Unix time, so a 15-minute window starts at :00, :15, :30 or :45), not a rolling one. `Retry-After` is the seconds until the end of the current window. A refused request still counts, but it does not extend the window (`apps/api/src/auth/rate-limit.ts`, `hitLimit`) |
 | `POST /auth/email/start` | `EMAIL_SENDS_PER_IP`, `EMAIL_SENDS_PER_IP_WINDOW` | **20 per IP per hour** |
 | `POST /auth/email/verify` | `SIGNIN_CODE_TTL`, `SIGNIN_CODE_MAX_FAILURES`, `SIGNIN_CODE_DIGITS` | a code lives **10 minutes**, is **single use**, and is void after **5 failed attempts**. **8 digits** by default; Fatih set the limits, not the length, and the arithmetic for 8 is in `apps/api/src/auth/config.ts` |
-| `POST /jobs` (`extend-now`) | `EXTEND_NOW_PER_USER_CONTRACT_PER_DAY` | **3 per (user, contract) per rolling 24 hours** (plan §3.3's daily limit; per-user since 2026-10-23, §10). Only a job that pulled funds counts (§7) |
+| `POST /jobs` (`extend-now`) | `EXTEND_NOW_PER_USER_CONTRACT_PER_DAY` | **1 per (user, contract) per rolling 24 hours** (plan §3.3's daily limit; per-user since 2026-10-23, §10; 1 since Fatih, 2026-11-24, was 3). Only a job that pulled funds counts (§7) |
 | `POST /scans` | `SCANS_PER_IP`, `SCANS_PER_USER` | per IP for anonymous callers, per user when signed in. **No value set yet**, so it is set before launch |
 
 ## 4 · Auth (ADR-008; built by `PH2-E2-04`)
@@ -144,9 +147,16 @@ type WatchItem = {
   /** What the scan covers. Without declared data keys a scan is incomplete, and says so. */
   scope: { dataKeys: LedgerKey[] } | { noDataKeys: true };
   autopilot:
-    | { enabled: false }
+    | { enabled: false; spent30dStroops?: Stroops }
     | {
         enabled: true;
+        /**
+         * Net autopilot spend on this contract in the last 30 days: pulled minus refunded, per job
+         * that pulled in the last 720 hours. The engine's budget check subtracts this from
+         * per30DaysMaxStroops, so a budget at or below it leaves nothing and the item is skipped.
+         * Absent when unknown (a pulled job has no pull row); never read absence as "0".
+         */
+        spent30dStroops?: Stroops;
         payerWallet: string; // a linked G-account holding the allowance
         thresholdLedgers: number; // act below this many ledgers left
         extendToLedgers: number;
@@ -170,14 +180,79 @@ type WatchItem = {
 **Limits the API applies that this spec does not state.** These are our own choices (`PH2-E2-05`), not requirements from the spec. Rakha confirmed keeping the caps on #385 (2026-10-24); the gaps below are on the pre-launch list in `BACKLOG.md` (`PH2-E2-05`):
 - `label`: 1 to 100 characters after trimming, no control characters.
 - `scope.dataKeys`: 1 to 100 keys, each at most 2048 characters of canonical base64 `LedgerKey` XDR; duplicates are dropped.
-- There is no cap on items per user (pre-launch list), no pagination on `GET /watchlist`, and no upper bound on `extendToLedgers` (it waits for the engine's limit, `PH2-E4-04`).
-- A `budget` is not checked for `perJobMaxStroops <= per30DaysMaxStroops` (pre-launch list), and `"0"` is accepted.
+- **At most 50 live (not removed) items per user** (Rakha, 2026-11-02). `POST /watchlist` that would add or restore a 51st answers `422 INVALID_REQUEST` with `details: { field: 'body', limit: 50 }` and stores nothing. Re-adding an item already on the list is still `200`, and removing one makes room. Two adds racing at 49 can both pass and leave 51 rows: the cap bounds storage, it is not an exact invariant.
+- There is no pagination on `GET /watchlist`, and no upper bound on `extendToLedgers` (it waits for the engine's limit, `PH2-E4-04`).
+- A `budget` must have `perJobMaxStroops <= per30DaysMaxStroops` (equal is accepted), and neither amount may be `"0"` (Rakha, 2026-11-02). Either refusal is `400 INVALID_REQUEST`; `details.field` names `autopilot.budget.perJobMaxStroops` for the order check.
 - Turning autopilot on answers `503 UPSTREAM_UNAVAILABLE` until `THRESHOLD_FLOOR_LEDGERS` is configured on the API. There is no default floor: the number is the engine's to publish (`PH2-E4-04`, `B-D31-01`) and is undetermined (Rakha, #385, 2026-10-24).
 
 **`thresholdLedgers` is per item** because the core config already allows it per contract (`bumpWhenRemainingLedgersBelow`). That bears on DoD-2's scheduler-gap threshold:
 - The engine's worst scheduler gap has to clear the **lowest** threshold in use.
 - So the API refuses a threshold below a floor the engine publishes: `422 THRESHOLD_BELOW_FLOOR`.
 - The floor's value is Rakha's (`PH2-E4-04`, `B-D31-01`).
+
+## 6a · Alert preferences (`PH2-E2-06`, CEF)
+
+Per-user email alerts. **This route does not send mail and does not move XLM.** A session, including one opened by email, only reads and writes a boolean. Sending stays behind `ALERTS_SEND` (exactly `send`) and `ALERTS_ALLOWLIST` on the alert dispatcher, which is not this route.
+
+| Route | Auth | Does |
+|---|---|---|
+| `GET /me/alert-preferences` | session | `{ items: AlertPreference[] }`, every kind, in the order of `ALERT_SPECS` |
+| `PATCH /me/alert-preferences` `{ kind, enabled }` or `{ kind, reset: true }` | session + CSRF | Sets one optional kind, or puts it back to its default. Returns the same `{ items }` list |
+
+```ts
+type AlertPreference = {
+  kind: AlertKind;                 // the ten kinds in apps/api/src/alerts/policy.ts
+  class: 'required' | 'optional';
+  enabled: boolean;                // effective. A required kind is always true
+  defaultOn: boolean;
+  stored: boolean;                 // true only when an optional kind has a row
+};
+```
+
+- **Required kinds cannot be stored and cannot be turned off** (`preflight_failed`, `allowance_missing`, `extend_failed_refund`, `refund_delayed`, `unexplained_charge`, `testnet_reset`, `restore_lost_changes`). A well-formed PATCH of one is `422 INVALID_REQUEST` with `details.field: "kind"`. The message does not repeat the sent kind.
+- **Optional kinds** (`allowance_expiring`, `approaching_critical`, `extend_succeeded`) default on. A missing row means that default (`stored: false`). `enabled: false` writes a row. `reset: true` updates that row back to `defaultOn` and leaves it (`stored` stays true). There is no DELETE: the API role has none on `alert_preferences`. Reset with no row is `200` and writes nothing.
+- **The body has no other fields.** `enabled` and `reset` together, a missing one of them, a non-boolean `enabled`, `reset` other than `true`, an unknown kind, or any other field (including a user id) is `400 INVALID_REQUEST`. `details.field` names the field and does not echo the value.
+- **The user id comes from the session.** The response has no email and no user id. One user cannot read or write another's row. The top-level object is `{ items }` only. Each item's fields are `kind`, `class`, `enabled`, `defaultOn`, `stored`. There is no `updated_at`. A missing optional row is still an item, with `enabled` true and `stored` false: the read is not a list of only the stored rows.
+- **No per-contract override.** A `contractId` (or any other field) on the PATCH body is `400`. The primary key is `(user_id, kind)`.
+- **No email-verification field.** `users` has `email`, `created_at`, and `deactivated_at` (`apps/api/db/schema.sql`). `GET /me` returns `{ id, email, createdAt }` and nothing about verification. This route does not add one. A session means a sign-in code was accepted once. It does not say a later alert arrived.
+- **No send-mode field.** `ALERTS_SEND` is not in this response. Exactly `send` is the only value that sends, and the API Worker cannot see the scheduler Worker's copy of that setting.
+- **No outbox history.** This slice does not list `alert_outbox`. If a later route does, `sent` means Resend accepted the message. Inbox delivery stays unverified (`receivedInInbox: 'unverified'`). The word is accepted, not delivered and not received.
+- **`POST`, `PUT` and `DELETE` are `405`** with `Allow: GET, PATCH`.
+- A missing database or dashboard origin, or a store the Worker could not build, is `503 UPSTREAM_UNAVAILABLE`. The message names no setting.
+- **Not decided here:** when `allowance_expiring` is sent, and the ledger count for `approaching_critical`. Neither is a field on this route. F3 and F5 send no user email. The user hears the final outcome only: success (`extend_succeeded`), F4 `extend_failed_refund` (the whole pull, fee included), or F6 `refund_delayed`. F4 keeps `extend_failed_refund`. F3 and F5 have no alert kind. Recorded in [`docs/PH2-E4-05-FAILURE-MODES.md`](PH2-E4-05-FAILURE-MODES.md) and [#634](https://github.com/Fatihmaull/evergreen/pull/634).
+
+### One-click unsubscribe (RFC 8058)
+
+**Public API change, for Fatih's review before merge.** Unauthenticated. It is not a session route and it is not under CSRF (§3). It does not send mail and does not move XLM.
+
+| Route | Auth | Does |
+|---|---|---|
+| `GET /alerts/unsubscribe?token=` | none | HTML page: opening the link does not change alerts. One-click is a POST from the mail client. The page links `DASHBOARD_ORIGIN/dashboard/alerts/` when that origin is usable, and otherwise names the preferences page with no host. It does not read or write a preference, does not check the token, and does not echo the token, an address, or a user id. It is not `{ ok: true }` |
+| `POST /alerts/unsubscribe?token=` | the token | Body is one field `List-Unsubscribe` = `One-Click`. RFC 8058 §3.2 says this SHOULD be `multipart/form-data` and MAY be `application/x-www-form-urlencoded` (a `;charset` or `boundary` parameter is allowed). The §8.3 example body is accepted with the boundary from verified errata 5117 (`boundary=-FormBoundaryjWmhtjORrn`); the boundary parameter printed in §8.3 does not parse. Any other content type or body is refused. A valid POST sets every optional kind to `enabled: false` and returns `{ ok: true }` |
+
+- **Headers on an optional alert**, when the secret and `DASHBOARD_ORIGIN` are both usable: `List-Unsubscribe: <https://<dashboard-origin>/api/v1/alerts/unsubscribe?token=…>` and `List-Unsubscribe-Post: List-Unsubscribe=One-Click`. There is no `mailto:`. The absolute URL is `DASHBOARD_ORIGIN` plus `/api/v1` (this document's option B: the dashboard origin is the public API base). No hostname is invented. Required alerts do not get these headers. They say they cannot be turned off.
+- **The body of an optional alert** links `DASHBOARD_ORIGIN/dashboard/alerts/` (WEBF's screen; the page is not built in `apps/web`). Per-kind control stays on `PATCH /me/alert-preferences`. One-click is list-level: it turns off `allowance_expiring`, `approaching_critical` and `extend_succeeded` together.
+- **Token.** HMAC-SHA-256 over the user id, the fixed purpose `alerts-optional`, and an expiry. Query parameter `token` only. TTL is **90 days** from mint. PM accepted the path, the all-optional switch, the 90-day TTL, and this secret name (review 5903652258). Fatih still reviews this public API before merge. A secret rotation invalidates outstanding links immediately.
+- **Secret.** `ALERTS_UNSUBSCRIBE_SECRET`, its own Worker secret, not `SIGNIN_CODE_PEPPER`. Missing or unusable: this route is `503 UPSTREAM_UNAVAILABLE` and the message names no setting. Optional alerts then omit the one-click header. The preferences-page link still uses `DASHBOARD_ORIGIN`.
+- **Writes.** One database transaction of three `INSERT ... ON CONFLICT` updates, `enabled = false`, through `PgAlertPreferencesStore.disableOptional`. `eg_api` already has INSERT and UPDATE on those columns (migration 0011). No `DELETE` and no new migration. A second POST leaves those kinds false. Required kinds are not written. A deactivated user, or a user id that matches no row, is `{ ok: true }` and writes nothing: `PgAuthStore.getUser` treats a deactivated row as no user, and the response is the same as a write. This is not a ledger transaction and moves no XLM.
+- **Failures that do not write** (missing, malformed, tampered, expired, wrong secret, any content type other than the two form types, a form with any field besides `List-Unsubscribe`, or a value other than `One-Click`) are one `400 INVALID_REQUEST`. The message does not say which, and the body contains no email, no user id, no token and no secret. GET does not check the token, so it is not an oracle.
+- **No separate rate limit** is defined. A bad token does not touch the database. A valid token's write is idempotent.
+- `PUT`, `PATCH` and `DELETE` are `405` with `Allow: GET, POST`.
+
+### Operator alert test (`PH2-E4-09`, not a route)
+
+`runOperatorTestAlert` (`apps/api/src/alerts/operator-test.ts`, `PH2-E4-09`) mails the operator channel a fixed body whose subject and first word are `TEST`. It is not a failure report and it does not move XLM. **It is not mounted.** Decided by Evergreen PM (relayed), 2026-11-22, not by Fatih: the HTTP trigger stays unwired. `handle` and `scheduled` do not call it. `GET`, `POST` and `PUT /api/v1/alerts/operator-test` answer `404 NOT_FOUND`, including when the query or the body names a recipient (`to`). A session cookie does not change that. There is no operator authenticator in this Worker. A user session is not one. No new secret.
+
+The sender, when called, follows the same gate as the F16 sign-in operator email:
+
+- Recipients are `ALERTS_ALLOWLIST` only (`parseAllowlist`). The function takes no recipient argument.
+- `ALERTS_SEND` must be exactly `send`. Any other value, including unset, is `action: 'dry-run'` and does not call Resend.
+- If `EMAIL_API_KEY` or `EMAIL_FROM` is unset or blank, the log is `event: 'alerts.operator_test'`, `action: 'email_channel_down'`, `blockedBy` the setting names, and Resend is not called.
+- Each recipient is its own `try`. One failure logs `action: 'send_failed'` (status or error name only) and the next recipient is still tried.
+- The Resend idempotency key is `operator-test:<UTC hour YYYY-MM-DDTHH>/<recipient hash>` (`operatorIdempotencyKey`). The body is fixed, so a reused key is the same payload.
+- The log event is `alerts.operator_test`. The line does not carry an address, a key, or a provider body.
+
+Wiring this as a route is a public API change and is not done here. Whether it has been called on a deployed Worker is **undetermined**.
 
 ## 7 · Allowance state, jobs and history
 
@@ -223,7 +298,7 @@ type AllowanceState = {
 - The XLM it moves is authorised by the user's **on-chain allowance**: their own wallet signature, capped and expiring (ADR-007).
 - The session only asks the engine to use an authority the user already granted, within the item's `budget`.
 - It is bounded by the **daily limit** and announced by an **email notice** on every use (plan §3.3, Rakha's proposal on #299). A takeover of the email session can therefore spend at most the remaining allowance, within the budget and the daily limit, and the user is told each time.
-- **The limit is per (user, contract)** (decided 2026-10-23, §10). It was per contract across all users, which let one watcher use up the quota for everyone else watching the same contract. `EXTEND_NOW_PER_USER_CONTRACT_PER_DAY` is 3, so a session takeover's ceiling per rolling 24 hours is `3 × (that user's autopilot-enabled contracts) × perJobMaxStroops`, capped by the allowance and by each item's `per30DaysMaxStroops`. For one contract that is three extends; for twenty it is sixty. **The allowance remains the real ceiling** — it is the user's own signature, capped and expiring — but the daily limit is not a per-account brake, and the custody statement (`PH2-E4-06`) should say so in those terms rather than naming "the daily limit" as though it were one.
+- **The limit is per (user, contract)** (decided 2026-10-23, §10). It was per contract across all users, which let one watcher use up the quota for everyone else watching the same contract. `EXTEND_NOW_PER_USER_CONTRACT_PER_DAY` is 1 (Fatih, 2026-11-24; was 3), and the engine checks the same limit at preflight (core `EXTEND_NOW_DAILY_LIMIT`), so a session takeover's ceiling per rolling 24 hours is `1 × (that user's autopilot-enabled contracts) × perJobMaxStroops`, capped by the allowance and by each item's `per30DaysMaxStroops`. For one contract that is one extend; for twenty it is twenty. **The allowance remains the real ceiling** — it is the user's own signature, capped and expiring — but the daily limit is not a per-account brake, and the custody statement (`PH2-E4-06`) should say so in those terms rather than naming "the daily limit" as though it were one.
 - **What counts as a use** (Fatih, 2026-10-22). The window is a **rolling 24 hours**, not a UTC day. **Only a job that actually pulled funds counts.** A job that ends `preflight-failed`, is `cancelled`, or is refused before queuing never consumes quota: a refusal before money moves is not a use.
 - **Linking a wallet requires the wallet's signature (§4). Naming a payer does not need a new one on testnet** (Rakha on #385, 2026-10-24; decided by the PM; **accepted as merged by Fatih, 2026-10-26**, and any future change to security wording in this spec goes through Fatih): a wallet that is already linked to the user is enough as `payerWallet`. **A fresh payer signature is required before mainnet**, and until DoD-2 the mainnet payer stays locked, because turning autopilot on for a `mainnet` item is refused (`422 NETWORK_NOT_WRITABLE`, error table below). There is no code change: `PATCH /watchlist` already checks only that the wallet is linked to the caller. This relaxes the earlier sentence ("changing who pays does require the wallet's signature") for testnet only.
 
@@ -246,6 +321,12 @@ type Job = {
 };
 ```
 
+**As built (`PH2-E2-08`, 2026-11-24).** `GET /jobs` and `GET /jobs/{jobId}` are live. What the read routes return, beyond the type above:
+- `GET /jobs` answers `{ items: Job[], nextCursor }` (§2 pagination; `limit` defaults to 50, at most 100). `GET /jobs/{jobId}` answers `{ job }`; another user's job is `404`, the same as no job.
+- Each `Job` also carries `payerWallet` and `updatedAt`. Additive; clients may ignore them.
+- `steps.extendTx: { txHash, rentChargedStroops | null }` is the extend transaction as the engine stores it today (`jobs.extend_tx_hash`, `extend_rent_charged`). `rentChargedStroops` is null when that extend did not confirm. `steps.extend` (`BumpRecord[]`) appears only once the engine writes `jobs.extend_records`.
+- A step is present only when its data is. `pull.amountStroops` and `refund.amountStroops` are left out, never zero, when the column is null. `refund.at` is the refund's `fee_ledger` row time and is left out until that row exists. `reconcile` appears only when every one of its amounts is stored.
+
 **`steps.extend` is the engine's existing `BumpRecord`.** It is not a new shape:
 - `succeeded` means a confirmed transaction **and** a verified post-extend observation;
 - `submitted` is never shown as success.
@@ -266,6 +347,15 @@ type Job = {
 | `422 ALLOWANCE_MISSING` / `ALLOWANCE_EXPIRED` | the payer wallet has no live allowance |
 | `429 DAILY_LIMIT_REACHED` | the caller's "Extend now" uses of this contract in the rolling 24 hours have reached `EXTEND_NOW_PER_USER_CONTRACT_PER_DAY`; other users watching the same contract are unaffected. `details: { limit, used, resetsAt }` |
 | `422 NETWORK_NOT_WRITABLE` | any network but testnet |
+| `403 EXTEND_NOW_DISABLED` | `EXTEND_NOW_ENABLED` is not exactly `true` on this Worker. Production keeps it off until DoD-2 (Fatih, 2026-11-24); preview testnet has it on |
+
+**`POST /jobs` as built (Fatih, 2026-11-24, option A).** "Extend now" always goes through autopilot, so the XLM flow is the one users already approved:
+- The route writes one `jobs` row, `kind = 'extend-now'`, `status = 'queued'`, paid by the item's autopilot `payerWallet`. The hosted engine runs it at its next tick (about every 15 minutes) through the same money path as autopilot: pre-flight (allowance, balance, budget, daily limit), one pull, extend, reconcile, refund of the unused part. The API never moves XLM.
+- Only the caller's own live watch item, on testnet, with autopilot on (`422 AUTOPILOT_OFF` otherwise, `404` for a contract not on their list).
+- The limit is **1 per (user, contract) per rolling 24 hours** (`EXTEND_NOW_PER_USER_CONTRACT_PER_DAY`, default 1, the same as core's `EXTEND_NOW_DAILY_LIMIT`). The route counts this user's extend-now jobs on the contract created in the last 24 hours, except `preflight-failed` and `cancelled` ones; the engine's pre-flight counts pulled ones again before any pull.
+- `202 { job }` for a new job, `200 { job }` for the same `Idempotency-Key` and body. Each new job sends the user the required alert `extend_now_requested` (it cannot be turned off), so a session takeover cannot use Extend now silently.
+- The dashboard shows the estimate (simulated rent, the Evergreen fee and the retry margin) and checks the allowance left before it sends the request. The engine's pre-flight is the authority; the dashboard check only saves a refused run.
+- Each `WatchItem.extendNow` carries `enabled`, so the dashboard shows the button only where the flag is on.
 
 Balance and exact rent are checked by the engine's pre-flight, not here. A pre-flight failure is a job in `preflight-failed` with its reason, and the user is alerted (§3.3 step 1). It does not count against the daily limit.
 
@@ -290,11 +380,14 @@ type LedgerRow = {
 };
 ```
 
+**As built (`PH2-E2-08`, 2026-11-24).** `GET /ledger` answers `{ items: LedgerRow[], nextCursor }`, newest first (`recorded_at`, then `id`), `limit` 1 to 100 (default 50). It also takes `jobId=` to show one job's rows. **Ownership is the job's user**, not the wallet's current owner: `wallets` is keyed on `(network, account)`, so a wallet re-linked to another account does not take its old rows along. `?wallet=` only narrows the caller's own rows. Needs migration 0017 (`eg_api` SELECT on `fee_ledger`).
+
 This is what DoD-2's **zero subsidy** is measured from. Every XLM the engine moves for a user has a row, and the rows reconcile against the transactions:
-- per job, `pull` = `rent` + `evergreen-fee` + `refund` + `difference`. **`network-fee` is not in this sum** (Fatih, 2026-10-28, #414, which changes what an earlier draft of this section said): a `network-fee` row records what one of the job's transactions (the pull, the extend, a refund) cost the engine. It is **evidence of the engine's cost and is never billed to the user**. The user pays the rent plus the Evergreen fee, and the fee is what covers the engine's network costs;
+- per job, `pull` = `rent` + `evergreen-fee` + `refund` + `difference`, where `rent` is the **charged** rent and `evergreen-fee` is the ADR-007 fee on the **charged** rent, `max(2% × charged rent, 25,000 stroops)`: the fee inside the pull is an estimate and the final fee is set at reconcile (K11, Fatih, 2026-11-03). **`refund` is everything returned on-chain to the user** (the unused part of the pull), and **`difference` is only what was not returned**, normally 0, so each stroop is counted once and the balance view double-counts nothing. **`network-fee` is not in this sum** (Fatih, 2026-10-28, #414, which changes what an earlier draft of this section said): a `network-fee` row records what one of the job's transactions (the pull, the extend, a refund) cost the engine. It is **evidence of the engine's cost and is never billed to the user**. The user pays the rent plus the Evergreen fee, and the fee is what covers the engine's network costs;
 - **zero subsidy per job** is `evergreen-fee` ≥ the sum of that job's `network-fee` rows. This applies to a job that charges a fee. **A job that pulled and whose extend finally failed is refunded in full, fee included** (Fatih, 2026-10-28): it has no `evergreen-fee`, its `pull` is returned by `refund` (plus any `difference`), and Evergreen absorbs its network cost (about 8,000 to 12,400 stroops) as an operating cost, which is not a rent subsidy. That is counted separately, as a per-user failure rate (`PH2-E4-05`), so abuse would be visible. **So this is a check on the jobs that charge a fee, not an invariant every job must satisfy, and a fully refunded job is not a violation of it** (Fatih, 2026-10-28);
 - **Stored vs derived** (Rakha's points 1 and 4). **Stored** kinds are each backed by their own transaction and always carry `txHash`: `pull`, `refund`, and `network-fee` (the fee charged on one of the job's transactions). **Derived** kinds are split out of another row by reconciliation and have `txHash: null`: `rent`, `evergreen-fee` (part of the pull amount) and `difference` (the recorded reconcile difference, so the zero-subsidy sum closes on rows alone);
 - how declared vs charged resource fee are stored stays a placeholder until the `PH2-E4-02` spike (Rakha's point 8);
+- **a shortfall** is `charged rent + final fee − pull` when that is positive (K13 (a) and K15, Fatih, 2026-11-04): the charged rent came in above what was pulled. Reconcile records it, raises a P1 operator alert, the user's autopilot keeps running, the job counts as a zero-subsidy violation for DoD-2, and there is no second `transfer_from`. `amountStroops` is always positive and a `difference` row cannot carry it, so it is stored on `jobs.shortfall_stroops` (`NULL` until reconcile, `0` when reconciled with no shortfall, `CHECK >= 0`). DoD-2 counts `shortfall_stroops > 0`. On such a job the row identity does not close: `fee_ledger_job_balance.unexplained` is the negative of that column. The balance view is not the count;
 - an unexplained difference is a P0 or P1 by definition.
 
 The exact row split is Rakha's schema; this shape is the read view.
@@ -305,6 +398,7 @@ The exact row split is Rakha's schema; this shape is the read view.
 - **Return a health or TTL without its observation.**
 - **Accept an RPC URL from a client.** RPC endpoints are server configuration, as for the MCP server (`PH2-E1-07`): a URL can carry a provider key.
 - **Serve mainnet writes** before DoD-2 is met (`PH2-E5-02`).
+- **Offer an operator-alert test route.** `PH2-E4-09`: the sender exists and is not mounted (§6a). Evergreen PM (relayed), 2026-11-22, not Fatih: the trigger stays unwired. A request cannot choose a recipient.
 
 ## 9 · The error envelope (CEF)
 
@@ -317,11 +411,11 @@ The exact row split is Rakha's schema; this shape is the read view.
 - `retryable`: true only where retrying the same request can succeed: `RATE_LIMITED`, `UPSTREAM_UNAVAILABLE`.
 - **An error never echoes a secret, an RPC URL, an email that isn't the caller's own, or another user's data.**
 
-Codes used above: `CSRF_FAILED`, `RATE_LIMITED`, `CODE_INVALID`, `WALLET_LINKED_ELSEWHERE`, `WALLET_PAYS_FOR_WATCHED_CONTRACT`, `CHALLENGE_INVALID`, `NETWORK_UNAVAILABLE`, `NETWORK_NOT_WRITABLE`, `THRESHOLD_BELOW_FLOOR`, `AUTOPILOT_OFF`, `ALLOWANCE_MISSING`, `ALLOWANCE_EXPIRED`, `DAILY_LIMIT_REACHED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `INVALID_REQUEST`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `UNAUTHENTICATED`, `UPSTREAM_UNAVAILABLE`, `EMAIL_NOT_SENT`.
+Codes used above: `CSRF_FAILED`, `RATE_LIMITED`, `CODE_INVALID`, `WALLET_LINKED_ELSEWHERE`, `WALLET_PAYS_FOR_WATCHED_CONTRACT`, `CHALLENGE_INVALID`, `NETWORK_UNAVAILABLE`, `NETWORK_NOT_WRITABLE`, `THRESHOLD_BELOW_FLOOR`, `AUTOPILOT_OFF`, `ALLOWANCE_MISSING`, `ALLOWANCE_EXPIRED`, `DAILY_LIMIT_REACHED`, `EXTEND_NOW_DISABLED`, `IDEMPOTENCY_KEY_REQUIRED`, `IDEMPOTENCY_KEY_REUSED`, `INVALID_REQUEST`, `NOT_FOUND`, `METHOD_NOT_ALLOWED`, `UNAUTHENTICATED`, `UPSTREAM_UNAVAILABLE`, `EMAIL_NOT_SENT`.
 
 `INVALID_REQUEST` is the generic validation code (added with `PH2-E2-05`; the watchlist routes use it). `retryable: false`. `details.field` names the offending field and never echoes the value sent.
-- `400`: the request is malformed. The body is not a JSON object, a field has the wrong type or shape, an unknown field was sent, or a path segment is not a valid network or contract ID.
-- `422`: the request is well-formed but refused on its meaning. Today that is `autopilot.extendToLedgers` not above `thresholdLedgers`, an `autopilot.payerWallet` that is not linked to the caller, and an `autopilot.payerWallet` that the caller linked **at or before their account's last reactivation** (the message says to sign with that wallet again, §10).
+- `400`: the request is malformed. The body is not a JSON object, a field has the wrong type or shape, an unknown field was sent, a path segment is not a valid network or contract ID, a `budget` amount is `"0"`, or `perJobMaxStroops` is above `per30DaysMaxStroops` (§6).
+- `422`: the request is well-formed but refused on its meaning. Today that is a `POST /watchlist` past the 50-item cap (`details: { field: 'body', limit: 50 }`, §6), `autopilot.extendToLedgers` not above `thresholdLedgers`, an `autopilot.payerWallet` that is not linked to the caller, an `autopilot.payerWallet` that the caller linked **at or before their account's last reactivation** (the message says to sign with that wallet again, §10), and a `PATCH /me/alert-preferences` for a required alert kind (§6a).
 - **The web client has copy for it** (WEBF's, in `apps/web/src/lib/watchlist.ts`, #444; the copy belongs to the web client, not to the API contract). When `POST /watchlist` answers `INVALID_REQUEST` (`400` or `422`, the code decides, not the status), the dashboard says: "The API did not accept this request, so nothing was added. The scan above is unaffected: it read the chain directly." If the scan declared more data keys than a watchlist item takes, it appends: "This scan declared N data keys, and a watchlist item takes at most 100." (N is the number declared). It branches on the code, never on `message`.
 
 **Known limitation: an absent item and an unknown route look the same.** `DELETE /watchlist/{network}/{contractId}` (and `PATCH`) for an item the caller does not have answers `404 NOT_FOUND`, and so does a path the API does not serve at all, such as `/watchlist/a/b/c`. The two differ only in `message` ("No such watch item." and "No such route."), which is not part of the contract, so a client that branches on the code and status cannot tell them apart. This is documented, not a planned code change. A malformed `network` or `contractId` segment is not part of it: that is `400 INVALID_REQUEST`. The web client shows "Nothing to remove for this account." for the `DELETE` case (its copy, see §9a).
@@ -412,6 +506,7 @@ emits `'healthy' | 'warning' | 'critical' | 'unknown'` plus `isExpired`, and
 | `ALLOWANCE_MISSING` | "No allowance yet. Approve one to let Evergreen extend for you." | Approve, in the user's wallet — **with the full §3.3 disclosure, every time**: amount in XLM *and* stroops, the spender, the expiry as a date *and* a ledger, and that a new approve **replaces** the current cap |
 | `ALLOWANCE_EXPIRED` | the amount and the ledger it expired at, not just the word | Re-approve, same disclosure. Shown with how long the autopilot has been stopped, because an expired allowance silently not protecting a contract is the failure this product names |
 | `DAILY_LIMIT_REACHED` | "You have used today's extends for this contract (N of N)." with the reset time, from `details` or the item's `extendNow` | Wait, or let the autopilot handle it. **The screen states the limit before it is reached** (Fatih, 2026-10-21) — a limit a user discovers by hitting it reads as a fault, so the count is shown beside the control from the first use, not only on refusal |
+| `EXTEND_NOW_DISABLED` | "Extend now is switched off on this network for now. Autopilot still extends on its own schedule." | Nothing. The dashboard hides the button while the item's `extendNow.enabled` is false, so this is reached only by a stale page |
 | `THRESHOLD_BELOW_FLOOR` | the floor, and that it comes from the engine's measured scheduler gap | Raise the threshold. **The floor's number is quoted from the API, never typed into the client** |
 | `NETWORK_NOT_WRITABLE` | "That network cannot be written to from here. Nothing was added." (the web client's copy, `apps/web/src/lib/watchlist.ts`; names no network and gives no date) | Nothing. **Should be unreachable from this UI** — see below |
 | `NETWORK_UNAVAILABLE` | "That network cannot be read here yet." | Switch back to testnet |

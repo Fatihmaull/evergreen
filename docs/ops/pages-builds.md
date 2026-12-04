@@ -50,6 +50,22 @@ The settings are in the Pages project and `wrangler` has no command for them. Ch
 
 Pages can skip a build when no watched path changed (Settings, Builds, **Build watch paths**). Many merges touch only docs, the engine or the CLI. A conservative include list for this repo: `apps/**`, `functions/**`, `packages/core/**`, `packages/shared-types/**`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `.nvmrc`. **Trade-off:** a path missing from the list means a stale site after a change that matters. Recommended only after two days of measurement under the first change, and with `packages/**` as the safe superset if the saving is small.
 
+## Re-measured 2026-10-29 17:52 WIB (Pages API, `evergreen-stellar`)
+
+- Branch control read back: `preview_deployment_setting: custom`, `preview_branch_includes: ["preview"]`, production `main`.
+- The last preview build of a non-`preview` branch was `cef/e405-failure-modes` at 07:17 UTC. Every later feature-branch push is listed with no build stage (skipped).
+- October so far: **642 deployments listed, 618 built, 24 skipped**.
+- 2026-10-29 builds: 56 (preview 38, production 18). Build stage **23 s min, 46 s max, 32 s average**.
+- Local on the box (Node 24.22.1, warm `tsc --build` cache): `pnpm build` 0.7 s, `node apps/web/build.mjs` 2.6 s.
+
+## Re-measured 2026-10-30 16:50 WIB (Pages API, `evergreen-stellar`)
+
+- Branch control unchanged: production `main`, `preview_deployment_setting: custom`, `preview_branch_includes: ["preview"]`. Build command read from the project config: `corepack enable && pnpm install --frozen-lockfile && pnpm build && node apps/web/build.mjs`, output `apps/dashboard/public`.
+- Since the 2026-10-29 17:52 WIB measurement: **95 builds** (production 48, preview 47). **0** builds of a branch other than `preview`; feature-branch pushes are listed as `queued`/`idle` with no build stage.
+- Build stage over those 95: **21.6 s min, 32.2 s median, 35.9 s average, 147.8 s max** (production `0b0689b`, 2026-10-29 21:59 WIB, the only one above 61 s). Created-to-deployed for builds since 2026-10-29 15:00 WIB: median 68.6 s, max 231 s.
+- October so far (UTC, 2026-10-01 to now): **832 deployments listed, 713 built, 119 skipped**, 219 production, 4 failed. The 500/month Free limit is passed and builds still succeed; whether a limit applies to this account is still `undetermined`.
+- Local on the box, clean worktree of `main` at `0f8e610`, Node 24.22.2, pnpm 11.25.0 (warm pnpm store, cold `tsc` cache): `pnpm install --frozen-lockfile` 7.2 s, `pnpm build` 10.3 s, `node apps/web/build.mjs` 7.0 / 5.9 / 5.8 s (3 runs), 33 routes, no file changed. The 2026-10-29 2.6 s figure was with a warm cache in an existing checkout. On Node 20 `build.mjs` fails (`ERR_UNKNOWN_FILE_EXTENSION`), so Node 24 is required, as `AGENTS.md` says.
+
 ## Re-measuring
 
 ```bash

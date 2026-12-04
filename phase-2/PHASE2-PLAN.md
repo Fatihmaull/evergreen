@@ -23,7 +23,7 @@ Evergreen becomes a product people use. Success is real adoption (Q4), starting 
 
 ## Definitions of Done
 
-**Official, Fatih, 2026-10-20; refined the same day.** Two gates. The thresholds are written as Fatih set them. The first version's measurability note found five gaps, and Fatih closed them: P1 defined, the failure-mode list assigned, the refund wording, the testnet-reset rule, and the cold reader. The note below keeps what is still open.
+**Official, Fatih, 2026-10-20; refined the same day; DoD-2 shortened 2026-11-02.** Two gates. The thresholds are written as Fatih set them. The first version's measurability note found five gaps, and Fatih closed them: P1 defined, the failure-mode list assigned, the refund wording, the testnet-reset rule, and the cold reader. The note below keeps what is still open.
 
 **P0** = loss of funds, failed protection, or a false health state shown to a user.
 
@@ -42,15 +42,29 @@ Met when:
 
 ### DoD-2 — Stable (testnet, post-beta)
 
-Measured over 30 consecutive days after DoD-1. **A testnet reset during the 30 days restarts the window.**
+**Shortened by Fatih, 2026-11-02,** so DoD-2 fits inside one 30-day SOW 2 sprint. It replaces "measured over 30 consecutive days after DoD-1; a testnet reset restarts the window".
+
+**The window.** 14 days, starting at the first real autopilot extend: a job that pulls from a user's allowance and lands an `extendTTL` on testnet. It does not wait for the rest of DoD-1, so recruiting users runs alongside it. **A testnet reset excludes the affected days from the count** instead of restarting the window; the window ends once 14 unaffected days are counted.
+
+**Window start, decided by Fatih on 2026-11-24:** the window started at **2026-11-23 13:30 UTC (20:30 WIB)**, the first real autopilot extend on preview testnet (job `15f87fd6-2860-42cd-89ae-427d2bf68962`, autopilot window 32685: one allowance pull, `extendTTL` landed, margin refunded, fee ledger balanced). It ends around **2026-12-07**, later by one day for each day excluded by a testnet reset.
+
+**Where it is measured: preview.** DoD-2's metrics are read from the preview environment (testnet, `HOSTED_MODE=live`), not production, which stays dry-run until DoD-2. From the window start, **every preview job counts**: each job that fails, is refunded, is subsidised (`fee_ledger_job_subsidy`), or leaves the float above its cap counts against the window. There is no allow-list of test or guinea-pig jobs.
+
+Measured over the window:
 - zero missed protections (no watched entry archived while its allowance was valid and funded);
 - ≥99% of autopilot jobs succeed and 100% of pulls whose extend finally failed are refunded from the engine pool;
 - zero subsidy (the fee ledger shows the engine never paid a user's rent, and reconciliation has no unexplained differences);
+- the float never exceeded its cap.
+
+Met at any time, before or during the window, even before DoD-1:
 - the scheduler gap is measured and dated, and **4 × the worst observed gap, in ledgers, is below the lowest act threshold in use** (Fatih, 2026-10-28; this is core's own rule that a threshold needs four scheduler runs of margin, `MIN_ACTION_RUNS_IN_WINDOW`, and it replaces "below the 17,280-ledger act threshold", which would have passed a gap of 17,000 ledgers);
-- no open P0/P1, every incident has a postmortem;
 - every failure mode on `PH2-E4-05`'s failure-mode list is shown to alert both user and operator, and a Neon backup restore has been exercised;
-- engine and treasury keys are separate and the float never exceeded its cap;
+- engine and treasury keys are separate;
 - a cold reader can onboard from the docs alone (`B-D31-03`). The cold reader is an external beta user.
+
+Checked when the window closes:
+- DoD-1 is met;
+- no open P0/P1, every incident has a postmortem.
 
 **Mainnet launch (`PH2-E5-02`..`PH2-E5-04`) comes only after DoD-2, and no immutable contract goes to mainnet before a written router audit** (a precondition of `PH2-E5-02`; Fatih, 2026-10-26, #414). `PH2-E5-02`'s core criterion is "DoD-2 met".
 
@@ -62,7 +76,7 @@ Checked against `origin/main` on 2026-10-20. Most thresholds are measurable from
 - **P1 is defined** (above), and the `P0` and `P1` labels exist with the definitions in their descriptions.
 - **The failure-mode list is a deliverable of `PH2-E4-05`.** "Every failure mode" means every mode on that list.
 - **The refund threshold now counts pulls whose extend finally failed.** That matches §3.3 step 5 and §4.3. A failed pull moves no XLM, so the first wording was vacuous.
-- **A testnet reset restarts the 30-day window.**
+- ~~**A testnet reset restarts the 30-day window.**~~ *Replaced 2026-11-02: the window is 14 days and a reset excludes the affected days (DoD-2 above).*
 - **The cold reader is an external beta user.** `B-D31-03`'s own row says Fatih no longer qualifies.
 - **The scheduler check is against the lowest threshold in use**, with four runs of margin (Fatih, 2026-10-28). It replaces "below the 17,280-ledger act threshold", and the gap is measured in ledgers from the scheduler heartbeat (`docs/PH2-E4-04-SCHEDULER-DESIGN.md` §4).
 
@@ -72,8 +86,10 @@ Checked against `origin/main` on 2026-10-20. Most thresholds are measurable from
 
 Measurable with records still to be built:
 - *zero missed protections*: §3.3's pre-flight reads the allowance and the user's balance before every job. It is measurable only for entries the scan can see (instance, code, and declared data keys).
-- *≥99% of autopilot jobs succeed*: below 100 jobs in the window, 99% means zero failures. Whether a clean pre-flight abort (a user's empty balance, alerted) counts as a failure is not defined.
+- *≥99% of autopilot jobs succeed*: below 100 jobs in the window, 99% means zero failures. **Decided by Fatih, 2026-12-02:** a job refused at pre-flight for a user-side reason (`budget`, `allowance-short`, `balance-short`) is **not** a failure. It moved no XLM, and only the user can fix it. These refusals are reported separately as "refused by the user's limits", counted by episode. Engine-side refusals (`simulation-failed`, `margin-unset`) and failed or refunded jobs still count. The user must be alerted for these refusals before the window closes. Evidence: `docs/evidence/2026-12-02-canz-preflight-refusals/`.
 - *the float never exceeded its cap*: needs the cap recorded as a number (`PH2-E4-03`), and the engine account's balance recorded continuously or reconstructed from its history.
+  - **Cap, PROVISIONAL (Fatih, 2026-11-27, #689; revisit after the window closes, about 2026-12-07, from its 14 days of data):** cap = refund headroom (the pulls in flight, jobs still `pulled`) + `SWEEP_BUFFER_STROOPS` = **20,000,000 stroops (2 XLM)**. The buffer is 1 XLM for the engine account's minimum balance (two base reserves) plus 1 XLM of operating fees: the preview network fee per job is 10,464 stroops (pull 9,032 + extend 1,332 + refund 100, every job since #661), so 1 XLM covers about 95 jobs. Set on the preview scheduler only; `SWEEP_MODE` stays dry-run, so nothing is swept.
+  - **What "float" means in the window.** The preview engine was seeded by friendbot, and that seed is the operator's money, not users'. Its raw balance therefore sits far above any cap and says nothing about user money. The window measures the **hosted float** from the fee ledger instead: pulls in flight + Σ `evergreen-fee` − Σ `network-fee` over every job since the window start. With nothing swept, the in-flight term cancels and the check is **Σ `evergreen-fee` − Σ `network-fee` ≤ 20,000,000** at the window close (it only grows, so the close is its maximum). Job `15f87fd6`'s extend `network-fee` row predates #661 and includes its rent (9,883,312); its true network fee is 10,464, and the check uses that. At 2026-11-27 15:00 UTC: 8 jobs, retained 288,955 stroops (0.029 XLM), under the cap.
 - *zero subsidy*: from the fee ledger plus each transaction's charged fee. ADR-007's `[to verify]` on resource-fee refunds changes what reconcile records, not whether it is measurable.
 
 ---

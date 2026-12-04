@@ -6,7 +6,7 @@
  *
  * PENDING (not here, by design):
  * - Reading the inputs: job rows, ledger rows, RPC, `scheduler_ticks`, the DLQ,
- *   Neon usage. Needs the scheduler (PH2-E4-04, #482 open), the engine
+ *   Neon usage. Needs the scheduler (PH2-E4-04; Stage 0 merged in #482), the engine
  *   (PH2-E4-02) or schema that does not exist yet (#466, the outbox).
  * - Delivering the operator alert: its channel is undetermined (doc,
  *   "Alert channels"); the heartbeat alert's independent trigger is open.
@@ -15,6 +15,11 @@
 import { AUTH_SECRET_NAMES } from '../auth/mount.js';
 import { wholeNumber } from '../watchlist/mount.js';
 import { ALERT_SPECS, type AlertKind } from './policy.js';
+import {
+  assessFloat,
+  belowGapMargin,
+  gapMarginHolds as coreGapMarginHolds,
+} from '@evergreen-stellar/core';
 
 export type FailureMode =
   | 'F1'
@@ -65,6 +70,14 @@ export type UserAlert =
   | { readonly kind: 'email'; readonly alerts: readonly AlertKind[] }
   /** No email of its own; the user hears about it if it becomes `via`. */
   | { readonly kind: 'via'; readonly modes: readonly FailureMode[] }
+  /**
+   * No user email for this mode (F3, F5). The user hears a later final outcome:
+   * success, F4 `extend_failed_refund`, or F6 `refund_delayed`. Those emails
+   * belong to that outcome. This mode does not name them, and it does not
+   * point at another mode's user email. Whether the map should name success
+   * and F6 is undetermined (`docs/PH2-E4-05-FAILURE-MODES.md`).
+   */
+  | { readonly kind: 'final-outcome' }
   /** The affected screen renders undetermined (docs/API.md:390). */
   | { readonly kind: 'dashboard' }
   /** Nothing: an absorbed event is not an event for the user (F12). */
@@ -103,17 +116,20 @@ export const FAILURE_MODE_ALERTS: Readonly<Record<FailureMode, FailureModeAlerts
     detector: 'pending: allowance() read and checkBudget run in scheduler evaluation (PH2-E4-04)',
   },
   F3: {
-    user: { kind: 'via', modes: ['F4', 'F5'] },
+    // No pending email. Final-outcome mail is success, F4, or F6 — not this mode.
+    user: { kind: 'final-outcome' },
     operator: thr('job submitted-unconfirmed older than the envelope bound'),
     detector: 'pending: submitted-hash column (#466, migration 0006) and the per-step bound',
   },
   F4: {
+    // Required: the extend failed and the whole pull, fee included, is returned.
     user: { kind: 'email', alerts: ['extend_failed_refund'] },
     operator: { when: 'every' },
-    detector: 'isPulledThenFailed',
+    detector: 'isPulledThenFailed; rate breach: pulledThenFailedBreaches (operator only)',
   },
   F5: {
-    user: { kind: 'via', modes: ['F4'] },
+    // No delay email. Same final outcome as F3; this mode does not email.
+    user: { kind: 'final-outcome' },
     // Retries per job/hour: threshold undetermined. TRY_AGAIN_LATER: any occurrence (isTryAgainLater).
     operator: thr('extend retries per job and per hour; any TRY_AGAIN_LATER'),
     detector: 'isTryAgainLater (retry counting pending on PH2-E4-02)',
@@ -130,8 +146,8 @@ export const FAILURE_MODE_ALERTS: Readonly<Record<FailureMode, FailureModeAlerts
   },
   F8: {
     user: { kind: 'via', modes: ['F1'] },
-    operator: thr('engine balance vs float cap and refund headroom'),
-    detector: 'undetermined: float cap and headroom undetermined',
+    operator: thr('engine balance vs headroom (in-flight pulls) and cap (headroom + sweep buffer)'),
+    detector: 'floatCheck (sweep buffer decided at PH2-E4-03; balance read pending on PH2-E4-02)',
   },
   F9: {
     user: { kind: 'dashboard' },
@@ -141,22 +157,21 @@ export const FAILURE_MODE_ALERTS: Readonly<Record<FailureMode, FailureModeAlerts
   F10: {
     user: { kind: 'email', alerts: ['testnet_reset'] },
     operator: { when: 'every' },
-    // PROVISIONAL (PM-accepted, pending Tih's confirmation): signal 1 only.
-    // The user email needs the signal-2 confirmation, pending on #482.
-    detector:
-      'testnetResetSignal (signal 1, provisional; user email needs signal 2, pending on #482)',
+    // Decided (Fatih, 2026-10-29 17:03 WIB, option 3): signal 1 alerts the operator.
+    // Signal 2 (PM, 2026-10-29): the next tick is still <= the pre-drop ledger.
+    detector: 'testnetResetSignal (signal 1 alerts operator; signal 2 confirms the user email)',
   },
   F11: {
-    // PROVISIONAL (PM-accepted, pending Tih's confirmation): option 1, entriesAtRiskFromGap.
+    // Decided (Fatih, 2026-10-29 17:03 WIB, option 1): entriesAtRiskFromGap, < 4 x worst gap.
     user: {
       kind: 'undetermined',
-      note: 'at-risk rule provisional (entriesAtRiskFromGap); user channel undetermined',
+      note: 'at-risk rule decided (entriesAtRiskFromGap); user channel undetermined',
     },
     operator: thr(
       'gap in ledgers between scheduler_ticks; trigger must be independent of the scheduler',
     ),
     detector:
-      'tickGaps, gapMarginHolds, entriesAtRiskFromGap (reading scheduler_ticks and the trigger pending on #482; alert threshold undetermined)',
+      'tickGaps, gapMarginHolds, entriesAtRiskFromGap (reading scheduler_ticks not wired; alert threshold undetermined)',
   },
   F12: {
     user: { kind: 'none' },
@@ -171,12 +186,15 @@ export const FAILURE_MODE_ALERTS: Readonly<Record<FailureMode, FailureModeAlerts
   F14: {
     user: { kind: 'dashboard' },
     operator: { when: 'every' },
-    detector: 'pending: trigger outside the database (as F11)',
+    detector:
+      'API cron runDatabaseUnavailableAlert when a scheduler read returns read_failed (the send does not read the database)',
   },
   F15: {
     user: { kind: 'via', modes: ['F14'] },
-    operator: thr('Neon CU-hours this month (70 is proposed, not decided)'),
-    detector: 'undetermined: flag level not decided',
+    // Decided (Fatih, 2026-10-29): a $5 Neon spending notification in Neon Billing, set by
+    // DevOps; the project is on Neon Launch. Not 70 CU-hours. Nothing in this repo reads it.
+    operator: { when: 'every' },
+    detector: 'none in code: Neon Billing spending notification at $5 (DevOps)',
   },
   F16: {
     user: {
@@ -185,18 +203,19 @@ export const FAILURE_MODE_ALERTS: Readonly<Record<FailureMode, FailureModeAlerts
     },
     operator: { when: 'every' },
     detector:
-      "pending: sendAlert's transport result has no failure shape yet; outbox schema pending",
+      'emailFailureOperatorAlert (permanent now, transient after retries; outbox schema pending)',
   },
   F17: {
     user: { kind: 'dashboard' },
     operator: { when: 'every' },
-    detector: 'thresholdFloorProblem (operator delivery needs a channel)',
+    detector:
+      'thresholdFloorProblem, logged by configCheck; the API cron emails the setting name when the email channel is up',
   },
   F18: {
     user: { kind: 'dashboard' },
     operator: { when: 'every' },
     detector:
-      'missingApiSettings (engine key pending: it does not exist yet; operator delivery needs a channel)',
+      'missingApiSettings, logged by configCheck; the API cron emails the names, and does not send when EMAIL_API_KEY or EMAIL_FROM is missing',
   },
   F19: {
     user: { kind: 'email', alerts: ['restore_lost_changes'] },
@@ -374,15 +393,16 @@ export function tickGaps(ticks: readonly TickFact[]): TickGaps {
  * DoD-2 (phase-2/PHASE2-PLAN.md:49): 4 x the worst gap is below the lowest act
  * threshold in use. `undefined` when either input is missing: absence is not health.
  * A margin check on the scheduler, not a TTL comparison: no entry TTL is read here.
- * Same rule as core's gapMarginHolds (packages/core/src/gap-margin.ts); duplicated
- * until apps/api can import core (see entriesAtRiskFromGap).
+ * Delegates to core (packages/core/src/gap-margin.ts). A negative worst gap is a
+ * ledger going down (a reset, not a gap), so it is undetermined here instead of
+ * throwing inside a detector.
  */
 export function gapMarginHolds(
   worstGapLedgers: bigint | undefined,
   lowestActLedgers: bigint | undefined,
 ): boolean | undefined {
-  if (worstGapLedgers === undefined || lowestActLedgers === undefined) return undefined;
-  return 4n * worstGapLedgers < lowestActLedgers;
+  if (worstGapLedgers !== undefined && worstGapLedgers < 0n) return undefined;
+  return coreGapMarginHolds(worstGapLedgers, lowestActLedgers);
 }
 
 /**
@@ -418,29 +438,56 @@ export function missingApiSettings(
   });
 }
 
-// ---- PROVISIONAL decisions: PM-accepted, pending Tih's confirmation ----
+// ---- F10 / F11 decisions (Fatih, 2026-10-29 17:03 WIB) ----
 
 export interface TestnetResetSignal {
-  /** Operator alert: ledger went backwards between consecutive ticks. */
+  /** Operator alert: ledger went backwards between consecutive ticks (signal 1). */
   readonly operatorAlert: boolean;
   /** DoD-2 measurement window must restart. */
   readonly restartDod2Window: boolean;
-  /** The user email needs signal 2 (pending on #482); never true from signal 1 alone. */
-  readonly userEmail: false;
+  /** User `testnet_reset` email: true only when signal 2 confirms a decrease. */
+  readonly userEmail: boolean;
   readonly decreases: readonly { readonly from: bigint; readonly to: bigint }[];
+  /** Decreases confirmed by signal 2 (the following tick is still <= `from`). */
+  readonly confirmed: readonly {
+    readonly from: bigint;
+    readonly to: bigint;
+    readonly next: bigint;
+  }[];
 }
 
 /**
- * F10 signal 1, PROVISIONAL (PM-accepted, pending Tih's confirmation):
- * observed_ledger decreasing between consecutive scheduler_ticks. Reads
- * tickGaps().nonIncreasing and keeps strict decreases only (an equal ledger is
- * a stall, not a reset). Triggers an operator alert and a DoD-2 window restart.
- * The user `testnet_reset` email waits on signal 2, pending on #482.
+ * F10 (option 3, Fatih 2026-10-29 17:03 WIB; signal 2 decided by PM 2026-10-29).
+ * Signal 1: observed_ledger strictly decreasing between consecutive
+ * scheduler_ticks (an equal ledger is a stall, not a reset). Triggers an
+ * operator alert and a DoD-2 window restart.
+ * Signal 2: the tick after the decrease still observes a ledger lower than or
+ * equal to the ledger before the decrease (it did not bounce back to the old
+ * network). Only a confirmed decrease sets `userEmail`. A decrease on the
+ * latest tick stays unconfirmed until the next tick exists.
  */
 export function testnetResetSignal(ticks: readonly TickFact[]): TestnetResetSignal {
-  const decreases = tickGaps(ticks).nonIncreasing.filter((s) => s.to < s.from);
+  const sorted = [...ticks].sort((a, b) => a.tickedAt - b.tickedAt);
+  const decreases: { from: bigint; to: bigint }[] = [];
+  const confirmed: { from: bigint; to: bigint; next: bigint }[] = [];
+  for (let i = 1; i < sorted.length; i++) {
+    const from = sorted[i - 1]!.observedLedger;
+    const to = sorted[i]!.observedLedger;
+    if (to >= from) continue;
+    decreases.push({ from, to });
+    const after = sorted[i + 1];
+    if (after !== undefined && after.observedLedger <= from) {
+      confirmed.push({ from, to, next: after.observedLedger });
+    }
+  }
   const hit = decreases.length > 0;
-  return { operatorAlert: hit, restartDod2Window: hit, userEmail: false, decreases };
+  return {
+    operatorAlert: hit,
+    restartDod2Window: hit,
+    userEmail: confirmed.length > 0,
+    decreases,
+    confirmed,
+  };
 }
 
 export interface EntryLedgersLeft {
@@ -450,13 +497,10 @@ export interface EntryLedgersLeft {
 }
 
 /**
- * F11 option 1, PROVISIONAL (PM-accepted, pending Tih's confirmation): an entry
+ * F11 option 1 (Fatih, 2026-10-29 17:03 WIB): an entry
  * is at risk when its ledgers left are below 4 x the running worst gap.
  * This is a scheduler-margin rule (gap vs ledgers left), not the act rule:
- * The rule is exported from core as belowGapMargin / gapMarginHolds
- * (packages/core/src/gap-margin.ts). It is not imported here yet: apps/api does
- * not depend on core, and the API deploy job runs wrangler without building
- * core's dist/ first. Keep this in step with core until that is wired.
+ * Delegates to core's belowGapMargin (packages/core/src/gap-margin.ts).
  * Returns undefined when the worst gap is unknown (absence is not health);
  * entries with unknown ledgers left are skipped.
  */
@@ -464,9 +508,102 @@ export function entriesAtRiskFromGap(
   entries: readonly EntryLedgersLeft[],
   worstGapLedgers: bigint | undefined,
 ): string[] | undefined {
-  if (worstGapLedgers === undefined) return undefined;
-  const margin = 4n * worstGapLedgers;
+  if (worstGapLedgers === undefined || worstGapLedgers < 0n) return undefined;
   return entries
-    .filter((e) => e.ledgersLeft !== undefined && BigInt(e.ledgersLeft) < margin)
+    .filter(
+      (e) =>
+        e.ledgersLeft !== undefined &&
+        belowGapMargin(BigInt(e.ledgersLeft), worstGapLedgers) === true,
+    )
     .map((e) => e.entryId);
+}
+
+// ---- Detectors on the final numbers (Fatih, 2026-10-29 17:03 WIB) ----
+
+/** Pulled-then-failed metric, option 1: 30 days rolling. */
+export const PULLED_THEN_FAILED_WINDOW_SECONDS = 30 * 24 * 60 * 60;
+/** A user needs at least this many pulled jobs in the window before a rate can breach. */
+export const PULLED_THEN_FAILED_MIN_PULLED = 3;
+/** Breach at a rate of at least 50%, compared in integers (failed × 2 ≥ pulled). */
+export const PULLED_THEN_FAILED_RATE_PERCENT = 50;
+
+export interface WindowedUserJobFact extends UserJobFact {
+  /** `jobs.pulled_at`, unix seconds; undefined when the pull did not confirm. */
+  readonly pulledAt: number | undefined;
+}
+
+export interface PulledThenFailedBreach extends PulledThenFailedRate {
+  readonly userId: string;
+}
+
+/**
+ * Pulled-then-failed breach (option 1): over the 30 days up to `nowSeconds`,
+ * a user with ≥ 3 pulled jobs and a pulled-then-failed rate ≥ 50%. Operator
+ * alert only; nothing is done to the user's account. Jobs with no `pulledAt`
+ * or pulled in the future are not counted. Sorted by userId.
+ */
+export function pulledThenFailedBreaches(
+  jobs: readonly WindowedUserJobFact[],
+  nowSeconds: number,
+): PulledThenFailedBreach[] {
+  const from = nowSeconds - PULLED_THEN_FAILED_WINDOW_SECONDS;
+  const inWindow = jobs.filter(
+    (j) => j.pulled && j.pulledAt !== undefined && j.pulledAt > from && j.pulledAt <= nowSeconds,
+  );
+  const out: PulledThenFailedBreach[] = [];
+  for (const [userId, r] of pulledThenFailedRates(inWindow)) {
+    if (r.pulled < PULLED_THEN_FAILED_MIN_PULLED) continue;
+    if (r.pulledThenFailed * 100 < r.pulled * PULLED_THEN_FAILED_RATE_PERCENT) continue;
+    out.push({ userId, ...r });
+  }
+  return out.sort((a, b) => (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0));
+}
+
+export interface FloatFacts {
+  /** Engine account balance in stroops; undefined when the read failed. */
+  readonly balanceStroops: bigint | undefined;
+  /** Sum of the pulls in flight (pulled, not yet extended or refunded): the refund headroom. */
+  readonly inFlightPullsStroops: bigint;
+  /** Sweep buffer. No default: undefined until the owner sets the number. */
+  readonly sweepBufferStroops: bigint | undefined;
+}
+
+export interface FloatCheck {
+  /** Balance below the headroom; undefined when the balance is unknown. */
+  readonly belowHeadroom: boolean | undefined;
+  /** Balance above cap = headroom + sweep buffer; undefined while the buffer or balance is unknown. */
+  readonly aboveCap: boolean | undefined;
+}
+
+/**
+ * F8 (option 2): headroom = the pulls in flight; cap = headroom + sweep
+ * buffer. Unknown inputs give undefined, never false (absence is not health).
+ */
+export function floatCheck(f: FloatFacts): FloatCheck {
+  return assessFloat(f);
+}
+
+/** The part of an email send failure F16 needs (apps/api/src/auth/mailer-error.ts). */
+export interface EmailFailureFacts {
+  readonly kind: 'rejected' | 'unavailable' | 'network';
+  readonly fetchStage?: 'build' | 'send';
+}
+
+/**
+ * Permanent: the provider rejected it (4xx other than 429), or the request
+ * could not even be built. Retrying the same request will not help.
+ */
+export const isPermanentEmailFailure = (f: EmailFailureFacts): boolean =>
+  f.kind === 'rejected' || (f.kind === 'network' && f.fetchStage === 'build');
+
+/**
+ * F16 (option 3): when the operator's Telegram alert goes out. A permanent
+ * rejection: now. A transient failure: only once its retries are exhausted
+ * (the retry bound itself is undetermined; the caller decides exhaustion).
+ */
+export function emailFailureOperatorAlert(
+  f: EmailFailureFacts,
+  retriesExhausted: boolean,
+): 'now' | 'wait_for_retries' {
+  return isPermanentEmailFailure(f) || retriesExhausted ? 'now' : 'wait_for_retries';
 }

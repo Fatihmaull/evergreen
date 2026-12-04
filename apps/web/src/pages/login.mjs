@@ -50,9 +50,18 @@ export function render() {
       <h2 class="section">2 · Wallet</h2>
       <div class="card card-pad stack">
         <p class="small muted">
+          You can add contracts to your watchlist with the email sign-in alone. A linked wallet is needed only
+          for autopilot and allowances.
+        </p>
+        <p class="small muted">
           Linking proves you control a Stellar account. Freighter will ask you to sign a sign-in challenge: a
           transaction with sequence number 0, which the network rejects, so it cannot move anything. Nothing on
           this page asks your wallet to sign a payment, an allowance or an extension.
+        </p>
+        <p class="small muted" id="unlink-allowance-note">
+          Unlinking a wallet from your account does not revoke the allowance it granted Evergreen’s engine: the
+          allowance stays on chain until it is revoked or reaches its expiry ledger.
+          <a href="/allowance/">Revoke it on the allowance page</a>.
         </p>
         <div class="row">
           <button id="connect-button" class="secondary" type="button">Connect Freighter</button>

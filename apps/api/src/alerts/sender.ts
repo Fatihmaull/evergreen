@@ -2,7 +2,7 @@
  * PH2-E2-06 send decision (docs/PH2-E2-06-ALERTS-DESIGN.md §2, §6). Sends go
  * through an injected transport shaped like the engine's
  * `EmailChannel.deliver(notification, eventId)`; apps/api does not import
- * packages/engine. No outbox here: that is Rakha's schema (§7).
+ * packages/engine. No outbox here: that is `AlertOutboxStore` (migration 0011).
  */
 import {
   alertsMode,
@@ -13,11 +13,18 @@ import {
   type AlertKind,
 } from './policy.js';
 
-/** Same shape as `Notification` in packages/core. */
+/**
+ * Same subject, body and severity as `Notification` in packages/core.
+ * `headers`, when present, are the RFC 8058 one-click pair for an optional
+ * alert. A sender copies them onto the message and does not log them: the
+ * URL contains the unsubscribe token. No sender in this package sends a
+ * user alert yet; the headers travel on the rendered message until one does.
+ */
 export interface AlertNotification {
   readonly subject: string;
   readonly body: string;
   readonly severity: 'info' | 'warn' | 'critical';
+  readonly headers?: Readonly<Record<string, string>>;
 }
 
 /** Structural match for `EmailChannel` built with mode 'send' for `recipient`. */
