@@ -6,7 +6,9 @@
 //   CHALLENGE_SIGNING_KEY  S… seed of the unfunded SEP-10 challenge-signing key
 // Plain vars auth also needs (not secret):
 //   DASHBOARD_ORIGIN  set below per environment (one exact origin, no wildcard)
-//   DASHBOARD_EXTRA_ORIGINS  optional (exact origins, comma-separated); production only while moving domains
+//   DASHBOARD_EXTRA_ORIGINS  optional (exact origins, comma-separated). Preview sets the
+//                            previous preview hostname and the revamp branch previews.
+//                            Production leaves it unset.
 //   EMAIL_FROM        alerts@mail.useevergreen.dev on both environments
 //                     (Resend domain mail.useevergreen.dev, verified 2026-11-30).
 //                     Both send as "Evergreen <alerts@…>" (display name, 2026-12-02, spam fix
@@ -46,11 +48,11 @@
     // 1082 (about 90 minutes).
     // Raised 2026-11-23 (CEF, under Fatih's standing authority). Lower it only with a new measurement.
     "THRESHOLD_FLOOR_LEDGERS": "4329",
-    // Production domain useevergreen.dev (Fatih, 2026-11-30). The old Pages hostname stays an
-    // extra origin during the move, so open sessions and links from it keep working; drop it
-    // once evergreen-stellar.pages.dev redirects to the new domain.
+    // Production domain useevergreen.dev (Fatih, 2026-11-30). The old Pages hostname is not
+    // an extra origin: GET and HEAD pages 301 to useevergreen.dev before any document is
+    // served from it (`functions/_middleware.ts`), and `/api/*` is not a document origin.
+    // Session cookies are host-only, so a reload lands on the new host.
     "DASHBOARD_ORIGIN": "https://useevergreen.dev",
-    "DASHBOARD_EXTRA_ORIGINS": "https://evergreen-stellar.pages.dev",
     "EMAIL_FROM": "Evergreen <alerts@mail.useevergreen.dev>",
     // Extend now (POST /jobs): OFF in production until DoD-2 ends (Fatih, 2026-11-24).
     // Only the exact string "true" turns it on.
@@ -80,11 +82,12 @@
         // preview accepts and refuses what production will.
         "THRESHOLD_FLOOR_LEDGERS": "4329",
         "DASHBOARD_ORIGIN": "https://preview.useevergreen.dev",
-        // Extra exact origins CSRF accepts besides DASHBOARD_ORIGIN (comma-separated, no
+        // Extra exact origins the origin check accepts besides DASHBOARD_ORIGIN (comma-separated, no
         // wildcard, no path). Preview only: the dashboard revamp branch (Fatih, 2026-11-24)
         // and the webr-preview Pages preview (PR #697), plus the old preview hostname during the
         // move to useevergreen.dev (2026-11-30), and the revamp-all branch (the new website,
-        // Fatih 2026-11-30) on its custom domain and its Pages alias.
+        // Fatih 2026-11-30) on its custom domain and its Pages alias. The revamp origins stay
+        // while those branches are under review: sign-in on their preview URLs needs them.
         "DASHBOARD_EXTRA_ORIGINS": "https://preview.evergreen-stellar.pages.dev, https://revamp-dashboard.evergreen-stellar.pages.dev, https://webr-preview.evergreen-stellar.pages.dev, https://revamp-all.useevergreen.dev, https://revamp-all.evergreen-stellar.pages.dev",
         "EMAIL_FROM": "Evergreen <alerts@mail.useevergreen.dev>",
         // User alerts on preview (Fatih, 2026-12-03, DoD-2 option A: autopilot-refusal emails

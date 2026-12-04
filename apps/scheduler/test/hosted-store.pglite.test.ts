@@ -9,6 +9,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { runHostedJob, type HostedChain } from '@evergreen/engine/dist/money-path.js';
 import {
+  OPEN_JOBS_SQL,
   autopilotWindow,
   enqueueAutopilotJobs,
   extendNowUsedToday,
@@ -260,7 +261,7 @@ describe('Stage 2 store as eg_scheduler', () => {
     expect(await store.read('pull')).toBeNull();
     await store.record('pull', { hash: 'e'.repeat(64), expiresAt: 1_800_000_000 });
     expect(await store.read('pull')).toEqual({ hash: 'e'.repeat(64), expiresAt: 1_800_000_000 });
-    await store.clear('pull');
+    await store.clear('pull', 'e'.repeat(64));
     expect(await store.read('pull')).toBeNull();
     await store.record('pull', {
       hash: 'f'.repeat(64),
@@ -415,6 +416,159 @@ describe('Stage 2 money step (runHostedStage) as eg_scheduler', () => {
       deps({ deadlineMs: 0 }),
     );
     expect(summary).toMatchObject({ enqueued: 1, jobs: 0, deadlineHit: true });
+  });
+});
+
+describe('two runners cannot both submit one job', () => {
+  const C4 = `C${'A'.repeat(55)}`;
+  const item = {
+    userId: U,
+    contractId: C4,
+    scope: { noDataKeys: true },
+    thresholdLedgers: 17_280n,
+    extendToLedgers: 535_680n,
+    budget: { perJobMax: 5_000_000n, per30dRemaining: 20_000_000n },
+  };
+  const plans = [{ network: 'testnet' as const, payerAccount: G, items: [item] }];
+  const extendPlan = {
+    requests: [],
+    skipped: { 'not-due': 0, expired: 0, undetermined: 0, 'no-budget': 0 },
+  };
+
+  beforeAll(async () => {
+    await pg.exec(
+      `INSERT INTO watch_items (user_id, network, contract_id, scope) VALUES ('${U}', 'testnet', '${C4}', '{"noDataKeys":true}')`,
+    );
+  });
+
+  it('a second record of the same step does not replace the hash', async () => {
+    await enqueueAutopilotJobs(
+      asScheduler,
+      [{ userId: U, contractId: C4, payerAccount: G }],
+      50_000n,
+    );
+    const job = (await openJobs(asScheduler, 10)).find((row) => row.contractId === C4);
+    const store = pgSubmittedStore(asScheduler, job!.id);
+    const first = await store.record('pull', {
+      hash: 'a'.repeat(64),
+      expiresAt: 1_800_000_060,
+      amountStroops: 10n,
+    });
+    const second = await store.record('pull', {
+      hash: 'b'.repeat(64),
+      expiresAt: 1_800_000_060,
+      amountStroops: 99n,
+    });
+    expect(first).toBe(true);
+    expect(second).toBe(false);
+    expect((await store.read('pull'))?.hash).toBe('a'.repeat(64));
+    await asScheduler(
+      `UPDATE jobs SET status = 'preflight-failed', pull_submitted_hash = NULL, pull_submitted_expires_at = NULL, attempts = 0 WHERE id = $1::uuid`,
+      [job!.id],
+    );
+  });
+
+  it('two concurrent stages submit one pull', async () => {
+    await enqueueAutopilotJobs(
+      asScheduler,
+      [{ userId: U, contractId: C4, payerAccount: G }],
+      50_001n,
+    );
+    let pulls = 0;
+    let opened = 0;
+    let release = (): void => {};
+    const barrier = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let tail: Promise<unknown> = Promise.resolve();
+    const serialized = <T>(fn: () => Promise<T>): Promise<T> => {
+      const run = tail.then(fn, fn);
+      tail = run.then(
+        () => undefined,
+        () => undefined,
+      );
+      return run;
+    };
+    const query: Query = async (sql, params) => {
+      if (sql === OPEN_JOBS_SQL) {
+        opened += 1;
+        if (opened === 2) release();
+        await barrier;
+      }
+      return serialized(() => asScheduler(sql, params));
+    };
+    const transaction: Transaction = (statements) => serialized(() => txAsScheduler(statements));
+    const chain: HostedChain = {
+      simulateRent: () => Promise.resolve(1_000_000n),
+      allowanceRemaining: () => Promise.resolve(9_000_000n),
+      balance: () => Promise.resolve(9_000_000n),
+      pull: () => {
+        pulls += 1;
+        return Promise.resolve({
+          hash: '9'.repeat(64),
+          feeDeclaredStroops: 200n,
+          feeChargedStroops: 150n,
+        });
+      },
+      extend: () =>
+        Promise.resolve({
+          hash: '8'.repeat(64),
+          feeDeclaredStroops: 9_000n,
+          feeChargedStroops: 8_000n,
+          succeeded: true,
+          transient: false,
+          chargedRentStroops: 1_000_000n,
+        }),
+      refund: () =>
+        Promise.resolve({
+          hash: '7'.repeat(64),
+          feeDeclaredStroops: 100n,
+          feeChargedStroops: 100n,
+        }),
+    };
+    const stageDeps = (): HostedStageDeps => ({
+      config: { mode: 'live', retryMarginStroops: 10_000n, maxJobs: 3, deadlineMs: 300_000 },
+      query,
+      transaction,
+      chainFor: () => Promise.resolve(chain),
+    });
+    const input = { observedLedger: 9_000_180, plans, extendPlan };
+    await Promise.all([runHostedStage(input, stageDeps()), runHostedStage(input, stageDeps())]);
+    expect(pulls).toBe(1);
+    const open = await openJobs(asScheduler, 5);
+    expect(open.filter((job) => job.contractId === C4)).toEqual([]);
+  });
+
+  it('a thrown job is logged with its id and without the error text', async () => {
+    await enqueueAutopilotJobs(
+      asScheduler,
+      [{ userId: U, contractId: C4, payerAccount: G }],
+      50_002n,
+    );
+    const logs: Record<string, unknown>[] = [];
+    const secret = 'S' + 'E'.repeat(55);
+    const summary = await runHostedStage(
+      { observedLedger: 9_000_360, plans, extendPlan },
+      {
+        config: { mode: 'live', retryMarginStroops: 10_000n, maxJobs: 3, deadlineMs: 300_000 },
+        query: asScheduler,
+        transaction: txAsScheduler,
+        log: (entry) => logs.push(entry),
+        chainFor: () => Promise.reject(new Error(`engine key ${secret} payer ${G}`)),
+      },
+    );
+    expect(summary.failed).toBe(1);
+    expect(logs).toHaveLength(1);
+    expect(logs[0]).toMatchObject({
+      event: 'scheduler.hosted_job_failed',
+      code: 'INTERNAL',
+      errorName: 'Error',
+    });
+    expect(typeof logs[0]?.['jobId']).toBe('string');
+    const line = JSON.stringify(logs);
+    expect(line).not.toContain(secret);
+    expect(line).not.toContain(G);
+    expect(line).not.toContain('engine key');
   });
 });
 

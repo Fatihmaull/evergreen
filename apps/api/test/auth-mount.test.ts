@@ -71,7 +71,11 @@ function req(
   path: string,
   o: { body?: unknown; cookie?: string; csrf?: string; origin?: string } = {},
 ): Request {
-  const headers = new Headers({ 'content-type': 'application/json', origin: o.origin ?? ORIGIN });
+  const headers = new Headers({
+    'content-type': 'application/json',
+    origin: o.origin ?? ORIGIN,
+    'cf-connecting-ip': '203.0.113.4',
+  });
   if (o.cookie !== undefined) headers.set('cookie', o.cookie);
   if (o.csrf !== undefined) headers.set(CSRF_HEADER, o.csrf);
   return new Request(`${ORIGIN}${API_BASE}${path}`, {
@@ -430,7 +434,7 @@ describe('guard removal through the router: every write path', () => {
     }
     const res = await call('POST', '/auth/email/start', { body: { email: 'a@example.test' } });
     expect(res.status).toBe(429);
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(1);
   });
 
   it('POST /auth/email/verify without the right code makes no session', async () => {
@@ -521,11 +525,10 @@ describe('Worker mount: each route requires only its own settings', () => {
     ]);
     const wrangler = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
     const configured = [...wrangler.matchAll(/"DASHBOARD_EXTRA_ORIGINS":\s*"([^"]+)"/g)];
-    // Production (top level) first, then env.preview. Production carries only the
-    // old Pages hostname while the dashboard moves to useevergreen.dev.
-    expect(configured).toHaveLength(2);
-    expect(parseExtraOrigins(configured[0]?.[1])).toEqual(['https://evergreen-stellar.pages.dev']);
-    expect(parseExtraOrigins(configured[1]?.[1])).toEqual([
+    // Production leaves the var unset. Preview keeps the previous preview
+    // hostname and the revamp branch previews under review (see wrangler.jsonc).
+    expect(configured).toHaveLength(1);
+    expect(parseExtraOrigins(configured[0]?.[1])).toEqual([
       'https://preview.evergreen-stellar.pages.dev',
       'https://revamp-dashboard.evergreen-stellar.pages.dev',
       'https://webr-preview.evergreen-stellar.pages.dev',
@@ -550,14 +553,14 @@ describe('Worker mount: each route requires only its own settings', () => {
     }
   });
 
-  it('without DASHBOARD_ORIGIN: session and wallet routes answer 503, email start does not need it', async () => {
+  it('without DASHBOARD_ORIGIN: session, wallet and email routes answer 503', async () => {
     delete env.DASHBOARD_ORIGIN;
     for (const [m, p] of [...CHALLENGE, ...SESSION_ONLY]) {
       expect((await call(m, concrete(p), m === 'GET' ? {} : { body: {} })).status).toBe(503);
     }
     expect(
       (await call('POST', '/auth/email/start', { body: { email: 'a@example.test' } })).status,
-    ).toBe(202);
+    ).toBe(503);
   });
 
   it('🔴 guard removal: a route never reads a setting it did not declare (an empty pepper is not a key)', async () => {

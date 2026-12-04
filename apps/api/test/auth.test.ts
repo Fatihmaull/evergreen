@@ -34,6 +34,8 @@ describe('auth configuration', () => {
     expect(config.signinCodeMaxFailures).toBe(5);
     expect(config.emailSendsPerAddress).toEqual({ limit: 3, window: 900 });
     expect(config.emailSendsPerIp).toEqual({ limit: 20, window: 3600 });
+    expect(config.emailSendsPerAddressTotal).toEqual({ limit: 6, window: 900 });
+    expect(config.signinCodeMaxFailuresTotal).toBe(10);
     expect(config.signinCodeDigits).toBe(8);
   });
 
@@ -45,6 +47,11 @@ describe('auth configuration', () => {
 
   it.each(['0', '-1', '1.5', 'ten', ' 5', '5s'])('refuses %j rather than guessing', (raw) => {
     expect(() => loadAuthConfig({ EMAIL_SENDS_PER_IP: raw })).toThrow(AuthConfigError);
+  });
+
+  it('refuses a total cap below the per-client cap', () => {
+    expect(() => loadAuthConfig({ SIGNIN_CODE_MAX_FAILURES_TOTAL: '4' })).toThrow(AuthConfigError);
+    expect(() => loadAuthConfig({ EMAIL_SENDS_PER_ADDRESS_TOTAL: '2' })).toThrow(AuthConfigError);
   });
 
   it('refuses an idle timeout longer than the absolute one', () => {
@@ -76,7 +83,15 @@ describe('email sign-in codes', () => {
     code: string,
     now = NOW + 1,
     mail = email,
-  ) => verifySigninCode({ record, email: mail, code, now, config, pepper: PEPPER });
+  ) =>
+    verifySigninCode({
+      record,
+      email: mail,
+      code,
+      now,
+      pepper: PEPPER,
+      maxFailuresTotal: config.signinCodeMaxFailuresTotal,
+    });
   const wrong = (code: string) => (code === '00000000' ? '11111111' : '00000000');
 
   it('normalises an address and refuses what is not one', () => {
@@ -106,7 +121,9 @@ describe('email sign-in codes', () => {
     expect((await verify(record, code, NOW + 600)).result).toBe('invalid');
   });
 
-  it('🔴 voids a code after the failure limit, even when the next guess is right', async () => {
+  it('records five failures and still accepts the right code', async () => {
+    // The route, not this function, caps attempts per client. A global void
+    // here would burn the code for a different client.
     const { code, record } = await issued();
     let current = record;
     for (let i = 0; i < 5; i++) {
@@ -115,7 +132,15 @@ describe('email sign-in codes', () => {
       current = r.record!;
     }
     expect(current.failures).toBe(5);
-    expect((await verify(current, code)).result).toBe('invalid');
+    expect((await verify(current, code)).result).toBe('ok');
+  });
+
+  it('voids the code once failures reach the total from all clients', async () => {
+    const { code, record } = await issued();
+    const atTotal = { ...record, failures: config.signinCodeMaxFailuresTotal };
+    expect((await verify(atTotal, code)).result).toBe('invalid');
+    const below = { ...record, failures: config.signinCodeMaxFailuresTotal - 1 };
+    expect((await verify(below, code)).result).toBe('ok');
   });
 
   it('counts a malformed guess as a failure', async () => {
@@ -131,8 +156,8 @@ describe('email sign-in codes', () => {
       email,
       code,
       now: NOW + 1,
-      config,
       pepper: 'another-pepper',
+      maxFailuresTotal: config.signinCodeMaxFailuresTotal,
     });
     expect(otherKey.result).toBe('invalid');
   });

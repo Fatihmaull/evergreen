@@ -79,7 +79,11 @@ describe('the mailer calls fetch without itself as `this`', () => {
     const res = await handle(
       new Request(`${ORIGIN}${API_BASE}/auth/email/start`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', origin: ORIGIN },
+        headers: {
+          'content-type': 'application/json',
+          origin: ORIGIN,
+          'cf-connecting-ip': '203.0.113.4',
+        },
         body: JSON.stringify({ email: ADDRESS }),
       }),
       env,

@@ -4,6 +4,7 @@
  * `SENDING_FACT` stays `unknown`. This file does not send mail.
  */
 import { apiRequest } from '../lib/api';
+import { sessionProbe, watchlistAllowed } from '../lib/session-probe';
 import {
   isOptionalKind,
   loadPreferences,
@@ -66,13 +67,18 @@ if (root !== null) {
   root.innerHTML = alertsHtml({ kind: 'reading' });
   const confirmed = new Map<OptionalKind, boolean>();
 
-  void loadPreferences().then((read) => {
+  void loadPreferences().then(async (read) => {
     root.innerHTML = alertsHtml(read, { watchlist: 'pending' });
     if (read.kind !== 'ready') return;
     for (const item of read.items) {
       if (isOptionalKind(item.kind)) confirmed.set(item.kind, item.enabled);
     }
 
+    const session = await sessionProbe();
+    if (!watchlistAllowed(session)) {
+      paintWatchlist('unread');
+      return;
+    }
     void apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).then((outcome) => {
       paintWatchlist(outcome.kind === 'ok' ? watchlistFact(outcome.data) : 'unread');
     });

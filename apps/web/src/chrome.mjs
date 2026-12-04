@@ -1,3 +1,5 @@
+import { FONT_PRELOAD, scriptTag } from './head.mjs';
+
 /**
  * The shell every dashboard and reference page sits inside: sidebar, status bar,
  * footer. It is a build-time template rather than a component, so the pages that
@@ -97,8 +99,13 @@ export function shell({
   lead,
   body,
   script,
+  scriptModule = false,
+  path,
   cadence,
 }) {
+  if (typeof path !== 'string' || !path.startsWith('/')) {
+    throw new Error('shell: every page needs a canonical path');
+  }
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -106,9 +113,8 @@ export function shell({
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${title}</title>
     <meta name="description" content="${description}" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400&family=Newsreader:opsz,wght@6..72,400&family=Space+Mono&display=swap" />
+    <link rel="canonical" href="${path}" />
+    ${FONT_PRELOAD}
     <link rel="stylesheet" href="/assets/styles.css" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -146,8 +152,8 @@ export function shell({
         </footer>
       </div>
     </div>
-    <script src="/assets/chrome.js"></script>
-    ${script ? `<script src="${script}"></script>` : ''}
+    ${scriptTag('/assets/chrome.js')}
+    ${script ? scriptTag(script, { module: scriptModule }) : ''}
   </body>
 </html>
 `;

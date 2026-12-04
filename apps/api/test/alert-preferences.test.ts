@@ -75,7 +75,10 @@ interface Opts {
 }
 
 function req(method: string, path: string, o: Opts = {}): Request {
-  const headers = new Headers({ 'content-type': 'application/json' });
+  const headers = new Headers({
+    'content-type': 'application/json',
+    'cf-connecting-ip': '203.0.113.4',
+  });
   if (o.origin !== null) headers.set('origin', o.origin ?? ORIGIN);
   if (o.cookie !== undefined) headers.set('cookie', o.cookie);
   if (o.csrf !== undefined) headers.set(CSRF_HEADER, o.csrf);

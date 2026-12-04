@@ -1,7 +1,8 @@
 /**
  * The auth routes of docs/API.md §4, over `AuthStore`. Every state-changing
  * route needs a valid session and passes CSRF (§3), except the two sign-in
- * routes, which have no session yet and are rate-limited instead.
+ * routes. Those have no session yet: they require the same origin allowlist
+ * and a JSON body (`preAuthAllows`), then a per-client rate limit.
  *
  * **Email never authorises anything that moves XLM.** No route here moves
  * XLM, signs or submits a transaction. A wallet link is proven by the wallet's
@@ -13,7 +14,7 @@ import type { Keypair } from '@stellar/stellar-sdk';
 import { StrKey } from '@stellar/stellar-sdk';
 import type { AuthConfig } from './config.js';
 import { apiError } from '../router.js';
-import { CSRF_HEADER, csrfAllows } from './csrf.js';
+import { CSRF_HEADER, csrfAllows, preAuthAllows } from './csrf.js';
 import { hitLimit } from './rate-limit.js';
 import {
   clearedSessionCookie,
@@ -27,7 +28,7 @@ import {
   touchSession,
   type SessionRow,
 } from './sessions.js';
-import { issueSigninCode, normalizeEmail, verifySigninCode } from './signin-codes.js';
+import { codeUsable, issueSigninCode, normalizeEmail, verifySigninCode } from './signin-codes.js';
 import type { AuthStore, Mailer, User, WalletLink } from './store.js';
 import {
   issueWalletChallenge,
@@ -46,12 +47,17 @@ export interface AuthDeps {
   /** The dashboard's origin; CSRF's `Origin` check compares against it. */
   readonly allowedOrigin: string;
   /**
-   * Further exact origins CSRF accepts (`DASHBOARD_EXTRA_ORIGINS`, preview
-   * only, e.g. a branch preview of the dashboard). Empty or absent in production.
+   * Further exact origins the origin check accepts (`DASHBOARD_EXTRA_ORIGINS`).
+   * Empty when the environment does not set the var.
    */
   readonly extraOrigins?: readonly string[];
   /** Unix seconds. */
   readonly now: () => number;
+  /**
+   * Optional sink for `auth.client_ip_missing`. Defaults to one JSON line on
+   * stderr. The line names the route only: no address, no code, no IP.
+   */
+  readonly log?: (entry: Readonly<Record<string, unknown>>) => void;
 }
 
 /**
@@ -152,30 +158,88 @@ export async function requireSession(request: Request, deps: AuthDeps): Promise<
   return { row: touched, user };
 }
 
-function clientIp(request: Request): string {
-  return request.headers.get('cf-connecting-ip') ?? 'unknown';
+/**
+ * The client address Cloudflare sets on a request that reached the edge.
+ * Absent, blank, `unknown`, or a list is not an address. Callers must not
+ * share one bucket: the pre-auth routes then limit by address only.
+ */
+export function clientIp(request: Request): string | undefined {
+  const raw = request.headers.get('cf-connecting-ip');
+  if (raw === null) return undefined;
+  const ip = raw.trim();
+  if (ip === '' || ip.length > 64 || ip.toLowerCase() === 'unknown') return undefined;
+  if (/[\s,]/.test(ip)) return undefined;
+  return ip;
 }
 
+/** Origin allowlist plus JSON. A missing client address is not a refusal. */
+function guardPreAuth(
+  request: Request,
+  deps: AuthDeps,
+): { readonly ip: string | undefined } | Response {
+  const allowed = preAuthAllows({
+    method: request.method,
+    origin: request.headers.get('origin'),
+    allowedOrigin: deps.allowedOrigin,
+    ...(deps.extraOrigins === undefined ? {} : { extraOrigins: deps.extraOrigins }),
+    contentType: request.headers.get('content-type'),
+  });
+  if (!allowed) return authError(403, 'CSRF_FAILED', 'Request refused.');
+  return { ip: clientIp(request) };
+}
+
+function noteMissingIp(deps: AuthDeps, route: 'email-start' | 'email-verify'): void {
+  const entry = { event: 'auth.client_ip_missing', route };
+  if (deps.log !== undefined) deps.log(entry);
+  else console.error(JSON.stringify(entry));
+}
+
+/** One client and one address. The newline cannot appear in either part. */
+const clientAndEmail = (ip: string, email: string): string => `${ip}\n${email}`;
+
 async function emailStart(request: Request, deps: AuthDeps): Promise<Response> {
+  const guarded = guardPreAuth(request, deps);
+  if (guarded instanceof Response) return guarded;
   const body = await readJson(request);
   const now = deps.now();
-  const ipDecision = await hitLimit(deps.store.counters, {
-    scope: 'email-start-ip',
-    subject: clientIp(request),
-    limit: deps.config.emailSendsPerIp,
-    now,
-  });
-  if (!ipDecision.allowed) return rateLimited(ipDecision.retryAfterSeconds);
+  if (guarded.ip === undefined) noteMissingIp(deps, 'email-start');
+  else {
+    const ipDecision = await hitLimit(deps.store.counters, {
+      scope: 'email-start-ip',
+      subject: guarded.ip,
+      limit: deps.config.emailSendsPerIp,
+      now,
+    });
+    if (!ipDecision.allowed) return rateLimited(ipDecision.retryAfterSeconds);
+  }
   const email = typeof body?.['email'] === 'string' ? normalizeEmail(body['email']) : null;
   // Always 202 for a malformed or unknown address: the route cannot enumerate users.
   if (email === null) return jsonResponse(202, null);
+  // With an address, the cap is per client and address. Without one, it is per
+  // address only: there is no shared `unknown` bucket, and the request is not refused.
   const addrDecision = await hitLimit(deps.store.counters, {
-    scope: 'email-start-address',
-    subject: email,
+    scope: guarded.ip === undefined ? 'email-start-address' : 'email-start-ip-email',
+    subject: guarded.ip === undefined ? email : clientAndEmail(guarded.ip, email),
     limit: deps.config.emailSendsPerAddress,
     now,
   });
   if (!addrDecision.allowed) return rateLimited(addrDecision.retryAfterSeconds);
+  if (guarded.ip !== undefined) {
+    // Across every client: rotating IPs must not buy unlimited fresh codes.
+    const totalDecision = await hitLimit(deps.store.counters, {
+      scope: 'email-start-address-total',
+      subject: email,
+      limit: deps.config.emailSendsPerAddressTotal,
+      now,
+    });
+    if (!totalDecision.allowed) return rateLimited(totalDecision.retryAfterSeconds);
+  }
+  const existing = await deps.store.getSigninCode(email);
+  // A live code stays. Another caller cannot replace it, and this request
+  // still counted above, so it does not buy extra guesses after the TTL. A
+  // code voided by too many wrong guesses in total is not live.
+  if (codeUsable(existing, now, deps.config.signinCodeMaxFailuresTotal))
+    return jsonResponse(202, null);
   const { code, record } = await issueSigninCode({
     email,
     now,
@@ -183,7 +247,14 @@ async function emailStart(request: Request, deps: AuthDeps): Promise<Response> {
     pepper: deps.pepper,
   });
   await deps.store.putSigninCode(record);
-  await deps.mailer.sendSigninCode(email, code);
+  try {
+    await deps.mailer.sendSigninCode(email, code);
+  } catch (error) {
+    // The mail did not go out. Drop the code so a retry can issue another,
+    // instead of holding a code the person never received.
+    await deps.store.putSigninCode({ ...record, used: true });
+    throw error;
+  }
   return jsonResponse(202, null);
 }
 
@@ -194,19 +265,58 @@ function rateLimited(retryAfterSeconds: number): Response {
 }
 
 async function emailVerify(request: Request, deps: AuthDeps): Promise<Response> {
+  const guarded = guardPreAuth(request, deps);
+  if (guarded instanceof Response) return guarded;
   const body = await readJson(request);
   const invalid = () => authError(401, 'CODE_INVALID', 'That code is not valid.');
   const email = typeof body?.['email'] === 'string' ? normalizeEmail(body['email']) : null;
   const code = body?.['code'];
   if (email === null || typeof code !== 'string') return invalid();
   const now = deps.now();
+  if (guarded.ip === undefined) noteMissingIp(deps, 'email-verify');
+  const stored = await deps.store.getSigninCode(email);
+  // Attempts are per client and per code. Five wrong guesses from one IP do
+  // not burn the code for the person who asked for it. A new code (a new MAC)
+  // starts a fresh count. With no client address the cap is per address and
+  // code, not one bucket shared by every such caller. The answer stays
+  // CODE_INVALID, same as a wrong code.
+  const generation = stored === undefined ? 'none' : stored.codeMac.slice(0, 16);
+  const attempts = await hitLimit(deps.store.counters, {
+    scope: guarded.ip === undefined ? 'email-verify-address' : 'email-verify-ip-email',
+    subject:
+      guarded.ip === undefined
+        ? `${email}\n${generation}`
+        : `${clientAndEmail(guarded.ip, email)}\n${generation}`,
+    limit: { limit: deps.config.signinCodeMaxFailures, window: deps.config.signinCodeTtl },
+    now,
+  });
+  if (!attempts.allowed) return invalid();
+  // Attempts on this code from every client together, counted atomically.
+  // Past the total the code is void: it is stored as such, so the next start
+  // issues a fresh one instead of keeping a code nobody can use.
+  if (stored !== undefined) {
+    const total = await hitLimit(deps.store.counters, {
+      scope: 'email-verify-code-total',
+      subject: `${email}\n${generation}`,
+      limit: { limit: deps.config.signinCodeMaxFailuresTotal, window: deps.config.signinCodeTtl },
+      now,
+    });
+    if (!total.allowed) {
+      if (stored.failures < deps.config.signinCodeMaxFailuresTotal)
+        await deps.store.putSigninCode({
+          ...stored,
+          failures: deps.config.signinCodeMaxFailuresTotal,
+        });
+      return invalid();
+    }
+  }
   const { result, record } = await verifySigninCode({
-    record: await deps.store.getSigninCode(email),
+    record: stored,
     email,
     code,
     now,
-    config: deps.config,
     pepper: deps.pepper,
+    maxFailuresTotal: deps.config.signinCodeMaxFailuresTotal,
   });
   if (record !== undefined) await deps.store.putSigninCode(record);
   if (result !== 'ok') return invalid();

@@ -11,9 +11,9 @@ import { hmacSha256Hex, randomDigits, timingSafeEqual } from './crypto.js';
  * reads the environment). The MAC also binds the code to its email address,
  * so a code is worthless for any other account.
  *
- * **One record per address; issuing a new code replaces the old one.** Only
- * the latest code can work, which is what a person asking for "a new code"
- * expects.
+ * **One record per address.** A start while that code is still unused and
+ * unexpired does not replace it, so another caller cannot invalidate it.
+ * After it expires or is used, a new start replaces the row.
  */
 export interface SigninCodeRecord {
   /** Normalised address (see `normalizeEmail`). */
@@ -65,9 +65,15 @@ export async function issueSigninCode(args: {
  * `ok` exactly once per code; `invalid` for everything else.
  *
  * **Every refusal is the same answer**: no record, a used code, an expired
- * code, a code past its failure limit, a malformed guess and a wrong guess.
- * Telling them apart would tell an attacker which one they hit (docs/API.md
- * §4, and WEBF's §9a copy depends on it).
+ * code, a malformed guess and a wrong guess. Telling them apart would tell
+ * an attacker which one they hit (docs/API.md §4, and WEBF's §9a copy
+ * depends on it).
+ *
+ * Wrong guesses increment `failures`. The route caps attempts per client
+ * (`email-verify` in `routes.ts`), so one client cannot burn the code alone.
+ * Across all clients the code is void once `failures` reaches
+ * `maxFailuresTotal`: without that, rotating IPs buys unlimited guesses. A
+ * void code no longer blocks a new start (`codeUsable`).
  *
  * `record` is what the caller must store back. It is absent only when there
  * was nothing to update.
@@ -77,15 +83,14 @@ export async function verifySigninCode(args: {
   readonly email: string;
   readonly code: string;
   readonly now: number;
-  readonly config: AuthConfig;
   readonly pepper: string;
+  readonly maxFailuresTotal: number;
 }): Promise<{ readonly result: 'ok' | 'invalid'; readonly record?: SigninCodeRecord }> {
   const { record } = args;
   // No separate email comparison: the MAC binds the code to its address, so
   // a code checked under another address fails there (tested).
   if (record === undefined) return { result: 'invalid' };
-  if (record.used || args.now >= record.expiresAt) return { result: 'invalid', record };
-  if (record.failures >= args.config.signinCodeMaxFailures) return { result: 'invalid', record };
+  if (!codeUsable(record, args.now, args.maxFailuresTotal)) return { result: 'invalid', record };
   // A malformed guess needs no separate check: it fails the MAC like any
   // other wrong code, and counts as a failure (tested).
   const matches = timingSafeEqual(
@@ -94,4 +99,18 @@ export async function verifySigninCode(args: {
   );
   if (!matches) return { result: 'invalid', record: { ...record, failures: record.failures + 1 } };
   return { result: 'ok', record: { ...record, used: true } };
+}
+
+/** Unused, unexpired and not voided by too many wrong guesses in total. */
+export function codeUsable(
+  record: Pick<SigninCodeRecord, 'used' | 'expiresAt' | 'failures'> | undefined,
+  now: number,
+  maxFailuresTotal: number,
+): boolean {
+  return (
+    record !== undefined &&
+    !record.used &&
+    now < record.expiresAt &&
+    record.failures < maxFailuresTotal
+  );
 }

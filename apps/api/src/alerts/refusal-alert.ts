@@ -39,7 +39,7 @@ export type UserSideRefusal = (typeof USER_SIDE_REFUSALS)[number];
  * `$2` = lookback seconds.
  */
 export const RECENT_REFUSALS_SQL = `SELECT w.user_id::text AS user_id, w.contract_id, u.email,
-  w.budget_per_job_max::text AS per_job, w.budget_per_30d_max::text AS per_30d, sp.spent AS spent_30d,
+  w.budget_per_job_max::text AS per_job, w.budget_per_30d_max::text AS per_30d, sp.spent AS spent_30d, sp.missing_pull,
   l.id::text AS job_id, l.preflight->>'reason' AS reason,
   l.preflight->>'rentStroops' AS rent,
   coalesce((SELECT p.id::text FROM jobs p
@@ -57,10 +57,13 @@ JOIN LATERAL (
 ) l ON true
 LEFT JOIN LATERAL (
   -- The engine's 30-day spend (packages/engine/src/pg-tenant-store.ts SPENT_LAST_30D_SQL), same
-  -- definition: pulled minus refunded, per job that pulled in the last 720 hours.
-  SELECT coalesce(sum(s.net), 0)::text AS spent FROM (
+  -- definition: pulled minus refunded, per job that pulled in the last 720 hours. missing_pull
+  -- counts pulled jobs with no pull row: then the spend is unknown, as in the engine.
+  SELECT coalesce(sum(s.net), 0)::text AS spent,
+    count(*) FILTER (WHERE NOT s.has_pull)::text AS missing_pull FROM (
     SELECT j.id,
-      coalesce(sum(CASE WHEN f.kind = 'pull' THEN f.amount WHEN f.kind = 'refund' THEN -f.amount END), 0) AS net
+      coalesce(sum(CASE WHEN f.kind = 'pull' THEN f.amount WHEN f.kind = 'refund' THEN -f.amount END), 0) AS net,
+      coalesce(bool_or(f.kind = 'pull'), false) AS has_pull
     FROM jobs j LEFT JOIN fee_ledger f ON f.job_id = j.id AND f.kind IN ('pull', 'refund')
     WHERE j.user_id = w.user_id AND j.network = w.network AND j.contract_id = w.contract_id
       AND j.pulled_at > to_timestamp($1) - interval '720 hours'
@@ -79,7 +82,10 @@ export interface Refusal {
   readonly jobId: string;
   readonly reason: UserSideRefusal;
   readonly anchor: string;
-  /** The item's caps and 30-day spend NOW (when the email is built), not at refusal time. */
+  /**
+   * The item's caps and 30-day spend NOW (when the email is built), not at refusal time.
+   * The spend is undefined when it is unknown (a pulled job with no pull row), like the engine.
+   */
   readonly perJobMaxStroops: bigint | undefined;
   readonly per30dMaxStroops?: bigint | undefined;
   readonly spent30dStroops?: bigint | undefined;
@@ -111,7 +117,7 @@ export function refusalFromRow(row: Readonly<Record<string, unknown>>): Refusal 
     anchor,
     perJobMaxStroops: stroops(row['per_job']),
     per30dMaxStroops: stroops(row['per_30d']),
-    spent30dStroops: signedStroops(row['spent_30d']),
+    spent30dStroops: row['missing_pull'] === '0' ? signedStroops(row['spent_30d']) : undefined,
     rentStroops: stroops(row['rent']),
   };
 }
@@ -131,6 +137,15 @@ export function refusalKind(reason: UserSideRefusal): Exclude<AlertKind, 'approa
   return reason === 'allowance-short' ? 'allowance_missing' : 'preflight_failed';
 }
 
+/**
+ * What is left of Per 30 days, the engine's way (packages/engine `tenants.ts`): a negative spend
+ * (more refunded than pulled in the window) counts as 0, and the result is never below 0.
+ */
+function per30dLeft(cap: bigint, spent: bigint): bigint {
+  const left = cap - (spent < 0n ? 0n : spent);
+  return left < 0n ? 0n : left;
+}
+
 /** Which cap a budget refusal hit, judged NOW with the engine's order (`checkBudget`). */
 export type BudgetLimitHit = 'per-job' | 'per-30d' | 'covered-now' | 'unknown';
 
@@ -143,8 +158,7 @@ export function budgetLimitHit(r: Refusal, needStroops: bigint | undefined): Bud
   if (needStroops === undefined || r.perJobMaxStroops === undefined) return 'unknown';
   if (needStroops > r.perJobMaxStroops) return 'per-job';
   if (r.per30dMaxStroops === undefined || r.spent30dStroops === undefined) return 'unknown';
-  const left = r.per30dMaxStroops - r.spent30dStroops;
-  if (needStroops > (left < 0n ? 0n : left)) return 'per-30d';
+  if (needStroops > per30dLeft(r.per30dMaxStroops, r.spent30dStroops)) return 'per-30d';
   return 'covered-now';
 }
 
@@ -168,8 +182,8 @@ export function refusalDetail(r: Refusal, retryMarginStroops: bigint | undefined
   if (hit === 'per-job')
     return `${needText} Your Per job limit is ${xlm(r.perJobMaxStroops!)} XLM. Raise Per job to at least ${xlm(need)} XLM in Edit autopilot. Autopilot runs again on the next tick after you raise it.`;
   if (hit === 'per-30d') {
-    const left = r.per30dMaxStroops! - r.spent30dStroops!;
-    return `${needText} Your Per 30 days limit is ${xlm(r.per30dMaxStroops!)} XLM and ${xlm(left < 0n ? 0n : left)} XLM of it is left. Raise Per 30 days in Edit autopilot. Autopilot runs again on the next tick after you raise it.`;
+    const left = per30dLeft(r.per30dMaxStroops!, r.spent30dStroops!);
+    return `${needText} Your Per 30 days limit is ${xlm(r.per30dMaxStroops!)} XLM and ${xlm(left)} XLM of it is left. Raise Per 30 days in Edit autopilot. Autopilot runs again on the next tick after you raise it.`;
   }
   return `${needText} Your limits now cover it (Per job ${xlm(r.perJobMaxStroops!)} XLM), so nothing needs changing: autopilot runs again on the next tick.`;
 }

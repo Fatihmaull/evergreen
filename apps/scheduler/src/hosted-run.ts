@@ -29,6 +29,7 @@ import { checkBudget, type TenantItem, type TenantPlan } from '@evergreen/engine
 import type { ExtendPlan } from './extend-plan.js';
 import {
   autopilotWindow,
+  claimJob,
   enqueueAutopilotJobs,
   extendNowUsedToday,
   loadJob,
@@ -91,6 +92,12 @@ export interface HostedStageDeps {
   /** Builds the chain port for one job (live only). Throws if the item's entries cannot be read. */
   readonly chainFor: (job: HostedJobSnapshot, item: TenantItem) => Promise<HostedChain>;
   readonly now?: () => number;
+  /**
+   * One JSON object per failed job. The default writes it to stderr. The line
+   * carries the job id and an error name, never a message (a message can hold
+   * an account, a URL or a key).
+   */
+  readonly log?: (entry: Readonly<Record<string, unknown>>) => void;
 }
 
 export interface HostedStageSummary extends HostedJobCounts {
@@ -158,11 +165,18 @@ export async function runHostedStage(
   const outcomes: HostedJobOutcome[] = [];
   let orphaned = 0;
   let deadlineHit = false;
+  const log =
+    deps.log ??
+    ((entry: Readonly<Record<string, unknown>>) => {
+      console.error(JSON.stringify(entry));
+    });
   for (const job of await openJobs(deps.query, config.maxJobs)) {
     if (now() - started >= config.deadlineMs) {
       deadlineHit = true;
       break;
     }
+    // One runner. A second tick that also saw this row gets no row back and skips it.
+    if (!(await claimJob(deps.query, job.id))) continue;
     const item = items.get(key(job.userId, job.contractId));
     if (item === undefined) {
       // Autopilot was turned off or the item removed. A queued job never pulled, so it is
@@ -187,7 +201,12 @@ export async function runHostedStage(
           save: (next, rows) => deps.transaction(saveStatements(next, rows)),
         }),
       );
-    } catch {
+    } catch (error) {
+      const errorName =
+        error instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(error.name)
+          ? error.name
+          : 'Error';
+      log({ event: 'scheduler.hosted_job_failed', jobId: job.id, code: 'INTERNAL', errorName });
       outcomes.push({
         jobId: job.id,
         mode: 'live',
