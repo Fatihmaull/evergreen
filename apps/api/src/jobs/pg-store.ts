@@ -80,13 +80,17 @@ WHERE w.user_id = $1::uuid AND w.network = 'testnet' AND w.contract_id = $2::tex
   AND w.removed_at IS NULL`;
 
 /**
- * The uses that count against the limit (store.ts). `$1` user, `$2` contract,
- * `$3` now (unix seconds).
+ * The uses that count against the limit (store.ts). `$1` user, `$2` contract.
+ *
+ * The window is `now()` on the database, the same clock that stamps
+ * `created_at` and `pulled_at`. Comparing those columns to the API's clock
+ * (`to_timestamp` of a caller-supplied unix time) counted a fresh row as
+ * outside the window whenever the two clocks disagreed.
  */
 const COUNTED = `FROM jobs c
   WHERE c.user_id = $1::uuid AND c.network = 'testnet' AND c.contract_id = $2::text
     AND c.kind = 'extend-now' AND c.status NOT IN ('preflight-failed', 'cancelled')
-    AND coalesce(c.pulled_at, c.created_at) > to_timestamp($3::float8) - interval '24 hours'`;
+    AND coalesce(c.pulled_at, c.created_at) > now() - interval '24 hours'`;
 
 export const EXTEND_NOW_USED_SQL = `SELECT count(*)::int AS used,
   extract(epoch from min(coalesce(c.pulled_at, c.created_at)))::int8::text AS oldest ${COUNTED}`;
@@ -95,13 +99,13 @@ export const EXTEND_NOW_USED_SQL = `SELECT count(*)::int AS used,
  * One row, only while the limit allows it. The limit is re-checked inside the
  * INSERT, so two different keys sent together cannot both pass a count taken
  * before either was written (one may still race; the engine's pre-flight
- * checks the limit again before any pull). `$4` payer, `$5` key, `$6` hash hex,
- * `$7` limit.
+ * checks the limit again before any pull). `$3` payer, `$4` key, `$5` hash hex,
+ * `$6` limit.
  */
 export const INSERT_EXTEND_NOW_SQL = `INSERT INTO jobs
   (user_id, network, contract_id, kind, payer_account, idempotency_key, request_hash)
-SELECT $1::uuid, 'testnet', $2::text, 'extend-now', $4::text, $5::uuid, decode($6::text, 'hex')
-WHERE (SELECT count(*) ${COUNTED}) < $7::int
+SELECT $1::uuid, 'testnet', $2::text, 'extend-now', $3::text, $4::uuid, decode($5::text, 'hex')
+WHERE (SELECT count(*) ${COUNTED}) < $6::int
 ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
 RETURNING id::text AS id`;
 
@@ -301,7 +305,6 @@ export class PgJobsStore implements JobsStore {
     const inserted = await this.sql.query(INSERT_EXTEND_NOW_SQL, [
       userId,
       req.contractId,
-      req.now,
       payer,
       req.idempotencyKey,
       req.requestHash,
@@ -316,7 +319,7 @@ export class PgJobsStore implements JobsStore {
     // Either the same key landed first (a double click), or the limit held.
     const raced = await byKey();
     if (raced !== undefined) return raced;
-    const used = (await this.sql.query(EXTEND_NOW_USED_SQL, [userId, req.contractId, req.now]))[0];
+    const used = (await this.sql.query(EXTEND_NOW_USED_SQL, [userId, req.contractId]))[0];
     const oldest = Number(used?.['oldest'] ?? req.now);
     return {
       kind: 'daily-limit',

@@ -6,10 +6,13 @@
  * - `preview.evergreen-stellar.pages.dev` -> `https://preview.useevergreen.dev`
  *
  * Path and query are kept. Only GET and HEAD page requests redirect (301);
- * `/api/*` and other methods pass through untouched, so an open tab, an old
- * link in an email or a CLI on the old hostname keeps working. The API still
- * lists the old hostnames in DASHBOARD_EXTRA_ORIGINS for that reason. Other
- * branch aliases (`<branch>.evergreen-stellar.pages.dev`) are not redirected.
+ * `/api/*` and other methods pass through untouched, so a request to the old
+ * hostname's API still reaches the Worker. The browser origin after a page
+ * load is the new host, so production does not list the old host in
+ * `DASHBOARD_EXTRA_ORIGINS`. Preview still lists
+ * `https://preview.evergreen-stellar.pages.dev` for a document that was
+ * already open there. Other branch aliases
+ * (`<branch>.evergreen-stellar.pages.dev`) are not redirected.
  */
 
 export interface MiddlewareContext {

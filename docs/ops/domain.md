@@ -21,7 +21,7 @@ On 2026-11-30 Fatih bought `useevergreen.dev` and made it the production domain.
   - Zone Read
   - DNS Edit
   - Workers Routes Edit
-- **API origins:** `DASHBOARD_ORIGIN` is `https://useevergreen.dev` on production and `https://preview.useevergreen.dev` on preview. The old Pages hostnames stay in `DASHBOARD_EXTRA_ORIGINS` until nothing calls the API from them. Session cookies are host-only, so after the move every user signed in again once.
+- **API origins:** `DASHBOARD_ORIGIN` is `https://useevergreen.dev` on production and `https://preview.useevergreen.dev` on preview. Production does not list `evergreen-stellar.pages.dev` as an extra origin: page loads 301 to the new host before a document origin exists there. Preview still lists `https://preview.evergreen-stellar.pages.dev` for a document already open on that host. Dead branch aliases (revamp-dashboard, webr-preview, revamp-all) are not listed. Session cookies are host-only, so after the move every user signed in again once.
 - **DNS and Pages domains:** both are managed with the manual workflow [`domain-setup.yml`](../../.github/workflows/domain-setup.yml). It has three actions:
   - `status` lists the Pages custom domains and the zone's DNS records.
   - `attach` creates a proxied CNAME and adds the Pages custom domain.

@@ -75,10 +75,13 @@ interface Opts {
 }
 
 function call(method: string, path: string, o: Opts = {}): Promise<Response> {
-  const headers = new Headers({ 'content-type': 'application/json', origin: ORIGIN });
+  const headers = new Headers({
+    'content-type': 'application/json',
+    origin: ORIGIN,
+    'cf-connecting-ip': o.ip ?? '203.0.113.4',
+  });
   if (o.cookie !== undefined) headers.set('cookie', o.cookie);
   if (o.csrf !== undefined) headers.set(CSRF_HEADER, o.csrf);
-  if (o.ip !== undefined) headers.set('cf-connecting-ip', o.ip);
   return handle(
     new Request(`${ORIGIN}${API_BASE}${path}`, {
       method,

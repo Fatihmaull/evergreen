@@ -65,9 +65,14 @@ export async function issueSigninCode(args: {
  * `ok` exactly once per code; `invalid` for everything else.
  *
  * **Every refusal is the same answer**: no record, a used code, an expired
- * code, a code past its failure limit, a malformed guess and a wrong guess.
- * Telling them apart would tell an attacker which one they hit (docs/API.md
- * §4, and WEBF's §9a copy depends on it).
+ * code, a malformed guess and a wrong guess. Telling them apart would tell
+ * an attacker which one they hit (docs/API.md §4, and WEBF's §9a copy
+ * depends on it).
+ *
+ * Wrong guesses increment `failures` and do **not** void the code. A global
+ * burn let one caller use up the code for everyone else. The route caps
+ * attempts per client (`email-verify` in `routes.ts`); this function stays
+ * the check of the code itself.
  *
  * `record` is what the caller must store back. It is absent only when there
  * was nothing to update.
@@ -77,7 +82,6 @@ export async function verifySigninCode(args: {
   readonly email: string;
   readonly code: string;
   readonly now: number;
-  readonly config: AuthConfig;
   readonly pepper: string;
 }): Promise<{ readonly result: 'ok' | 'invalid'; readonly record?: SigninCodeRecord }> {
   const { record } = args;
@@ -85,7 +89,6 @@ export async function verifySigninCode(args: {
   // a code checked under another address fails there (tested).
   if (record === undefined) return { result: 'invalid' };
   if (record.used || args.now >= record.expiresAt) return { result: 'invalid', record };
-  if (record.failures >= args.config.signinCodeMaxFailures) return { result: 'invalid', record };
   // A malformed guess needs no separate check: it fails the MAC like any
   // other wrong code, and counts as a failure (tested).
   const matches = timingSafeEqual(

@@ -86,7 +86,8 @@ describe('reads', () => {
     await store.list(UID, NOW);
     const text = sql.queries[0]!.text;
     expect(text).toContain("j.kind = 'extend-now' AND j.pull_tx_hash IS NOT NULL");
-    expect(text).toContain("j.pulled_at > to_timestamp($2) - interval '24 hours'");
+    // The row's pulled_at is the database clock. The window uses that clock too.
+    expect(text).toContain("j.pulled_at > now() - interval '24 hours'");
     expect(text).toContain('j.user_id = w.user_id');
   });
 

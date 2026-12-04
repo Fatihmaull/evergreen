@@ -51,8 +51,9 @@ export interface AuthEnv {
    * Optional further dashboard origins (var): exact origins, comma-separated,
    * no wildcard, no path, e.g. a branch preview of the dashboard. CSRF accepts
    * them besides `DASHBOARD_ORIGIN`, and the wallet challenge uses the
-   * requesting one's host. Set on preview only; production leaves it unset.
-   * One malformed entry makes the session routes answer 503.
+   * requesting one's host. Set where a second dashboard origin is real
+   * (preview's previous hostname). One malformed entry makes the session
+   * and email routes answer 503.
    */
   DASHBOARD_EXTRA_ORIGINS?: string;
   /**
@@ -199,7 +200,9 @@ const present = (v: string | undefined): v is string => v !== undefined && v !==
  *
  * - `database`: `DATABASE_URL` and a store. Every auth route.
  * - `email`: `SIGNIN_CODE_PEPPER`, `EMAIL_API_KEY`, `EMAIL_FROM`. Email start and verify.
- * - `session`: a valid `DASHBOARD_ORIGIN`, which CSRF's Origin check compares against.
+ * - `session`: a valid `DASHBOARD_ORIGIN`, which the origin check compares against.
+ *   Email start and verify need it too: they have no session, but they still
+ *   refuse a foreign or missing `Origin`.
  * - `challenge`: a valid `CHALLENGE_SIGNING_KEY` seed. The wallet challenge and link routes.
  */
 export type AuthFeature = 'database' | 'email' | 'session' | 'challenge';
@@ -208,7 +211,7 @@ export function authRouteNeeds(method: string, path: string): readonly AuthFeatu
   switch (`${method.toUpperCase()} ${path}`) {
     case 'POST /auth/email/start':
     case 'POST /auth/email/verify':
-      return ['database', 'email'];
+      return ['database', 'email', 'session'];
     case 'POST /auth/logout':
     case 'GET /me':
       return ['database', 'session'];

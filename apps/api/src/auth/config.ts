@@ -22,9 +22,10 @@ export interface AuthConfig {
  * `SIGNIN_CODE_DIGITS` defaults to 8, not 6. Fatih set the attempt and send
  * limits, not the length, so the arithmetic is written down here:
  *
- * - An attacker targeting one address gets at most 5 guesses per code and 3
+ * - One client (one IP, one address) gets at most 5 guesses per code and 3
  *   codes per 15 minutes (`SIGNIN_CODE_MAX_FAILURES` × `EMAIL_SENDS_PER_ADDRESS`).
- *   That is 15 guesses per 15 minutes, or 1,440 a day.
+ *   That is 15 guesses per 15 minutes, or 1,440 a day. Another IP does not
+ *   spend this budget, and wrong guesses do not void the code for them.
  * - 6 digits (10^6): about 0.14% chance a day, about 4% over a month of trying.
  * - 8 digits (10^8): about 0.0014% a day.
  *

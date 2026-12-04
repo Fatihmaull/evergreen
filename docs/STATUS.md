@@ -38,6 +38,10 @@
 
 ---
 
+## Current — QA auth and scheduler fixes, 2026-12-04
+
+No backlog ID. Login CSRF on the pre-auth email routes, per-client sign-in limits, a missing-IP rate-limit bucket, and overlapping scheduler ticks that could both submit a pull. The fixes are in the PR for this note. `0020` was not added: preview `HOSTED_MODE=live` would fail closed on a new column until a migration is applied, and this session does not apply migrations or deploy. The claim reuses `jobs.attempts` (previously unwritten) and `updated_at`. Notion sync is pending: there is no task ID to mirror.
+
 ## Current — PH2-E4-03 float, headroom, sweep, 2026-11-23
 
 `PH2-E4-03` is `[~]`. `assessFloat` / `planSweep` / `runSweep` decide the refund headroom and the sweep. Headroom is the sum of jobs still `pulled` (`IN_FLIGHT_PULLS_SQL`). The cap is headroom plus a sweep buffer. The code has no buffer default, and a sweep sends nothing while it is unset. Dry-run never sends. Live sends only to the testnet treasury `GD7LISFDUOWIVEW3FX452FIGARVRACPTHXVJ42XOBHMJMOQAPIRRMMRZ` and does not take that account's key. Mainnet has no address. The tick calls the planner (`SWEEP_MODE`, default dry-run) and reads `SWEEP_BUFFER_STROOPS` (preview 20,000,000, provisional, #691). Notion sync pending for `PH2-E4-03`.

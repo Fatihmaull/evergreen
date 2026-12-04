@@ -384,7 +384,11 @@ function start(email: string): Promise<Response> {
   return handle(
     new Request(`${ORIGIN}${API_BASE}/auth/email/start`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      headers: {
+        'content-type': 'application/json',
+        origin: ORIGIN,
+        'cf-connecting-ip': '203.0.113.4',
+      },
       body: JSON.stringify({ email }),
     }),
     env,
@@ -442,7 +446,11 @@ describe('POST /auth/email/start: the answer does not change with the stage', ()
     const verify = await handle(
       new Request(`${ORIGIN}${API_BASE}/auth/email/verify`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', origin: ORIGIN },
+        headers: {
+          'content-type': 'application/json',
+          origin: ORIGIN,
+          'cf-connecting-ip': '203.0.113.4',
+        },
         body: JSON.stringify({ email: 'known@x.test', code: lastCode }),
       }),
       env,

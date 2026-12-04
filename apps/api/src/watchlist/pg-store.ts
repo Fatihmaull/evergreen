@@ -56,7 +56,7 @@ LEFT JOIN LATERAL (
   FROM jobs j
   WHERE j.user_id = w.user_id AND j.network = w.network AND j.contract_id = w.contract_id
     AND j.kind = 'extend-now' AND j.pull_tx_hash IS NOT NULL
-    AND j.pulled_at > to_timestamp($2) - interval '24 hours'
+    AND j.pulled_at > now() - interval '24 hours'
 ) u ON true
 LEFT JOIN LATERAL (
   SELECT observed_at_ledger, observed_at, scan, health FROM observations ob
