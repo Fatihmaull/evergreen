@@ -434,7 +434,7 @@ describe('guard removal through the router: every write path', () => {
     }
     const res = await call('POST', '/auth/email/start', { body: { email: 'a@example.test' } });
     expect(res.status).toBe(429);
-    expect(sent).toHaveLength(3);
+    expect(sent).toHaveLength(1);
   });
 
   it('POST /auth/email/verify without the right code makes no session', async () => {

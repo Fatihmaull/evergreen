@@ -115,7 +115,7 @@ describe('email sign-in', () => {
     const res = await call('POST', '/auth/email/start', { body: { email: 'a@x.test' } });
     expect(res.status).toBe(429);
     expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
-    expect(mailer.sent).toHaveLength(3);
+    expect(mailer.sent).toHaveLength(1);
   });
 
   it('rate-limits per IP across addresses', async () => {

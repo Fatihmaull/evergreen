@@ -11,9 +11,9 @@ import { hmacSha256Hex, randomDigits, timingSafeEqual } from './crypto.js';
  * reads the environment). The MAC also binds the code to its email address,
  * so a code is worthless for any other account.
  *
- * **One record per address; issuing a new code replaces the old one.** Only
- * the latest code can work, which is what a person asking for "a new code"
- * expects.
+ * **One record per address.** A start while that code is still unused and
+ * unexpired does not replace it, so another caller cannot invalidate it.
+ * After it expires or is used, a new start replaces the row.
  */
 export interface SigninCodeRecord {
   /** Normalised address (see `normalizeEmail`). */

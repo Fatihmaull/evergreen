@@ -36,9 +36,11 @@ class RecordingMailer implements Mailer {
 let store: MemoryAuthStore;
 let mailer: RecordingMailer;
 let deps: AuthDeps;
+let clock = START;
 
 beforeEach(() => {
-  store = new MemoryAuthStore(() => START);
+  clock = START;
+  store = new MemoryAuthStore(() => clock);
   mailer = new RecordingMailer();
   deps = {
     store,
@@ -50,7 +52,7 @@ beforeEach(() => {
     challengeTimeoutSeconds: 300,
     allowedOrigin: ORIGIN,
     extraOrigins: [EXTRA],
-    now: () => START,
+    now: () => clock,
   };
 });
 
@@ -182,6 +184,9 @@ describe('per-client limits', () => {
       401,
     );
     expect((await json('/auth/email/start', { email: 'a@x.test' }, VICTIM_IP)).status).toBe(202);
+    expect(mailer.sent).toHaveLength(1);
+    clock += AUTH_DEFAULTS.SIGNIN_CODE_TTL;
+    expect((await json('/auth/email/start', { email: 'a@x.test' }, VICTIM_IP)).status).toBe(202);
     expect(
       (
         await json(
@@ -192,24 +197,67 @@ describe('per-client limits', () => {
       ).status,
     ).toBe(200);
   });
+
+  it('a start from another IP does not replace a live code', async () => {
+    expect((await json('/auth/email/start', { email: 'victim@x.test' }, VICTIM_IP)).status).toBe(
+      202,
+    );
+    const code = mailer.sent[0]!.code;
+    expect((await json('/auth/email/start', { email: 'victim@x.test' }, ATTACKER_IP)).status).toBe(
+      202,
+    );
+    expect(mailer.sent).toHaveLength(1);
+    const victim = await json('/auth/email/verify', { email: 'victim@x.test', code }, VICTIM_IP);
+    expect(victim.status).toBe(200);
+  });
 });
 
 describe('missing client address', () => {
-  it('refuses a request with no cf-connecting-ip and does not share a bucket', async () => {
-    deps = { ...deps, config: loadAuthConfig({ EMAIL_SENDS_PER_IP: '1' }) };
+  it('limits by address, logs the route, and does not share a bucket', async () => {
+    const logs: Record<string, unknown>[] = [];
+    deps = {
+      ...deps,
+      config: loadAuthConfig({ EMAIL_SENDS_PER_ADDRESS: '1' }),
+      log: (entry) => logs.push(entry),
+    };
     const bare = await post('/auth/email/start', JSON.stringify({ email: 'a@x.test' }), {
       'content-type': 'application/json',
       origin: ORIGIN,
     });
-    const unknown = await post('/auth/email/start', JSON.stringify({ email: 'a@x.test' }), {
+    expect(bare.status).toBe(202);
+    expect(logs).toEqual([{ event: 'auth.client_ip_missing', route: 'email-start' }]);
+    expect(JSON.stringify(logs)).not.toContain('a@x.test');
+    const again = await post('/auth/email/start', JSON.stringify({ email: 'a@x.test' }), {
+      'content-type': 'application/json',
+      origin: ORIGIN,
+    });
+    expect(again.status).toBe(429);
+    const other = await post('/auth/email/start', JSON.stringify({ email: 'b@x.test' }), {
       'content-type': 'application/json',
       origin: ORIGIN,
       'cf-connecting-ip': 'unknown',
     });
-    expect(bare.status).toBe(403);
-    expect(unknown.status).toBe(403);
-    expect(mailer.sent).toHaveLength(0);
-    expect((await json('/auth/email/start', { email: 'a@x.test' }, VICTIM_IP)).status).toBe(202);
-    expect((await json('/auth/email/start', { email: 'b@x.test' }, VICTIM_IP)).status).toBe(429);
+    expect(other.status).toBe(202);
+    expect((await json('/auth/email/start', { email: 'c@x.test' }, VICTIM_IP)).status).toBe(202);
+    expect(mailer.sent.map((sent) => sent.email)).toEqual(['a@x.test', 'b@x.test', 'c@x.test']);
+  });
+
+  it('wrong guesses with no address do not use up a client that has one', async () => {
+    deps = { ...deps, log: () => undefined };
+    expect((await json('/auth/email/start', { email: 'victim@x.test' }, VICTIM_IP)).status).toBe(
+      202,
+    );
+    const code = mailer.sent[0]!.code;
+    const wrongCode = code === '00000000' ? '00000001' : '00000000';
+    for (let i = 0; i < AUTH_DEFAULTS.SIGNIN_CODE_MAX_FAILURES; i++) {
+      const res = await post(
+        '/auth/email/verify',
+        JSON.stringify({ email: 'victim@x.test', code: wrongCode }),
+        { 'content-type': 'application/json', origin: ORIGIN },
+      );
+      expect(res.status).toBe(401);
+    }
+    const victim = await json('/auth/email/verify', { email: 'victim@x.test', code }, VICTIM_IP);
+    expect(victim.status).toBe(200);
   });
 });
