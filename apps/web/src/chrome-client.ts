@@ -17,6 +17,8 @@
  * `packages/core/src/networks.ts` and refuses if that file moves, so there is
  * still no passphrase typed anywhere in `apps/`.
  */
+import { sessionProbe } from './lib/session-probe';
+
 declare const __EVERGREEN_RPC_URL__: string;
 declare const __EVERGREEN_PASSPHRASE__: string;
 
@@ -77,19 +79,13 @@ function revealActiveNavItem(): void {
 async function labelAccountItem(): Promise<void> {
   const item = document.querySelector<HTMLElement>('.sidebar nav a.nav-item[href="/login/"]');
   if (!item) return;
-  try {
-    const res = await fetch('/api/v1/me', {
-      credentials: 'same-origin',
-      headers: { Accept: 'application/json' },
-    });
-    if (res.status !== 200) return;
-    const body = (await res.json()) as { csrfToken?: unknown } | null;
-    if (typeof body?.csrfToken === 'string' && body.csrfToken !== '') item.textContent = 'Account';
-  } catch {
-    // Leave "Sign in".
-  }
+  const session = await sessionProbe();
+  if (session.state === 'in') item.textContent = 'Account';
 }
 
+// Start /me before the page script runs, so a watchlist read can see a 401
+// and not send its own request.
+void sessionProbe();
 revealActiveNavItem();
 void fillLiveLedger();
 void labelAccountItem();

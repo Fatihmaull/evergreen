@@ -6,6 +6,7 @@
  */
 import { readAllowance, type ReadResult } from '../lib/allowance';
 import { apiRequest } from '../lib/api';
+import { sessionProbe } from '../lib/session-probe';
 import { scanOne, type ScanResult } from '../lib/evergreen';
 import { readSession } from '../lib/login';
 import { removeFromWatchlist, turnAutopilotOff } from '../lib/watchlist';
@@ -31,50 +32,66 @@ function payerAllowance(read: ReadResult): PayerAllowance {
 const out = document.getElementById('watchlist');
 if (out !== null) {
   out.innerHTML = '<p class="muted">Asking the Evergreen API…</p>';
-  void Promise.all([
-    apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }),
-    // Only the wallet list is used. A failed read leaves it unknown, and the
-    // cell then offers the turn-on path; /allowance/ checks the wallet itself.
-    readSession().catch(() => undefined),
-  ]).then(([outcome, session]) => {
-    const linked: AutopilotContext =
-      session?.kind === 'signed-in'
-        ? { linkedWallets: session.me.wallets.map((w) => w.account) }
-        : {};
-    const scans = new Map<string, ScanResult>();
-    const allowances = new Map<string, PayerAllowance>();
-    const render = () =>
-      (out.innerHTML = watchlistScreenHtml(outcome, new Date(), scans, { ...linked, allowances }));
-    render();
-    if (outcome.kind !== 'ok' || !Array.isArray(outcome.data?.items)) return;
-    const items = outcome.data.items as WatchItem[];
-    // Stage 1: the engine has stored no observation yet. Read the chain from
-    // this browser for those rows, same scope as the item, so the binding
-    // expiry has a value. A failed read leaves the row undetermined.
-    const pending = items.filter((i) => i.lastObservation === null && i.network === 'testnet');
-    const scanned = Promise.all(
-      pending.map((i) =>
-        scanOne(i.contractId, 'dataKeys' in i.scope ? (i.scope.dataKeys as readonly string[]) : [])
-          .then((s) => void scans.set(i.contractId, s))
-          .catch(() => undefined),
-      ),
-    );
-    // Each payer's allowance to the engine, one chain read per wallet (§ A).
-    const payers = new Set(
-      items
-        .filter((i) => i.network === 'testnet' && i.autopilot?.enabled === true)
-        .map((i) => (i.autopilot as { payerWallet?: unknown }).payerWallet)
-        .filter((p): p is string => typeof p === 'string'),
-    );
-    const read = Promise.all(
-      [...payers].map((payer) =>
-        readAllowance(payer)
-          .catch((e: unknown) => ({ kind: 'read-failed', detail: String(e) }) as const)
-          .then((r) => void allowances.set(payer, payerAllowance(r))),
-      ),
-    );
-    void Promise.all([scanned, read]).then(() => {
-      if (scans.size > 0 || allowances.size > 0) render();
+  void sessionProbe().then((session) => {
+    if (session.state === 'out') {
+      out.innerHTML = watchlistScreenHtml({
+        kind: 'error',
+        status: 401,
+        code: 'UNAUTHENTICATED',
+      });
+      return;
+    }
+    return Promise.all([
+      apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }),
+      // Only the wallet list is used. A failed read leaves it unknown, and the
+      // cell then offers the turn-on path; /allowance/ checks the wallet itself.
+      readSession().catch(() => undefined),
+    ]).then(([outcome, session]) => {
+      const linked: AutopilotContext =
+        session?.kind === 'signed-in'
+          ? { linkedWallets: session.me.wallets.map((w) => w.account) }
+          : {};
+      const scans = new Map<string, ScanResult>();
+      const allowances = new Map<string, PayerAllowance>();
+      const render = () =>
+        (out.innerHTML = watchlistScreenHtml(outcome, new Date(), scans, {
+          ...linked,
+          allowances,
+        }));
+      render();
+      if (outcome.kind !== 'ok' || !Array.isArray(outcome.data?.items)) return;
+      const items = outcome.data.items as WatchItem[];
+      // Stage 1: the engine has stored no observation yet. Read the chain from
+      // this browser for those rows, same scope as the item, so the binding
+      // expiry has a value. A failed read leaves the row undetermined.
+      const pending = items.filter((i) => i.lastObservation === null && i.network === 'testnet');
+      const scanned = Promise.all(
+        pending.map((i) =>
+          scanOne(
+            i.contractId,
+            'dataKeys' in i.scope ? (i.scope.dataKeys as readonly string[]) : [],
+          )
+            .then((s) => void scans.set(i.contractId, s))
+            .catch(() => undefined),
+        ),
+      );
+      // Each payer's allowance to the engine, one chain read per wallet (§ A).
+      const payers = new Set(
+        items
+          .filter((i) => i.network === 'testnet' && i.autopilot?.enabled === true)
+          .map((i) => (i.autopilot as { payerWallet?: unknown }).payerWallet)
+          .filter((p): p is string => typeof p === 'string'),
+      );
+      const read = Promise.all(
+        [...payers].map((payer) =>
+          readAllowance(payer)
+            .catch((e: unknown) => ({ kind: 'read-failed', detail: String(e) }) as const)
+            .then((r) => void allowances.set(payer, payerAllowance(r))),
+        ),
+      );
+      void Promise.all([scanned, read]).then(() => {
+        if (scans.size > 0 || allowances.size > 0) render();
+      });
     });
   });
 
