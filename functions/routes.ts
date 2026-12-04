@@ -36,6 +36,11 @@ export function isApiPath(pathname: string): boolean {
   return pathname === '/api' || pathname.startsWith('/api/');
 }
 
+/** Paths a Pages Function owns, so the soft-404 manifest must not swallow them. */
+export function isFunctionPath(pathname: string): boolean {
+  return isApiPath(pathname) || pathname === '/csp-report';
+}
+
 async function fetchRoutes(assets: AssetFetcher, origin: string): Promise<Set<string> | undefined> {
   try {
     const res = await assets.fetch(new Request(new URL('/routes.json', origin)));

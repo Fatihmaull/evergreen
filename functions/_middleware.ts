@@ -12,8 +12,13 @@
  * branch aliases (`<branch>.evergreen-stellar.pages.dev`) are not redirected.
  */
 
-import { apiCsp, documentCsp, withSecurityHeaders } from './security-headers.js';
-import { isApiPath, knownPaths, normalizePath, type AssetFetcher } from './routes.js';
+import {
+  apiCsp,
+  documentCsp,
+  documentCspReportOnly,
+  withSecurityHeaders,
+} from './security-headers.js';
+import { isFunctionPath, knownPaths, normalizePath, type AssetFetcher } from './routes.js';
 
 export interface MiddlewareContext {
   request: Request;
@@ -48,6 +53,7 @@ async function notFound(assets: AssetFetcher, request: Request): Promise<Respons
   } catch {
     // The short fallback above is the answer.
   }
+  const https = url.protocol === 'https:';
   return withSecurityHeaders(
     new Response(body, {
       status: 404,
@@ -56,7 +62,8 @@ async function notFound(assets: AssetFetcher, request: Request): Promise<Respons
         'cache-control': 'no-store',
       },
     }),
-    documentCsp(url.protocol === 'https:'),
+    documentCsp(https),
+    { policy: documentCspReportOnly(https, url.origin), origin: url.origin },
   );
 }
 
@@ -75,13 +82,18 @@ export async function onRequest(context: MiddlewareContext): Promise<Response> {
   }
 
   const assets = context.env?.ASSETS;
-  if (assets && !isApiPath(url.pathname)) {
+  if (assets && !isFunctionPath(url.pathname)) {
     const routes = await knownPaths(assets, url.origin);
     if (routes && !routes.has(normalizePath(url.pathname)))
       return notFound(assets, context.request);
   }
 
   const response = await context.next();
-  const csp = isApiPath(url.pathname) ? apiCsp() : documentCsp(https);
-  return withSecurityHeaders(response, csp);
+  // JSON and the report sink are not documents. HTML, including a 200 from
+  // `next()`, carries the enforcing policy and the stricter report-only one.
+  if (isFunctionPath(url.pathname)) return withSecurityHeaders(response, apiCsp());
+  return withSecurityHeaders(response, documentCsp(https), {
+    policy: documentCspReportOnly(https, url.origin),
+    origin: url.origin,
+  });
 }
