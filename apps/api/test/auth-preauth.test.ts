@@ -261,3 +261,49 @@ describe('missing client address', () => {
     expect(victim.status).toBe(200);
   });
 });
+
+describe('total caps across clients (QA Q-01)', () => {
+  const ip = (n: number) => `198.51.100.${n}`;
+
+  it('rotating IPs cannot keep guessing one code: it is void after the total', async () => {
+    expect((await json('/auth/email/start', { email: 'v@x.test' }, VICTIM_IP)).status).toBe(202);
+    const code = mailer.sent.at(-1)!.code;
+    const wrongCode = code === '00000000' ? '00000001' : '00000000';
+    for (let i = 0; i < AUTH_DEFAULTS.SIGNIN_CODE_MAX_FAILURES_TOTAL; i++) {
+      const r = await json('/auth/email/verify', { email: 'v@x.test', code: wrongCode }, ip(i));
+      expect(r.status).toBe(401);
+    }
+    // The right code from a fresh IP no longer works: the code is void.
+    const late = await json('/auth/email/verify', { email: 'v@x.test', code }, ip(200));
+    expect(late.status).toBe(401);
+    // The owner can ask for a new one at once, and it works.
+    expect((await json('/auth/email/start', { email: 'v@x.test' }, VICTIM_IP)).status).toBe(202);
+    expect(mailer.sent).toHaveLength(2);
+    const fresh = mailer.sent.at(-1)!.code;
+    expect(
+      (await json('/auth/email/verify', { email: 'v@x.test', code: fresh }, VICTIM_IP)).status,
+    ).toBe(200);
+  });
+
+  it('fewer wrong guesses than the total still leave the code usable', async () => {
+    expect((await json('/auth/email/start', { email: 'w@x.test' }, VICTIM_IP)).status).toBe(202);
+    const code = mailer.sent.at(-1)!.code;
+    const wrongCode = code === '00000000' ? '00000001' : '00000000';
+    for (let i = 0; i < AUTH_DEFAULTS.SIGNIN_CODE_MAX_FAILURES_TOTAL - 1; i++) {
+      await json('/auth/email/verify', { email: 'w@x.test', code: wrongCode }, ip(i));
+    }
+    expect((await json('/auth/email/verify', { email: 'w@x.test', code }, VICTIM_IP)).status).toBe(
+      200,
+    );
+  });
+
+  it('rotating IPs cannot buy more than the total starts per address per window', async () => {
+    let accepted = 0;
+    for (let i = 0; i < 30; i++) {
+      const r = await json('/auth/email/start', { email: 'x@x.test' }, ip(i));
+      if (r.status === 202) accepted++;
+      else expect(r.status).toBe(429);
+    }
+    expect(accepted).toBe(AUTH_DEFAULTS.EMAIL_SENDS_PER_ADDRESS_TOTAL);
+  });
+});

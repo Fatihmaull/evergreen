@@ -28,7 +28,7 @@ import {
   touchSession,
   type SessionRow,
 } from './sessions.js';
-import { issueSigninCode, normalizeEmail, verifySigninCode } from './signin-codes.js';
+import { codeUsable, issueSigninCode, normalizeEmail, verifySigninCode } from './signin-codes.js';
 import type { AuthStore, Mailer, User, WalletLink } from './store.js';
 import {
   issueWalletChallenge,
@@ -194,13 +194,6 @@ function noteMissingIp(deps: AuthDeps, route: 'email-start' | 'email-verify'): v
   else console.error(JSON.stringify(entry));
 }
 
-function codeStillValid(
-  record: { readonly used: boolean; readonly expiresAt: number } | undefined,
-  now: number,
-): boolean {
-  return record !== undefined && !record.used && now < record.expiresAt;
-}
-
 /** One client and one address. The newline cannot appear in either part. */
 const clientAndEmail = (ip: string, email: string): string => `${ip}\n${email}`;
 
@@ -231,10 +224,22 @@ async function emailStart(request: Request, deps: AuthDeps): Promise<Response> {
     now,
   });
   if (!addrDecision.allowed) return rateLimited(addrDecision.retryAfterSeconds);
+  if (guarded.ip !== undefined) {
+    // Across every client: rotating IPs must not buy unlimited fresh codes.
+    const totalDecision = await hitLimit(deps.store.counters, {
+      scope: 'email-start-address-total',
+      subject: email,
+      limit: deps.config.emailSendsPerAddressTotal,
+      now,
+    });
+    if (!totalDecision.allowed) return rateLimited(totalDecision.retryAfterSeconds);
+  }
   const existing = await deps.store.getSigninCode(email);
   // A live code stays. Another caller cannot replace it, and this request
-  // still counted above, so it does not buy extra guesses after the TTL.
-  if (codeStillValid(existing, now)) return jsonResponse(202, null);
+  // still counted above, so it does not buy extra guesses after the TTL. A
+  // code voided by too many wrong guesses in total is not live.
+  if (codeUsable(existing, now, deps.config.signinCodeMaxFailuresTotal))
+    return jsonResponse(202, null);
   const { code, record } = await issueSigninCode({
     email,
     now,
@@ -286,12 +291,32 @@ async function emailVerify(request: Request, deps: AuthDeps): Promise<Response> 
     now,
   });
   if (!attempts.allowed) return invalid();
+  // Attempts on this code from every client together, counted atomically.
+  // Past the total the code is void: it is stored as such, so the next start
+  // issues a fresh one instead of keeping a code nobody can use.
+  if (stored !== undefined) {
+    const total = await hitLimit(deps.store.counters, {
+      scope: 'email-verify-code-total',
+      subject: `${email}\n${generation}`,
+      limit: { limit: deps.config.signinCodeMaxFailuresTotal, window: deps.config.signinCodeTtl },
+      now,
+    });
+    if (!total.allowed) {
+      if (stored.failures < deps.config.signinCodeMaxFailuresTotal)
+        await deps.store.putSigninCode({
+          ...stored,
+          failures: deps.config.signinCodeMaxFailuresTotal,
+        });
+      return invalid();
+    }
+  }
   const { result, record } = await verifySigninCode({
     record: stored,
     email,
     code,
     now,
     pepper: deps.pepper,
+    maxFailuresTotal: deps.config.signinCodeMaxFailuresTotal,
   });
   if (record !== undefined) await deps.store.putSigninCode(record);
   if (result !== 'ok') return invalid();

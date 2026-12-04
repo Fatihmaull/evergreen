@@ -69,10 +69,11 @@ export async function issueSigninCode(args: {
  * an attacker which one they hit (docs/API.md §4, and WEBF's §9a copy
  * depends on it).
  *
- * Wrong guesses increment `failures` and do **not** void the code. A global
- * burn let one caller use up the code for everyone else. The route caps
- * attempts per client (`email-verify` in `routes.ts`); this function stays
- * the check of the code itself.
+ * Wrong guesses increment `failures`. The route caps attempts per client
+ * (`email-verify` in `routes.ts`), so one client cannot burn the code alone.
+ * Across all clients the code is void once `failures` reaches
+ * `maxFailuresTotal`: without that, rotating IPs buys unlimited guesses. A
+ * void code no longer blocks a new start (`codeUsable`).
  *
  * `record` is what the caller must store back. It is absent only when there
  * was nothing to update.
@@ -83,12 +84,13 @@ export async function verifySigninCode(args: {
   readonly code: string;
   readonly now: number;
   readonly pepper: string;
+  readonly maxFailuresTotal: number;
 }): Promise<{ readonly result: 'ok' | 'invalid'; readonly record?: SigninCodeRecord }> {
   const { record } = args;
   // No separate email comparison: the MAC binds the code to its address, so
   // a code checked under another address fails there (tested).
   if (record === undefined) return { result: 'invalid' };
-  if (record.used || args.now >= record.expiresAt) return { result: 'invalid', record };
+  if (!codeUsable(record, args.now, args.maxFailuresTotal)) return { result: 'invalid', record };
   // A malformed guess needs no separate check: it fails the MAC like any
   // other wrong code, and counts as a failure (tested).
   const matches = timingSafeEqual(
@@ -97,4 +99,18 @@ export async function verifySigninCode(args: {
   );
   if (!matches) return { result: 'invalid', record: { ...record, failures: record.failures + 1 } };
   return { result: 'ok', record: { ...record, used: true } };
+}
+
+/** Unused, unexpired and not voided by too many wrong guesses in total. */
+export function codeUsable(
+  record: Pick<SigninCodeRecord, 'used' | 'expiresAt' | 'failures'> | undefined,
+  now: number,
+  maxFailuresTotal: number,
+): boolean {
+  return (
+    record !== undefined &&
+    !record.used &&
+    now < record.expiresAt &&
+    record.failures < maxFailuresTotal
+  );
 }
