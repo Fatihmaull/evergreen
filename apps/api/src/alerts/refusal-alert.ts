@@ -14,6 +14,8 @@
  *   autopilot job that was not refused for this same reason. Later refusals in the same
  *   episode land on the same outbox row, so they cause no second email. A new reason, or a
  *   success followed by a new refusal, starts a new episode.
+ * - **Budget detail.** The job records only `budget`; the email names the cap it hit (Per job, or
+ *   what is left of Per 30 days, the engine order), judged against the caps when it is built.
  * - **Kinds.** `allowance-short` is `allowance_missing` (F2). `budget` and `balance-short` are
  *   `preflight_failed` (F1). Both are required alerts, and the detail line says what to change.
  * - Same gates as every user alert (`decideAlert`): `ALERTS_SEND` exactly `send`, recipient
@@ -37,7 +39,8 @@ export type UserSideRefusal = (typeof USER_SIDE_REFUSALS)[number];
  * `$2` = lookback seconds.
  */
 export const RECENT_REFUSALS_SQL = `SELECT w.user_id::text AS user_id, w.contract_id, u.email,
-  w.budget_per_job_max::text AS per_job, l.id::text AS job_id, l.preflight->>'reason' AS reason,
+  w.budget_per_job_max::text AS per_job, w.budget_per_30d_max::text AS per_30d, sp.spent AS spent_30d,
+  l.id::text AS job_id, l.preflight->>'reason' AS reason,
   l.preflight->>'rentStroops' AS rent,
   coalesce((SELECT p.id::text FROM jobs p
     WHERE p.user_id = w.user_id AND p.network = w.network AND p.contract_id = w.contract_id
@@ -52,6 +55,18 @@ JOIN LATERAL (
     AND j.kind = 'autopilot'
   ORDER BY j.created_at DESC, j.id DESC LIMIT 1
 ) l ON true
+LEFT JOIN LATERAL (
+  -- The engine's 30-day spend (packages/engine/src/pg-tenant-store.ts SPENT_LAST_30D_SQL), same
+  -- definition: pulled minus refunded, per job that pulled in the last 720 hours.
+  SELECT coalesce(sum(s.net), 0)::text AS spent FROM (
+    SELECT j.id,
+      coalesce(sum(CASE WHEN f.kind = 'pull' THEN f.amount WHEN f.kind = 'refund' THEN -f.amount END), 0) AS net
+    FROM jobs j LEFT JOIN fee_ledger f ON f.job_id = j.id AND f.kind IN ('pull', 'refund')
+    WHERE j.user_id = w.user_id AND j.network = w.network AND j.contract_id = w.contract_id
+      AND j.pulled_at > to_timestamp($1) - interval '720 hours'
+    GROUP BY j.id
+  ) s
+) sp ON true
 WHERE w.network = 'testnet' AND w.removed_at IS NULL AND w.autopilot_enabled
   AND l.status = 'preflight-failed' AND l.payer_account = w.payer_account
   AND l.preflight->>'reason' IN ('budget', 'allowance-short', 'balance-short')
@@ -64,12 +79,18 @@ export interface Refusal {
   readonly jobId: string;
   readonly reason: UserSideRefusal;
   readonly anchor: string;
+  /** The item's caps and 30-day spend NOW (when the email is built), not at refusal time. */
   readonly perJobMaxStroops: bigint | undefined;
+  readonly per30dMaxStroops?: bigint | undefined;
+  readonly spent30dStroops?: bigint | undefined;
   readonly rentStroops: bigint | undefined;
 }
 
 const stroops = (v: unknown): bigint | undefined =>
   typeof v === 'string' && /^\d{1,20}$/.test(v) ? BigInt(v) : undefined;
+/** Net spend can be negative (refund larger than pull in the window); read as is. */
+const signedStroops = (v: unknown): bigint | undefined =>
+  typeof v === 'string' && /^-?\d{1,20}$/.test(v) ? BigInt(v) : undefined;
 
 export function refusalFromRow(row: Readonly<Record<string, unknown>>): Refusal | undefined {
   const reason = row['reason'];
@@ -89,6 +110,8 @@ export function refusalFromRow(row: Readonly<Record<string, unknown>>): Refusal 
     reason: reason as UserSideRefusal,
     anchor,
     perJobMaxStroops: stroops(row['per_job']),
+    per30dMaxStroops: stroops(row['per_30d']),
+    spent30dStroops: signedStroops(row['spent_30d']),
     rentStroops: stroops(row['rent']),
   };
 }
@@ -108,9 +131,26 @@ export function refusalKind(reason: UserSideRefusal): Exclude<AlertKind, 'approa
   return reason === 'allowance-short' ? 'allowance_missing' : 'preflight_failed';
 }
 
+/** Which cap a budget refusal hit, judged NOW with the engine's order (`checkBudget`). */
+export type BudgetLimitHit = 'per-job' | 'per-30d' | 'covered-now' | 'unknown';
+
 /**
- * One line naming the reason and the fix. For `budget`, the per-job cap the refused job needed:
- * rent + fee + margin, the engine's sum (core `pullAmountStroops`).
+ * The job records only `budget`, not which cap. Same order as the engine (packages/engine
+ * `checkBudget`): over Per job first, then over what is left of Per 30 days. Judged against the
+ * caps at the time the email is built, so a cap raised since the refusal reads `covered-now`.
+ */
+export function budgetLimitHit(r: Refusal, needStroops: bigint | undefined): BudgetLimitHit {
+  if (needStroops === undefined || r.perJobMaxStroops === undefined) return 'unknown';
+  if (needStroops > r.perJobMaxStroops) return 'per-job';
+  if (r.per30dMaxStroops === undefined || r.spent30dStroops === undefined) return 'unknown';
+  const left = r.per30dMaxStroops - r.spent30dStroops;
+  if (needStroops > (left < 0n ? 0n : left)) return 'per-30d';
+  return 'covered-now';
+}
+
+/**
+ * One line naming the reason and the fix. For `budget`, the amount the refused job needed
+ * (rent + fee + margin, the engine's sum, core `pullAmountStroops`) and the cap it hit.
  */
 export function refusalDetail(r: Refusal, retryMarginStroops: bigint | undefined): string {
   if (r.reason === 'allowance-short')
@@ -121,13 +161,17 @@ export function refusalDetail(r: Refusal, retryMarginStroops: bigint | undefined
     r.rentStroops === undefined || retryMarginStroops === undefined
       ? undefined
       : r.rentStroops + hostedFeeStroops(r.rentStroops) + retryMarginStroops;
-  const cap =
-    r.perJobMaxStroops === undefined
-      ? ''
-      : ` Your Per job limit is ${xlm(r.perJobMaxStroops)} XLM.`;
-  return need === undefined
-    ? `The next extend costs more than your autopilot budget allows.${cap} Raise Per job or Per 30 days in Edit autopilot.`
-    : `The next extend needs ${xlm(need)} XLM (rent, fee and the refundable margin).${cap} Raise Per job to at least ${xlm(need)} XLM in Edit autopilot, or raise Per 30 days if that is what ran out. Autopilot runs again on the next tick after you raise it.`;
+  const hit = budgetLimitHit(r, need);
+  if (need === undefined || hit === 'unknown')
+    return 'The next extend costs more than your autopilot budget allows: either Per job, or what is left of Per 30 days. Check both in Edit autopilot.';
+  const needText = `The next extend needs ${xlm(need)} XLM (rent, fee and the refundable margin).`;
+  if (hit === 'per-job')
+    return `${needText} Your Per job limit is ${xlm(r.perJobMaxStroops!)} XLM. Raise Per job to at least ${xlm(need)} XLM in Edit autopilot. Autopilot runs again on the next tick after you raise it.`;
+  if (hit === 'per-30d') {
+    const left = r.per30dMaxStroops! - r.spent30dStroops!;
+    return `${needText} Your Per 30 days limit is ${xlm(r.per30dMaxStroops!)} XLM and ${xlm(left < 0n ? 0n : left)} XLM of it is left. Raise Per 30 days in Edit autopilot. Autopilot runs again on the next tick after you raise it.`;
+  }
+  return `${needText} Your limits now cover it (Per job ${xlm(r.perJobMaxStroops!)} XLM), so nothing needs changing: autopilot runs again on the next tick.`;
 }
 
 export interface RefusalAlertEnv {
