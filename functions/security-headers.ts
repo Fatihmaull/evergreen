@@ -59,10 +59,12 @@ const SHARED = [
   "object-src 'none'",
   "frame-ancestors 'none'",
   "form-action 'self'",
-  "style-src 'self'",
+  // Google Fonts: the revamp branches still load Inter, Newsreader and Space Mono from it
+  // (apps/web/src/chrome.mjs, site.mjs). Drop both hosts once they self-host the fonts.
+  "style-src 'self' https://fonts.googleapis.com",
   "style-src-attr 'unsafe-inline'",
   "img-src 'self' data:",
-  "font-src 'self'",
+  "font-src 'self' https://fonts.gstatic.com",
   "media-src 'self'",
   "manifest-src 'self'",
   "worker-src 'self'",
