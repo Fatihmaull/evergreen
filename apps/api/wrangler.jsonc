@@ -7,7 +7,8 @@
 // Plain vars auth also needs (not secret):
 //   DASHBOARD_ORIGIN  set below per environment (one exact origin, no wildcard)
 //   DASHBOARD_EXTRA_ORIGINS  optional (exact origins, comma-separated). Preview sets the
-//                            previous preview hostname. Production leaves it unset.
+//                            previous preview hostname and the revamp branch previews.
+//                            Production leaves it unset.
 //   EMAIL_FROM        alerts@mail.useevergreen.dev on both environments
 //                     (Resend domain mail.useevergreen.dev, verified 2026-11-30).
 //                     Both send as "Evergreen <alerts@…>" (display name, 2026-12-02, spam fix
@@ -81,13 +82,13 @@
         // preview accepts and refuses what production will.
         "THRESHOLD_FLOOR_LEDGERS": "4329",
         "DASHBOARD_ORIGIN": "https://preview.useevergreen.dev",
-        // Extra exact origins the origin check accepts besides DASHBOARD_ORIGIN
-        // (comma-separated, no wildcard, no path). Kept: the previous preview
-        // hostname. GET/HEAD pages there 301 to preview.useevergreen.dev, but
-        // `/api/*` does not, and a document still open on that host sends this
-        // Origin. Dropped as dead branch aliases: revamp-dashboard, webr-preview,
-        // revamp-all (pages.dev and useevergreen.dev).
-        "DASHBOARD_EXTRA_ORIGINS": "https://preview.evergreen-stellar.pages.dev",
+        // Extra exact origins the origin check accepts besides DASHBOARD_ORIGIN (comma-separated, no
+        // wildcard, no path). Preview only: the dashboard revamp branch (Fatih, 2026-11-24)
+        // and the webr-preview Pages preview (PR #697), plus the old preview hostname during the
+        // move to useevergreen.dev (2026-11-30), and the revamp-all branch (the new website,
+        // Fatih 2026-11-30) on its custom domain and its Pages alias. The revamp origins stay
+        // while those branches are under review: sign-in on their preview URLs needs them.
+        "DASHBOARD_EXTRA_ORIGINS": "https://preview.evergreen-stellar.pages.dev, https://revamp-dashboard.evergreen-stellar.pages.dev, https://webr-preview.evergreen-stellar.pages.dev, https://revamp-all.useevergreen.dev, https://revamp-all.evergreen-stellar.pages.dev",
         "EMAIL_FROM": "Evergreen <alerts@mail.useevergreen.dev>",
         // User alerts on preview (Fatih, 2026-12-03, DoD-2 option A: autopilot-refusal emails
         // must reach the user). A plain var, so a deploy cannot drop it. Recipients are still
