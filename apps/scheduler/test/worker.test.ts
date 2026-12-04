@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EvaluationError } from '../src/evaluate.js';
+import { EvaluationError, type EvaluationSummary } from '../src/evaluate.js';
 import { TickError } from '../src/tick.js';
 import {
   deployedCommit,
@@ -13,7 +13,7 @@ import {
 const SHA = '0123456789abcdef0123456789abcdef01234567';
 const TOKEN = 'a-long-random-token-not-a-real-one';
 
-function runtime(behaviour: () => Promise<{ observedLedger: number }>) {
+function runtime(behaviour: () => Promise<{ observedLedger: number; rpcMs?: number }>) {
   const logs: Record<string, unknown>[] = [];
   let ticks = 0;
   const rt: Runtime = {
@@ -61,8 +61,29 @@ describe('the cron tick', () => {
         trigger: 'cron',
         environment: 'production',
         code: 'RPC_UNREACHABLE',
+        recorded: false,
       },
     ]);
+  });
+
+  it('🔴 a tick logs the RPC time it measured, so the log and the row agree', async () => {
+    const { rt, logs } = runtime(() => Promise.resolve({ observedLedger: 65_143_700, rpcMs: 412 }));
+    await handleScheduled({ ENVIRONMENT: 'production' }, rt);
+    expect(logs[0]).toMatchObject({
+      event: 'scheduler.tick',
+      observedLedger: 65_143_700,
+      rpcMs: 412,
+    });
+  });
+
+  it('🔴 a failed tick logs whether its failed-tick row was written', async () => {
+    for (const recorded of [true, false]) {
+      const { rt, logs } = runtime(() =>
+        Promise.reject(new TickError('RPC_UNREACHABLE', recorded)),
+      );
+      await expect(handleScheduled({}, rt)).rejects.toBeInstanceOf(TickError);
+      expect(logs[0]).toMatchObject({ event: 'scheduler.tick_failed', recorded });
+    }
   });
 
   it('🔴 a fault of ours is logged as INTERNAL and rethrown, never as an RPC problem', async () => {
@@ -229,14 +250,19 @@ describe('tokenMatches', () => {
 describe('Stage 1 evaluation step', () => {
   const SUMMARY = { dryRun: true as const, payers: 1, items: 2, itemsWithoutBudget: 1 };
   const withEval = (
-    evaluate: Runtime['evaluate'],
+    evaluate?: () => Promise<EvaluationSummary>,
     tick = () => Promise.resolve({ observedLedger: 7 }),
   ) => {
     const logs: Record<string, unknown>[] = [];
     let evals = 0;
     const rt: Runtime = {
       runTick: tick,
-      evaluate: evaluate && (() => (evals++, evaluate())),
+      evaluate:
+        evaluate &&
+        (async () => {
+          evals++;
+          return { summary: await evaluate(), plans: [] };
+        }),
       log: (entry) => logs.push({ ...entry }),
     };
     return { rt, logs, evals: () => evals };
@@ -283,5 +309,251 @@ describe('Stage 1 evaluation step', () => {
   it('a fault of ours in evaluation is not hidden', async () => {
     const { rt } = withEval(() => Promise.reject(new TypeError('bug')));
     await expect(handleScheduled({}, rt)).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it('runs the dry-run tenant pass after evaluation and submits nothing', async () => {
+    const plans = [
+      {
+        network: 'testnet' as const,
+        payerAccount: 'G-not-logged',
+        items: [],
+      },
+    ];
+    const seen: unknown[] = [];
+    const logs: Record<string, unknown>[] = [];
+    const rt: Runtime = {
+      runTick: () => Promise.resolve({ observedLedger: 7 }),
+      evaluate: () => Promise.resolve({ summary: SUMMARY, plans }),
+      dryRunTenants: (received) => {
+        seen.push(received);
+        return Promise.resolve({
+          runId: 'tick-7',
+          tenants: [{ payerAccount: 'G-not-logged', status: 'ok', decisions: [], items: [] }],
+          warnings: [],
+        });
+      },
+      log: (entry) => logs.push({ ...entry }),
+    };
+    await handleScheduled({ ENVIRONMENT: 'preview' }, rt);
+    expect(seen).toEqual([plans]);
+    expect(logs.map((entry) => entry['event'])).toEqual([
+      'scheduler.tick',
+      'scheduler.evaluate',
+      'scheduler.tenants',
+    ]);
+    expect(logs[2]).toEqual({
+      event: 'scheduler.tenants',
+      trigger: 'cron',
+      environment: 'preview',
+      dryRun: true,
+      submitted: 0,
+      ok: 1,
+      failed: 0,
+      skipped: 0,
+    });
+    expect(JSON.stringify(logs)).not.toContain('G-not-logged');
+  });
+
+  it('does not run tenants when the heartbeat failed', async () => {
+    let ran = false;
+    const rt: Runtime = {
+      runTick: () => Promise.reject(new TickError('DB_FAILED')),
+      evaluate: () => Promise.resolve({ summary: SUMMARY, plans: [] }),
+      dryRunTenants: () => {
+        ran = true;
+        return Promise.resolve({ runId: 'x', tenants: [], warnings: [] });
+      },
+      log: () => {},
+    };
+    await expect(handleScheduled({}, rt)).rejects.toMatchObject({ code: 'DB_FAILED' });
+    expect(ran).toBe(false);
+  });
+
+  it('logs money-path counts and does not log a payer', async () => {
+    let seen: unknown;
+    const logs: Record<string, unknown>[] = [];
+    const extendPlan = {
+      requests: [],
+      skipped: { 'not-due': 0, expired: 0, undetermined: 0, 'no-budget': 0 },
+    };
+    const rt: Runtime = {
+      runTick: () => Promise.resolve({ observedLedger: 7 }),
+      evaluate: () => Promise.resolve({ summary: SUMMARY, plans: [], extendPlan }),
+      dryRunTenants: () => Promise.resolve({ runId: 'tick-7', tenants: [], warnings: [] }),
+      hostedJobs: (input) => {
+        seen = input;
+        return Promise.resolve({
+          dryRun: false,
+          due: 2,
+          enqueued: 1,
+          held: 0,
+          jobs: 1,
+          submitted: 1,
+          refunded: 1,
+          shortfall: 0,
+          preflightFailed: 0,
+          failed: 0,
+          orphaned: 0,
+          deadlineHit: false,
+        });
+      },
+      log: (entry) => logs.push({ ...entry }),
+    };
+    await handleScheduled({ ENVIRONMENT: 'preview' }, rt);
+    expect(seen).toEqual({ observedLedger: 7, plans: [], extendPlan });
+    expect(logs.map((entry) => entry['event'])).toEqual([
+      'scheduler.tick',
+      'scheduler.evaluate',
+      'scheduler.tenants',
+      'scheduler.money',
+    ]);
+    expect(logs[3]).toEqual({
+      event: 'scheduler.money',
+      trigger: 'cron',
+      environment: 'preview',
+      dryRun: false,
+      due: 2,
+      enqueued: 1,
+      held: 0,
+      jobs: 1,
+      submitted: 1,
+      refunded: 1,
+      shortfall: 0,
+      preflightFailed: 0,
+      failed: 0,
+      orphaned: 0,
+      deadlineHit: false,
+    });
+    expect(JSON.stringify(logs)).not.toContain('G');
+  });
+
+  it('skips the money step when the evaluation had no chain read', async () => {
+    let ran = false;
+    const rt: Runtime = {
+      runTick: () => Promise.resolve({ observedLedger: 7 }),
+      evaluate: () => Promise.resolve({ summary: SUMMARY, plans: [] }),
+      dryRunTenants: () => Promise.resolve({ runId: 'tick-7', tenants: [], warnings: [] }),
+      hostedJobs: () => {
+        ran = true;
+        return Promise.reject(new Error('unreachable'));
+      },
+      log: () => {},
+    };
+    await handleScheduled({}, rt);
+    expect(ran).toBe(false);
+  });
+
+  it('does not run the money path when the runtime has none', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const rt: Runtime = {
+      runTick: () => Promise.resolve({ observedLedger: 7 }),
+      evaluate: () => Promise.resolve({ summary: SUMMARY, plans: [] }),
+      dryRunTenants: () => Promise.resolve({ runId: 'tick-7', tenants: [], warnings: [] }),
+      log: (entry) => logs.push({ ...entry }),
+    };
+    await handleScheduled({}, rt);
+    expect(logs.map((entry) => entry['event'])).not.toContain('scheduler.money');
+  });
+
+  it('logs a dry-run sweep after the money step and does not log an account', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const rt: Runtime = {
+      runTick: () => Promise.resolve({ observedLedger: 7 }),
+      evaluate: () =>
+        Promise.resolve({
+          summary: SUMMARY,
+          plans: [],
+          extendPlan: {
+            requests: [],
+            skipped: { 'not-due': 0, expired: 0, undetermined: 0, 'no-budget': 0 },
+          },
+        }),
+      dryRunTenants: () => Promise.resolve({ runId: 'tick-7', tenants: [], warnings: [] }),
+      hostedJobs: () =>
+        Promise.resolve({
+          dryRun: true,
+          due: 0,
+          enqueued: 0,
+          held: 0,
+          jobs: 0,
+          submitted: 0,
+          refunded: 0,
+          shortfall: 0,
+          preflightFailed: 0,
+          failed: 0,
+          orphaned: 0,
+          deadlineHit: false,
+        }),
+      sweep: () =>
+        Promise.resolve({
+          dryRun: true,
+          reason: 'buffer-unset',
+          inFlight: '0',
+          amount: '0',
+          submitted: false,
+        }),
+      log: (entry) => logs.push({ ...entry }),
+    };
+    await handleScheduled({ ENVIRONMENT: 'preview' }, rt);
+    expect(logs.map((entry) => entry['event'])).toEqual([
+      'scheduler.tick',
+      'scheduler.evaluate',
+      'scheduler.tenants',
+      'scheduler.money',
+      'scheduler.sweep',
+    ]);
+    expect(logs[4]).toEqual({
+      event: 'scheduler.sweep',
+      trigger: 'cron',
+      environment: 'preview',
+      dryRun: true,
+      reason: 'buffer-unset',
+      inFlight: '0',
+      amount: '0',
+      submitted: false,
+    });
+    expect(JSON.stringify(logs)).not.toContain('G');
+  });
+});
+
+describe('engine observation step', () => {
+  it('🔴 runs last on a tick, even when the evaluation failed, and logs counts only', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const rt: Runtime = {
+      runTick: () => Promise.resolve({ observedLedger: 7 }),
+      evaluate: () => Promise.reject(new EvaluationError('EVAL_DB_FAILED')),
+      observe: () => Promise.resolve({ contracts: 2, written: 1, skipped: 1 }),
+      log: (entry) => logs.push({ ...entry }),
+    };
+    await handleScheduled({ ENVIRONMENT: 'preview' }, rt);
+    expect(logs.map((e) => e['event'])).toEqual([
+      'scheduler.tick',
+      'scheduler.evaluate_failed',
+      'scheduler.observe',
+    ]);
+    expect(logs[2]).toEqual({
+      event: 'scheduler.observe',
+      trigger: 'cron',
+      environment: 'preview',
+      contracts: 2,
+      written: 1,
+      skipped: 1,
+    });
+  });
+
+  it('🔴 a failed observation never fails the tick', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const rt: Runtime = {
+      runTick: () => Promise.resolve({ observedLedger: 7 }),
+      observe: () => Promise.reject(new Error('permission denied for table observations')),
+      log: (entry) => logs.push({ ...entry }),
+    };
+    await expect(handleScheduled({}, rt)).resolves.toBeUndefined();
+    expect(logs.at(-1)).toEqual({
+      event: 'scheduler.observe_failed',
+      trigger: 'cron',
+      environment: 'undetermined',
+      code: 'OBSERVE_FAILED',
+    });
   });
 });

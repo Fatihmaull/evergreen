@@ -54,6 +54,53 @@ export {
   routerFeeStroops,
 } from './fee.js';
 export type { HostedFeeConfig } from './fee.js';
+export { assessFloat, planSweep, runSweep, TESTNET_TREASURY_ADDRESS } from './float-sweep.js';
+export type {
+  FloatAssessment,
+  FloatAssessmentInput,
+  SweepInput,
+  SweepPlan,
+  SweepReason,
+  SweepRun,
+  SweepSend,
+} from './float-sweep.js';
+export { pullAmountStroops } from './pull-amount.js';
+export type { PullAmountBreakdown, PullAmountInput } from './pull-amount.js';
+export {
+  EXTEND_NOW_DAILY_LIMIT,
+  HOSTED_EXTEND_TRANSIENT_RETRIES,
+  ledgerUnexplained,
+  preflightHostedJob,
+  settleHostedJob,
+} from './hosted-job.js';
+export type {
+  BudgetAnswer,
+  HostedKind,
+  LedgerKind,
+  NetworkFeeEvidence,
+  PreflightHosted,
+  PreflightHostedInput,
+  PreflightReason,
+  SettleHosted,
+  SettleHostedInput,
+  SettleLedgerRow,
+} from './hosted-job.js';
+export {
+  ALLOWANCE_EXPIRING_BANDS,
+  TEMPORARY_APPROACHING_LEDGERS,
+  allowanceExpiringDue,
+  allowanceExpiringEventId,
+  approachingCriticalDue,
+  approachingCriticalEventId,
+  approachingCriticalThresholdLedgers,
+} from './alert-ledger.js';
+export type {
+  AlertEntryKind,
+  AllowanceExpiringBand,
+  AllowanceExpiringEventId,
+  AllowanceSeverity,
+  ApproachingCriticalEventId,
+} from './alert-ledger.js';
 export type { ConfigLoadResult } from './config.js';
 export {
   DEFAULT_CRITICAL_LEDGERS,

@@ -1,8 +1,8 @@
 /**
  * PH2-E2-06 per-user alerts: the pure decisions that need no schema
  * (docs/PH2-E2-06-ALERTS-DESIGN.md §3, §5, §6). No transport, no clock, no
- * storage. The outbox and the preferences store are Rakha's schema (§7) and
- * are NOT here; callers pass in what those would hold.
+ * storage. Callers pass preferences in. Rows live in migration 0011;
+ * `PgAlertPreferencesStore` and `GET`/`PATCH /me/alert-preferences` write them.
  */
 
 /** `ALERTS_SEND` (§6): sending is on only for exactly `send`, byte for byte. */
@@ -45,7 +45,8 @@ export type AlertKind =
   | 'testnet_reset'
   | 'restore_lost_changes'
   | 'approaching_critical'
-  | 'extend_succeeded';
+  | 'extend_succeeded'
+  | 'extend_now_requested';
 
 export type AlertClass = 'required' | 'optional';
 
@@ -68,6 +69,9 @@ export const ALERT_SPECS: Readonly<Record<AlertKind, AlertSpec>> = {
   approaching_critical: { mode: null, class: 'optional', defaultOn: true },
   // Default ON decided by Tih, 2026-10-29; still optional (§3).
   extend_succeeded: { mode: null, class: 'optional', defaultOn: true },
+  // Fatih, 2026-11-24: every Extend now is announced (docs/API.md §7). Required,
+  // because a session takeover must not be able to silence it.
+  extend_now_requested: { mode: null, class: 'required', defaultOn: true },
 };
 
 export const isRequired = (kind: AlertKind): boolean => ALERT_SPECS[kind].class === 'required';

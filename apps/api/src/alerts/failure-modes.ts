@@ -15,7 +15,11 @@
 import { AUTH_SECRET_NAMES } from '../auth/mount.js';
 import { wholeNumber } from '../watchlist/mount.js';
 import { ALERT_SPECS, type AlertKind } from './policy.js';
-import { belowGapMargin, gapMarginHolds as coreGapMarginHolds } from '@evergreen-stellar/core';
+import {
+  assessFloat,
+  belowGapMargin,
+  gapMarginHolds as coreGapMarginHolds,
+} from '@evergreen-stellar/core';
 
 export type FailureMode =
   | 'F1'
@@ -66,6 +70,14 @@ export type UserAlert =
   | { readonly kind: 'email'; readonly alerts: readonly AlertKind[] }
   /** No email of its own; the user hears about it if it becomes `via`. */
   | { readonly kind: 'via'; readonly modes: readonly FailureMode[] }
+  /**
+   * No user email for this mode (F3, F5). The user hears a later final outcome:
+   * success, F4 `extend_failed_refund`, or F6 `refund_delayed`. Those emails
+   * belong to that outcome. This mode does not name them, and it does not
+   * point at another mode's user email. Whether the map should name success
+   * and F6 is undetermined (`docs/PH2-E4-05-FAILURE-MODES.md`).
+   */
+  | { readonly kind: 'final-outcome' }
   /** The affected screen renders undetermined (docs/API.md:390). */
   | { readonly kind: 'dashboard' }
   /** Nothing: an absorbed event is not an event for the user (F12). */
@@ -104,17 +116,20 @@ export const FAILURE_MODE_ALERTS: Readonly<Record<FailureMode, FailureModeAlerts
     detector: 'pending: allowance() read and checkBudget run in scheduler evaluation (PH2-E4-04)',
   },
   F3: {
-    user: { kind: 'via', modes: ['F4', 'F5'] },
+    // No pending email. Final-outcome mail is success, F4, or F6 — not this mode.
+    user: { kind: 'final-outcome' },
     operator: thr('job submitted-unconfirmed older than the envelope bound'),
     detector: 'pending: submitted-hash column (#466, migration 0006) and the per-step bound',
   },
   F4: {
+    // Required: the extend failed and the whole pull, fee included, is returned.
     user: { kind: 'email', alerts: ['extend_failed_refund'] },
     operator: { when: 'every' },
     detector: 'isPulledThenFailed; rate breach: pulledThenFailedBreaches (operator only)',
   },
   F5: {
-    user: { kind: 'via', modes: ['F4'] },
+    // No delay email. Same final outcome as F3; this mode does not email.
+    user: { kind: 'final-outcome' },
     // Retries per job/hour: threshold undetermined. TRY_AGAIN_LATER: any occurrence (isTryAgainLater).
     operator: thr('extend retries per job and per hour; any TRY_AGAIN_LATER'),
     detector: 'isTryAgainLater (retry counting pending on PH2-E4-02)',
@@ -171,7 +186,8 @@ export const FAILURE_MODE_ALERTS: Readonly<Record<FailureMode, FailureModeAlerts
   F14: {
     user: { kind: 'dashboard' },
     operator: { when: 'every' },
-    detector: 'pending: trigger outside the database (as F11)',
+    detector:
+      'API cron runDatabaseUnavailableAlert when a scheduler read returns read_failed (the send does not read the database)',
   },
   F15: {
     user: { kind: 'via', modes: ['F14'] },
@@ -193,13 +209,13 @@ export const FAILURE_MODE_ALERTS: Readonly<Record<FailureMode, FailureModeAlerts
     user: { kind: 'dashboard' },
     operator: { when: 'every' },
     detector:
-      'thresholdFloorProblem, logged by configCheck in the API cron (operator delivery needs a channel)',
+      'thresholdFloorProblem, logged by configCheck; the API cron emails the setting name when the email channel is up',
   },
   F18: {
     user: { kind: 'dashboard' },
     operator: { when: 'every' },
     detector:
-      'missingApiSettings, logged by configCheck in the API cron (engine key pending; operator delivery needs a channel)',
+      'missingApiSettings, logged by configCheck; the API cron emails the names, and does not send when EMAIL_API_KEY or EMAIL_FROM is missing',
   },
   F19: {
     user: { kind: 'email', alerts: ['restore_lost_changes'] },
@@ -548,7 +564,7 @@ export interface FloatFacts {
   readonly balanceStroops: bigint | undefined;
   /** Sum of the pulls in flight (pulled, not yet extended or refunded): the refund headroom. */
   readonly inFlightPullsStroops: bigint;
-  /** Sweep buffer, decided at PH2-E4-03; undefined until then. */
+  /** Sweep buffer. No default: undefined until the owner sets the number. */
   readonly sweepBufferStroops: bigint | undefined;
 }
 
@@ -564,13 +580,7 @@ export interface FloatCheck {
  * buffer. Unknown inputs give undefined, never false (absence is not health).
  */
 export function floatCheck(f: FloatFacts): FloatCheck {
-  if (f.balanceStroops === undefined) return { belowHeadroom: undefined, aboveCap: undefined };
-  const belowHeadroom = f.balanceStroops < f.inFlightPullsStroops;
-  const aboveCap =
-    f.sweepBufferStroops === undefined
-      ? undefined
-      : f.balanceStroops > f.inFlightPullsStroops + f.sweepBufferStroops;
-  return { belowHeadroom, aboveCap };
+  return assessFloat(f);
 }
 
 /** The part of an email send failure F16 needs (apps/api/src/auth/mailer-error.ts). */

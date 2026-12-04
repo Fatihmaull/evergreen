@@ -46,6 +46,10 @@ Met when:
 
 **The window.** 14 days, starting at the first real autopilot extend: a job that pulls from a user's allowance and lands an `extendTTL` on testnet. It does not wait for the rest of DoD-1, so recruiting users runs alongside it. **A testnet reset excludes the affected days from the count** instead of restarting the window; the window ends once 14 unaffected days are counted.
 
+**Window start, decided by Fatih on 2026-11-24:** the window started at **2026-11-23 13:30 UTC (20:30 WIB)**, the first real autopilot extend on preview testnet (job `15f87fd6-2860-42cd-89ae-427d2bf68962`, autopilot window 32685: one allowance pull, `extendTTL` landed, margin refunded, fee ledger balanced). It ends around **2026-12-07**, later by one day for each day excluded by a testnet reset.
+
+**Where it is measured: preview.** DoD-2's metrics are read from the preview environment (testnet, `HOSTED_MODE=live`), not production, which stays dry-run until DoD-2. From the window start, **every preview job counts**: each job that fails, is refunded, is subsidised (`fee_ledger_job_subsidy`), or leaves the float above its cap counts against the window. There is no allow-list of test or guinea-pig jobs.
+
 Measured over the window:
 - zero missed protections (no watched entry archived while its allowance was valid and funded);
 - ≥99% of autopilot jobs succeed and 100% of pulls whose extend finally failed are refunded from the engine pool;
@@ -82,8 +86,10 @@ Checked against `origin/main` on 2026-10-20. Most thresholds are measurable from
 
 Measurable with records still to be built:
 - *zero missed protections*: §3.3's pre-flight reads the allowance and the user's balance before every job. It is measurable only for entries the scan can see (instance, code, and declared data keys).
-- *≥99% of autopilot jobs succeed*: below 100 jobs in the window, 99% means zero failures. Whether a clean pre-flight abort (a user's empty balance, alerted) counts as a failure is not defined.
+- *≥99% of autopilot jobs succeed*: below 100 jobs in the window, 99% means zero failures. **Decided by Fatih, 2026-12-02:** a job refused at pre-flight for a user-side reason (`budget`, `allowance-short`, `balance-short`) is **not** a failure. It moved no XLM, and only the user can fix it. These refusals are reported separately as "refused by the user's limits", counted by episode. Engine-side refusals (`simulation-failed`, `margin-unset`) and failed or refunded jobs still count. The user must be alerted for these refusals before the window closes. Evidence: `docs/evidence/2026-12-02-canz-preflight-refusals/`.
 - *the float never exceeded its cap*: needs the cap recorded as a number (`PH2-E4-03`), and the engine account's balance recorded continuously or reconstructed from its history.
+  - **Cap, PROVISIONAL (Fatih, 2026-11-27, #689; revisit after the window closes, about 2026-12-07, from its 14 days of data):** cap = refund headroom (the pulls in flight, jobs still `pulled`) + `SWEEP_BUFFER_STROOPS` = **20,000,000 stroops (2 XLM)**. The buffer is 1 XLM for the engine account's minimum balance (two base reserves) plus 1 XLM of operating fees: the preview network fee per job is 10,464 stroops (pull 9,032 + extend 1,332 + refund 100, every job since #661), so 1 XLM covers about 95 jobs. Set on the preview scheduler only; `SWEEP_MODE` stays dry-run, so nothing is swept.
+  - **What "float" means in the window.** The preview engine was seeded by friendbot, and that seed is the operator's money, not users'. Its raw balance therefore sits far above any cap and says nothing about user money. The window measures the **hosted float** from the fee ledger instead: pulls in flight + Σ `evergreen-fee` − Σ `network-fee` over every job since the window start. With nothing swept, the in-flight term cancels and the check is **Σ `evergreen-fee` − Σ `network-fee` ≤ 20,000,000** at the window close (it only grows, so the close is its maximum). Job `15f87fd6`'s extend `network-fee` row predates #661 and includes its rent (9,883,312); its true network fee is 10,464, and the check uses that. At 2026-11-27 15:00 UTC: 8 jobs, retained 288,955 stroops (0.029 XLM), under the cap.
 - *zero subsidy*: from the fee ledger plus each transaction's charged fee. ADR-007's `[to verify]` on resource-fee refunds changes what reconcile records, not whether it is measurable.
 
 ---

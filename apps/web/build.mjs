@@ -465,7 +465,7 @@ if (evidence.count === 0)
  */
 const capture = {
   text: readFileSync(join(repo, CAPTURE), 'utf8').trimEnd(),
-  provenance: `Captured on 2026-09-12 and committed at <span class="mono">${CAPTURE}</span>. Its ledger numbers are from that day; the dashboard reads the chain now.`,
+  provenance: `Captured on 2026-09-12 and committed at <span class="mono">${CAPTURE}</span>. Its ledger numbers are from that day; the dashboard reads the chain now. The published package, 0.2.0, labels two things differently: the <span class="mono">approx:</span> line reads <span class="mono">expires ~:</span>, and the last line of a scan also names the warning threshold.`,
 };
 
 /**
@@ -702,6 +702,12 @@ const PAGES = [
     entry: 'src/pages/watchlist.ts',
     js: 'assets/watchlist.js',
     to: 'dashboard/watchlist/index.html',
+  },
+  {
+    module: 'src/pages/alerts.mjs',
+    entry: 'src/pages/alerts.ts',
+    js: 'assets/alerts.js',
+    to: 'dashboard/alerts/index.html',
   },
   {
     module: 'src/pages/blast-radius.mjs',
@@ -1154,7 +1160,7 @@ function commissionAssetGuards() {
  * This read "building the twelve-page preview into apps/dashboard/public" — a
  * fixed string, so it named the wrong directory whenever `EVERGREEN_WEB_OUT`
  * redirected the output, which is every run of `check-published.mjs`. There
- * are 31 routes, not twelve. Same rule as the per-page line below: report the
+ * are `ROUTES.length`, not twelve. Same rule as the per-page line below: report the
  * output, not the intention.
  */
 const where = relative(repo, out);
