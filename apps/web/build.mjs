@@ -1153,13 +1153,18 @@ function commissionAssetGuards() {
     'an orphaned bundle is refused',
     () => {
       const page = join(copy, 'docs/archival/index.html');
-      writeFileSync(
-        page,
-        readFileSync(page, 'utf8').replace(
-          /<script\b[^>]*\bsrc="\/assets\/archival\.js"[^>]*>\s*<\/script>/,
-          '',
-        ),
-      );
+      const html = readFileSync(page, 'utf8');
+      // Drop the one script element that loads this page's bundle. The file
+      // is HTML this build just wrote, not untrusted input, so this is a
+      // cut of a known tag rather than a filter for `<script`.
+      const needle = '/assets/archival.js';
+      const srcAt = html.indexOf(needle);
+      const open = srcAt < 0 ? -1 : html.lastIndexOf('<script', srcAt);
+      const close = srcAt < 0 ? -1 : html.indexOf('</script>', srcAt);
+      if (open < 0 || close < 0) {
+        throw new Error('commission: archival page has no bundle script element to drop');
+      }
+      writeFileSync(page, html.slice(0, open) + html.slice(close + '</script>'.length));
     },
     guardPublishedAssets,
     'archival.js',
