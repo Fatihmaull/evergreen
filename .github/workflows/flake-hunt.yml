@@ -62,7 +62,7 @@ jobs:
           # reproduction IS the result we want, and a red job would read as
           # broken CI rather than a successful experiment.
           exit 0
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: flake-hunt-${{ github.run_id }}
