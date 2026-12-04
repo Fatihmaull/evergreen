@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 import process from 'node:process';
 import console from 'node:console';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { createRequire } from 'node:module';
 import { rpc } from '@stellar/stellar-sdk';
 import {
@@ -26,6 +28,25 @@ import { runCli } from './command.js';
 import { takeNetworkFlag } from './network-args.js';
 import type { NetworkChoice } from '@evergreen-stellar/core';
 import { EXIT_ERROR } from './scan.js';
+import {
+  dismissTip,
+  supportTipText,
+  tipHatch,
+  TIP_DISMISS_USAGE,
+  type SupportTipState,
+} from './support-tip.js';
+
+// PH2-E1-08: where the "Support Evergreen" tip remembers the month it last showed.
+const SUPPORT_TIP_STATE = join(
+  process.env.XDG_CONFIG_HOME ?? join(homedir(), '.config'),
+  'evergreen',
+  'support-tip.json',
+);
+
+async function writeTipState(state: SupportTipState): Promise<void> {
+  await mkdir(dirname(SUPPORT_TIP_STATE), { recursive: true });
+  await writeFile(SUPPORT_TIP_STATE, `${JSON.stringify(state)}\n`, 'utf8');
+}
 
 /**
  * The installed version, from the package.json shipped beside dist/ (npm always packs it).
@@ -66,6 +87,17 @@ async function main(): Promise<number> {
   // WORD prints either way — colour is never the only carrier of the state.
   const color = process.stdout.isTTY === true && process.env.NO_COLOR === undefined;
   const version = installedVersion();
+  // Not a listed command. Exact dismiss hatch only; see tipHatch.
+  const hatch = tipHatch(args);
+  if (hatch === 'usage') {
+    console.error(TIP_DISMISS_USAGE);
+    return EXIT_ERROR;
+  }
+  if (hatch === 'dismiss') {
+    const dismissed = await dismissTip(new Date(), writeTipState, SUPPORT_TIP_STATE);
+    console.error(dismissed.stderr);
+    return dismissed.exitCode;
+  }
   const output = await runCli(args, {
     ...(version === undefined ? {} : { version }),
     extend: {
@@ -97,6 +129,22 @@ async function main(): Promise<number> {
   });
   if (output.stdout) console.log(output.stdout);
   if (output.stderr) console.error(output.stderr);
+  // After the command's own output. Stderr only, and only when the command exited 0.
+  // A write failure is swallowed inside supportTipText, so it cannot change this exit code.
+  const tip = await supportTipText(
+    {
+      args,
+      stderrIsTTY: process.stderr.isTTY === true,
+      env: process.env,
+      now: new Date(),
+      exitCode: output.exitCode,
+    },
+    {
+      readState: () => readFile(SUPPORT_TIP_STATE, 'utf8'),
+      writeState: writeTipState,
+    },
+  );
+  if (tip !== undefined) console.error(tip);
   return output.exitCode;
 }
 
