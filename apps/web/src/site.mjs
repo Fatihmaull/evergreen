@@ -1,3 +1,5 @@
+import { FONT_PRELOAD, scriptTag } from './head.mjs';
+
 /**
  * The marketing shell: `/`, `/docs/` and `/about/`.
  *
@@ -149,7 +151,13 @@ export function siteShell({
   body,
   navTone,
   script,
+  scriptModule = false,
+  path,
+  preloadImage = '',
 }) {
+  if (typeof path !== 'string' || !path.startsWith('/')) {
+    throw new Error('siteShell: every page needs a canonical path');
+  }
   /**
    * The landing supplies its own opening section and passes no heading. The
    * reference pages get this one: eyebrow, heading, lead, and nothing else —
@@ -171,9 +179,9 @@ export function siteShell({
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${title}</title>
     <meta name="description" content="${description}" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400&family=Newsreader:opsz,wght@6..72,400&family=Space+Mono&display=swap" />
+    <link rel="canonical" href="${path}" />
+    ${preloadImage ? `<link rel="preload" as="image" href="${preloadImage}" fetchpriority="high" />` : ''}
+    ${FONT_PRELOAD}
     <link rel="stylesheet" href="/assets/styles.css" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -188,98 +196,8 @@ export function siteShell({
 ${body}
     </main>
     ${footer(navTone)}
-    <script>
-      (function () {
-        var nav = document.querySelector('.site-nav');
-        var button = nav && nav.querySelector('.site-burger');
-        var panel = nav && nav.querySelector('.site-links');
-        if (!button || !panel) return;
-        // Only now does the CSS get permission to collapse the links: without
-        // this script they stay in the bar, reachable, which is what shipped
-        // before the button existed.
-        button.hidden = false;
-        nav.setAttribute('data-menu', 'closed');
-        var set = function (open) {
-          nav.setAttribute('data-menu', open ? 'open' : 'closed');
-          button.setAttribute('aria-expanded', String(open));
-        };
-        button.addEventListener('click', function () {
-          set(nav.getAttribute('data-menu') !== 'open');
-        });
-        panel.addEventListener('click', function (event) {
-          if (event.target.closest('a')) set(false);
-        });
-        document.addEventListener('keydown', function (event) {
-          if (event.key === 'Escape' && nav.getAttribute('data-menu') === 'open') {
-            set(false);
-            button.focus();
-          }
-        });
-        // The documentation rail collapses on a phone for the same reason the
-        // navbar does, and by the same mechanism: the CSS only hides it once
-        // this script has said the button works. Without JavaScript the whole
-        // tree is simply there, above the page.
-        var docs = document.querySelector('.docs-shell');
-        var docsButton = docs && docs.querySelector('.docs-menu-button');
-        if (docs && docsButton) {
-          docsButton.hidden = false;
-          docs.setAttribute('data-docs', 'closed');
-          docsButton.addEventListener('click', function () {
-            var open = docs.getAttribute('data-docs') !== 'open';
-            docs.setAttribute('data-docs', open ? 'open' : 'closed');
-            docsButton.setAttribute('aria-expanded', String(open));
-          });
-        }
-
-        // The copy button only appears where the clipboard exists. Without it
-        // the command is still there and still selectable, which is how it
-        // shipped before the button.
-        var copy = document.querySelector('[data-copy]');
-        if (copy && navigator.clipboard) {
-          copy.hidden = false;
-          copy.addEventListener('click', function () {
-            var reset = function () {
-              setTimeout(function () {
-                copy.textContent = 'Copy';
-                copy.classList.remove('done');
-              }, 1800);
-            };
-            navigator.clipboard.writeText(copy.getAttribute('data-copy')).then(
-              function () {
-                copy.textContent = 'Copied';
-                copy.classList.add('done');
-                reset();
-              },
-              function () {
-                // writeText rejects when the document is not focused, and in
-                // a few browsers it is simply refused. A button that does
-                // nothing when clicked is worse than no button, so select the
-                // command instead and say so: the keyboard shortcut still
-                // works, and the visitor can see why.
-                var code = document.querySelector('.command code');
-                if (code && window.getSelection) {
-                  var range = document.createRange();
-                  range.selectNodeContents(code);
-                  var selection = window.getSelection();
-                  selection.removeAllRanges();
-                  selection.addRange(range);
-                }
-                copy.textContent = 'Selected';
-                copy.classList.add('done');
-                reset();
-              },
-            );
-          });
-        }
-        // A menu left open behind a widened window would be a panel floating
-        // over a bar that has room for its own links.
-        if (window.matchMedia) {
-          window.matchMedia('(min-width: 760px)').addEventListener('change', function (event) {
-            if (event.matches) set(false);
-          });
-        }
-      })();
-    </script>${script ? `\n    <script src="${script}"></script>` : ''}
+    ${scriptTag('/assets/site.js')}
+    ${script ? scriptTag(script, { module: scriptModule }) : ''}
   </body>
 </html>
 `;

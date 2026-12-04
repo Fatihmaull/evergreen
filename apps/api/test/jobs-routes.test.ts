@@ -66,7 +66,11 @@ afterEach(() => {
 });
 
 function req(method: string, path: string, cookie?: string, body?: unknown): Request {
-  const headers = new Headers({ 'content-type': 'application/json', origin: ORIGIN });
+  const headers = new Headers({
+    'content-type': 'application/json',
+    origin: ORIGIN,
+    'cf-connecting-ip': '203.0.113.4',
+  });
   if (cookie !== undefined) headers.set('cookie', cookie);
   return new Request(`${ORIGIN}${API_BASE}${path}`, {
     method,

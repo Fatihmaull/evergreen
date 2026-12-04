@@ -47,9 +47,18 @@ beforeEach(() => {
 function req(
   method: string,
   path: string,
-  opts: { body?: unknown; cookie?: string; csrf?: string; origin?: string | null } = {},
+  opts: {
+    body?: unknown;
+    cookie?: string;
+    csrf?: string;
+    origin?: string | null;
+    ip?: string;
+  } = {},
 ): Request {
-  const headers = new Headers({ 'content-type': 'application/json' });
+  const headers = new Headers({
+    'content-type': 'application/json',
+    'cf-connecting-ip': opts.ip ?? '203.0.113.4',
+  });
   if (opts.cookie !== undefined) headers.set('cookie', opts.cookie);
   if (opts.csrf !== undefined) headers.set(CSRF_HEADER, opts.csrf);
   if (opts.origin !== null) headers.set('origin', opts.origin ?? ORIGIN);
@@ -106,7 +115,7 @@ describe('email sign-in', () => {
     const res = await call('POST', '/auth/email/start', { body: { email: 'a@x.test' } });
     expect(res.status).toBe(429);
     expect(Number(res.headers.get('retry-after'))).toBeGreaterThan(0);
-    expect(mailer.sent).toHaveLength(3);
+    expect(mailer.sent).toHaveLength(1);
   });
 
   it('rate-limits per IP across addresses', async () => {

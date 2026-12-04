@@ -43,9 +43,9 @@ jobs:
     if: inputs.target == 'preview'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           cache: pnpm
@@ -126,7 +126,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
       # Approving a waiting run deploys THAT run's commit, however old. This step
       # runs after the approval, so it catches the stale click: if main has changed
       # the Worker's inputs since this run's commit, fail and let the newer run deploy.
@@ -146,8 +146,8 @@ jobs:
           git diff --stat "$RUN_SHA" FETCH_HEAD -- apps/scheduler packages/core packages/shared-types packages/engine pnpm-lock.yaml .github/workflows/scheduler-deploy.yml
           echo "::error::main changed apps/scheduler, its workspace packages, pnpm-lock.yaml, or this workflow after $RUN_SHA. Reject this run and approve the newest one."
           exit 1
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version-file: .nvmrc
           cache: pnpm

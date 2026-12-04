@@ -8,6 +8,7 @@
 import { SECONDS_PER_LEDGER } from '../../../../packages/core/src/index';
 import { readAllowance, type ReadResult } from '../lib/allowance';
 import { apiRequest } from '../lib/api';
+import { sessionProbe, watchlistAllowed } from '../lib/session-probe';
 import { isValidContractId, scanOne, type ScanResult } from '../lib/evergreen';
 import { readSession } from '../lib/login';
 import {
@@ -117,9 +118,13 @@ function fromRead(wallet: string, read: ReadResult): AllowanceFact {
 }
 
 async function load(): Promise<void> {
-  const outcome = await apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(
-    () => ({ kind: 'unavailable', reason: 'network' }) as const,
-  );
+  // Signed out (the shared /me probe): no watchlist read, same view as its 401.
+  const session = await sessionProbe();
+  const outcome = !watchlistAllowed(session)
+    ? ({ kind: 'error', status: 401, code: 'UNAUTHENTICATED' } as const)
+    : await apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(
+        () => ({ kind: 'unavailable', reason: 'network' }) as const,
+      );
   const status = $('ov-status');
   if (outcome.kind === 'error' && outcome.code === 'UNAUTHENTICATED') {
     status.hidden = true;

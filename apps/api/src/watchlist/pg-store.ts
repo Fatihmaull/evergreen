@@ -49,20 +49,37 @@ const SELECT_ITEMS = `SELECT w.network::text AS network, w.contract_id::text AS 
   w.budget_per_30d_max::text AS budget_per_30d_max,
   u.used_today, u.oldest_use,
   o.observed_at_ledger::text AS observed_at_ledger, extract(epoch from o.observed_at)::int8 AS observed_at,
-  o.scan, o.health
+  o.scan, o.health, sp.spent, sp.missing_pull
 FROM watch_items w
 LEFT JOIN LATERAL (
   SELECT count(*)::int AS used_today, extract(epoch from min(j.pulled_at))::int8 AS oldest_use
   FROM jobs j
   WHERE j.user_id = w.user_id AND j.network = w.network AND j.contract_id = w.contract_id
     AND j.kind = 'extend-now' AND j.pull_tx_hash IS NOT NULL
-    AND j.pulled_at > to_timestamp($2) - interval '24 hours'
+    AND j.pulled_at > now() - interval '24 hours'
 ) u ON true
 LEFT JOIN LATERAL (
   SELECT observed_at_ledger, observed_at, scan, health FROM observations ob
   WHERE ob.network = w.network AND ob.contract_id = w.contract_id
   ORDER BY ob.observed_at_ledger DESC LIMIT 1
 ) o ON true
+LEFT JOIN LATERAL (
+  -- The engine's 30-day spend (packages/engine/src/pg-tenant-store.ts SPENT_LAST_30D_SQL), same
+  -- definition: pulled minus refunded, per job that pulled in the last 720 hours on the
+  -- database clock (the same clock as pulled_at), plus a count of
+  -- pulled jobs with no pull row, which makes the sum incomplete.
+  SELECT coalesce(sum(s.net), 0)::text AS spent,
+    count(*) FILTER (WHERE NOT s.has_pull)::int AS missing_pull
+  FROM (
+    SELECT j.id,
+      coalesce(sum(CASE WHEN f.kind = 'pull' THEN f.amount WHEN f.kind = 'refund' THEN -f.amount END), 0) AS net,
+      coalesce(bool_or(f.kind = 'pull'), false) AS has_pull
+    FROM jobs j LEFT JOIN fee_ledger f ON f.job_id = j.id AND f.kind IN ('pull', 'refund')
+    WHERE j.user_id = w.user_id AND j.network = w.network AND j.contract_id = w.contract_id
+      AND j.pulled_at > now() - interval '720 hours'
+    GROUP BY j.id
+  ) s
+) sp ON true
 WHERE w.user_id = $1::uuid AND w.removed_at IS NULL`;
 
 function recordFromRow(r: SqlRow): WatchRecord {
@@ -89,6 +106,9 @@ function recordFromRow(r: SqlRow): WatchRecord {
       usedToday: used,
       ...(used === 0 || r['oldest_use'] === null ? {} : { oldestUseAt: num(r['oldest_use']) }),
     },
+    ...(typeof r['spent'] === 'string' && num(r['missing_pull']) === 0
+      ? { spent30dStroops: r['spent'] }
+      : {}),
     lastObservation:
       r['observed_at_ledger'] === null || r['observed_at_ledger'] === undefined
         ? null
@@ -105,9 +125,11 @@ export class PgWatchlistStore implements WatchlistStore {
   constructor(private readonly sql: SqlClient) {}
 
   async list(userId: string, now: number): Promise<readonly WatchRecord[]> {
+    // `now` is the memory store's clock. This query uses the database clock,
+    // the same one that stamps pulled_at.
+    void now;
     const rows = await this.sql.query(`${SELECT_ITEMS} ORDER BY w.added_at, w.contract_id`, [
       userId,
-      now,
     ]);
     return rows.map(recordFromRow);
   }
@@ -118,9 +140,9 @@ export class PgWatchlistStore implements WatchlistStore {
     contractId: string,
     now: number,
   ): Promise<WatchRecord | undefined> {
-    const rows = await this.sql.query(`${SELECT_ITEMS} AND w.network = $3 AND w.contract_id = $4`, [
+    void now;
+    const rows = await this.sql.query(`${SELECT_ITEMS} AND w.network = $2 AND w.contract_id = $3`, [
       userId,
-      now,
       network,
       contractId,
     ]);
