@@ -29,6 +29,7 @@ import { checkBudget, type TenantItem, type TenantPlan } from '@evergreen/engine
 import type { ExtendPlan } from './extend-plan.js';
 import {
   autopilotWindow,
+  claimJob,
   enqueueAutopilotJobs,
   extendNowUsedToday,
   loadJob,
@@ -38,6 +39,7 @@ import {
   type Query,
   type Transaction,
 } from './hosted-store.js';
+import { holdAfterRefusal, lastAutopilotJob } from './refusal-hold.js';
 
 export interface HostedEnv {
   HOSTED_MODE?: string;
@@ -90,12 +92,20 @@ export interface HostedStageDeps {
   /** Builds the chain port for one job (live only). Throws if the item's entries cannot be read. */
   readonly chainFor: (job: HostedJobSnapshot, item: TenantItem) => Promise<HostedChain>;
   readonly now?: () => number;
+  /**
+   * One JSON object per failed job. The default writes it to stderr. The line
+   * carries the job id and an error name, never a message (a message can hold
+   * an account, a URL or a key).
+   */
+  readonly log?: (entry: Readonly<Record<string, unknown>>) => void;
 }
 
 export interface HostedStageSummary extends HostedJobCounts {
   /** Due items with budget that this tick would hand to the money path. */
   readonly due: number;
   readonly enqueued: number;
+  /** Due items not enqueued because their last job was refused for the same user-side reason. */
+  readonly held: number;
   /** Open jobs skipped because their item is no longer in the plan. Needs an operator. */
   readonly orphaned: number;
   readonly deadlineHit: boolean;
@@ -117,31 +127,63 @@ export async function runHostedStage(
       payerAccount: request.payerAccount,
     })),
   );
-  const empty = { due: due.length, enqueued: 0, orphaned: 0, deadlineHit: false };
+  const empty = { due: due.length, enqueued: 0, held: 0, orphaned: 0, deadlineHit: false };
   if (config.mode !== 'live') return { ...hostedJobCounts([]), ...empty };
 
-  const enqueued = await enqueueAutopilotJobs(
-    deps.query,
-    due,
-    autopilotWindow(input.observedLedger),
-  );
   const items = new Map<string, TenantItem>();
   for (const plan of input.plans)
     for (const item of plan.items) items.set(key(item.userId, item.contractId), item);
 
+  // Backoff after a user-side refusal (refusal-hold.ts): no new job each tick for the same reason.
+  const toEnqueue: EnqueueItem[] = [];
+  let held = 0;
+  for (const d of due) {
+    const item = items.get(key(d.userId, d.contractId));
+    const last = await lastAutopilotJob(deps.query, d.userId, d.contractId);
+    const verdict =
+      item === undefined
+        ? 'run'
+        : holdAfterRefusal(
+            last,
+            {
+              payerAccount: d.payerAccount,
+              perJobMaxStroops: item.budget.perJobMax,
+              per30dRemainingStroops: item.budget.per30dRemaining,
+            },
+            config.retryMarginStroops,
+            now(),
+          );
+    if (verdict === 'run') toEnqueue.push(d);
+    else held += 1;
+  }
+  const enqueued = await enqueueAutopilotJobs(
+    deps.query,
+    toEnqueue,
+    autopilotWindow(input.observedLedger),
+  );
+
   const outcomes: HostedJobOutcome[] = [];
   let orphaned = 0;
   let deadlineHit = false;
+  const log =
+    deps.log ??
+    ((entry: Readonly<Record<string, unknown>>) => {
+      console.error(JSON.stringify(entry));
+    });
   for (const job of await openJobs(deps.query, config.maxJobs)) {
     if (now() - started >= config.deadlineMs) {
       deadlineHit = true;
       break;
     }
+    // One runner. A second tick that also saw this row gets no row back and skips it.
+    if (!(await claimJob(deps.query, job.id))) continue;
     const item = items.get(key(job.userId, job.contractId));
     if (item === undefined) {
       // Autopilot was turned off or the item removed. A queued job never pulled, so it is
       // closed without touching the chain; a pulled one needs its money back by an operator.
-      if (job.pullTxHash === null) {
+      // A submitted pull may already have landed. Closing it here would drop the
+      // refund. It is orphaned, same as a confirmed pull, until an operator finishes it.
+      if (job.pullTxHash === null && job.pullSubmittedHash === null) {
         await deps.transaction(saveStatements({ ...job, status: 'preflight-failed' }, []));
       } else orphaned += 1;
       continue;
@@ -159,7 +201,12 @@ export async function runHostedStage(
           save: (next, rows) => deps.transaction(saveStatements(next, rows)),
         }),
       );
-    } catch {
+    } catch (error) {
+      const errorName =
+        error instanceof Error && /^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(error.name)
+          ? error.name
+          : 'Error';
+      log({ event: 'scheduler.hosted_job_failed', jobId: job.id, code: 'INTERNAL', errorName });
       outcomes.push({
         jobId: job.id,
         mode: 'live',
@@ -178,6 +225,7 @@ export async function runHostedStage(
     dryRun: false,
     due: due.length,
     enqueued,
+    held,
     orphaned,
     deadlineHit,
   };

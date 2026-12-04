@@ -9,7 +9,7 @@ Read with `wrangler secret list --name <worker>`, `gh secret list`, `gh variable
 | Where | Names |
 |---|---|
 | Worker `evergreen-api` (production) | `ALERTS_ALLOWLIST`, `ALERTS_SEND`, `ALERTS_UNSUBSCRIBE_SECRET`, `CHALLENGE_SIGNING_KEY`, `DATABASE_URL`, `EMAIL_API_KEY`, `SIGNIN_CODE_PEPPER` (seven). `ALERTS_UNSUBSCRIBE_SECRET` was installed 2026-11-15 10:20:04 UTC (17:20 WIB, UTC+7). Details: [`ALERTS_UNSUBSCRIBE_SECRET`](#alerts_unsubscribe_secret-ph2-e2-06-installed-on-production-2026-11-15). The four auth secrets have been set since 2026-10-29. On 2026-11-01 this row was the other six. The previous secret change was 2026-10-31 10:41 UTC. |
-| Worker `evergreen-api-preview` | `ALERTS_ALLOWLIST`, `CHALLENGE_SIGNING_KEY`, `DATABASE_URL`, `EMAIL_API_KEY`, `SIGNIN_CODE_PEPPER` (no `ALERTS_SEND`) |
+| Worker `evergreen-api-preview` | `ALERTS_ALLOWLIST`, `CHALLENGE_SIGNING_KEY`, `DATABASE_URL`, `EMAIL_API_KEY`, `SIGNIN_CODE_PEPPER` (no `ALERTS_SEND` secret). Since 2026-12-03 preview's `ALERTS_SEND` is a **plain var**, `send`, in `apps/api/wrangler.jsonc` (Fatih: turn alerts on everywhere). A plain var so no deploy can drop it; a dashboard-only var is removed by the next `wrangler deploy`. Recipients stay limited to `ALERTS_ALLOWLIST`. |
 | Worker `evergreen-scheduler` (**production**, deployed 2026-10-31 04:33 UTC by [run 41168994480](https://github.com/Fatihmaull/evergreen/actions/runs/41168994480), approved by `Fatihmaull`) | `DATABASE_URL` only. **No `TICK_TOKEN`**, as required: production ticks from its cron, and `TICK_TOKEN` is the preview-only switch that turns on `POST /tick`. |
 | Worker `evergreen-scheduler-preview` | `DATABASE_URL`, `TICK_TOKEN` |
 | GitHub repo secrets | `CLOUDFLARE_API_TOKEN` (updated 2026-10-23), `NOTION_TOKEN` (updated 2026-09-12) |
@@ -44,7 +44,7 @@ Until all four are set, the auth routes answer `503 UPSTREAM_UNAVAILABLE`; that 
 |---|---|---|---|
 | `ENVIRONMENT` | `production` | `preview` | `apps/api/wrangler.jsonc` |
 | `DASHBOARD_ORIGIN` | `https://evergreen-stellar.pages.dev` | `https://preview.evergreen-stellar.pages.dev` | same; one exact origin, no wildcard |
-| `EMAIL_FROM` | `alerts@mail.evergreenstellar.biz.id` | `alerts@mail.evergreenstellar.biz.id` | top-level `vars` / `env.preview.vars` |
+| `EMAIL_FROM` | `Evergreen <alerts@mail.useevergreen.dev>` | `Evergreen <alerts@mail.useevergreen.dev>` | top-level `vars` / `env.preview.vars`. Current value in `apps/api/wrangler.jsonc` (both environments, display name since 2026-12-02). The 2026-10-27 reading of this row was `alerts@mail.evergreenstellar.biz.id`; that domain is no longer the Worker sender |
 | `DEPLOY_COMMIT` | the deployed SHA | the PR head SHA | injected by the workflow, not committed |
 | `HEARTBEAT_STALE_SECONDS` | `2700` (3 x the 900 s tick) | `900` | `apps/api/wrangler.jsonc`; the F11 check treats a newer `scheduler_ticks` row than this as fresh |
 | `TESTNET_RESET_LOOKBACK_TICKS` | `12` | `12` | same |
@@ -82,7 +82,7 @@ Until all four are set, the auth routes answer `503 UPSTREAM_UNAVAILABLE`; that 
 |---|---|---|
 | 1 | The `production` approval gate ([`deploy.md`](deploy.md)) | **Met** since 2026-10-26 |
 | 2 | A least-privilege application DB role with **append-only** grants on the fee ledger | **Met.** Roles `eg_api` and `eg_scheduler` exist on both branches (2026-10-29); 0008's triggers refuse `UPDATE`, `DELETE` and `TRUNCATE` on `fee_ledger` for every role; and **Fatih switched the production Workers' `DATABASE_URL` to those roles himself around 2026-10-31 (K5)**, which the 2026-11-01 session sample confirms ([`switch-database-url-eg_api.md`](switch-database-url-eg_api.md), marked executed). **One known gap, tracked:** `eg_scheduler` can still name `ticked_at` on `scheduler_ticks` until 0010 ([#570](https://github.com/Fatihmaull/evergreen/pull/570), the revoke is in the file, unmerged) is applied; K8: no hand `REVOKE` before then (see K1 in [`neon-migrations.md`](neon-migrations.md#open-k1-gap-eg_scheduler-can-still-name-ticked_at)). |
-| 3 | A production email sender domain | **Met:** `mail.evergreenstellar.biz.id` ([#493](https://github.com/Fatihmaull/evergreen/pull/493), merged 2026-10-29), see [Alert sending](#alert-sending-alerts_send-ph2-e2-06-fatih-relayed-2026-10-29-1625-wib) |
+| 3 | A production email sender domain | **Met.** The Worker sender is `mail.useevergreen.dev` (`EMAIL_FROM` `Evergreen <alerts@mail.useevergreen.dev>` in `apps/api/wrangler.jsonc`; DNS in [`domain.md`](domain.md)). The prerequisite was first met by `mail.evergreenstellar.biz.id` ([#493](https://github.com/Fatihmaull/evergreen/pull/493), merged 2026-10-29); that domain is not the sender anymore |
 | 4 | Fatih's "ya" | **Given.** The production secrets are installed, and Fatih confirmed that every production approval and rejection from 2026-10-29 to 10-31 was his ([`deploy.md`](deploy.md#production-approvals-2026-10-29-to-2026-10-31)). |
 
 Setting a secret (value typed at the prompt, never in argv):
@@ -114,7 +114,7 @@ Only `apps/api/src/alerts` reads `ALERTS_ALLOWLIST`, so it lives on the API Work
 |---|---|---|
 | The E2-06 alert code is merged | **Partly.** The operator checks (F10, F11) and the user-alert dispatch code are on `main`. **User alerts are not complete:** they need the outbox and preference tables, which are **0011 ([#571](https://github.com/Fatihmaull/evergreen/pull/571)), open, applied nowhere**; #568 says user alerts are still off. | `apps/api/src/alerts/`; `gh pr view 571` |
 | Production secrets installed | **Met** | `wrangler secret list --name evergreen-api` |
-| A production sender domain | **Met** | `mail.evergreenstellar.biz.id`. DNS read over DNS-over-HTTPS (the machine's own resolver refuses everything): DKIM key at `resend._domainkey.mail.…`, SPF `v=spf1 include:amazonses.com ~all` and an MX to Amazon's feedback endpoint at `send.mail.…`, and DMARC at the parent domain `v=DMARC1; p=none` (**monitoring only, not enforcing**). Resend's own "verified" status is not readable by DevOps (the key is a Worker secret). |
+| A production sender domain | **Met** | The Worker sends as `Evergreen <alerts@mail.useevergreen.dev>` (`apps/api/wrangler.jsonc`, both environments). `mail.useevergreen.dev` is the Resend domain verified 2026-11-30; the DNS record of that verification is in [`domain.md`](domain.md). The 2026-11-01 DNS-over-HTTPS read on this row was of the previous sender, `mail.evergreenstellar.biz.id` (DKIM at `resend._domainkey.mail.…`, SPF `v=spf1 include:amazonses.com ~all`, an MX at `send.mail.…`, parent DMARC `v=DMARC1; p=none`). That domain is not what the Worker sends from now. |
 | 0009 applied, so the F11 check can read `scheduler_ticks` | **Met** | `eg_api` has `SELECT` on `scheduler_ticks` on both branches (2026-11-01) |
 | The production scheduler is ticking | **Met** | 139 rows from 2026-10-31 04:45 to 2026-11-01 15:15 UTC, one every 15 minutes |
 | `HEARTBEAT_STALE_SECONDS` set on production | **Met** | `2700` |

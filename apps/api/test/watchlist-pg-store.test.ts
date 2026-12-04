@@ -71,22 +71,23 @@ describe('reads', () => {
     await store.list(UID, NOW);
     const q = sql.queries[0]!;
     expect(q.text).toContain('w.user_id = $1::uuid AND w.removed_at IS NULL');
-    expect(q.params).toEqual([UID, NOW]);
+    expect(q.params).toEqual([UID]);
   });
 
   it('get is scoped to the user as well as the item', async () => {
     await store.get(UID, 'testnet', C, NOW);
     const q = sql.queries[0]!;
     expect(q.text).toContain('w.user_id = $1::uuid');
-    expect(q.text).toContain('w.network = $3 AND w.contract_id = $4');
-    expect(q.params).toEqual([UID, NOW, 'testnet', C]);
+    expect(q.text).toContain('w.network = $2 AND w.contract_id = $3');
+    expect(q.params).toEqual([UID, 'testnet', C]);
   });
 
   it('counts only extend-now jobs that pulled funds, in a rolling 24 hours', async () => {
     await store.list(UID, NOW);
     const text = sql.queries[0]!.text;
     expect(text).toContain("j.kind = 'extend-now' AND j.pull_tx_hash IS NOT NULL");
-    expect(text).toContain("j.pulled_at > to_timestamp($2) - interval '24 hours'");
+    // The row's pulled_at is the database clock. The window uses that clock too.
+    expect(text).toContain("j.pulled_at > now() - interval '24 hours'");
     expect(text).toContain('j.user_id = w.user_id');
   });
 

@@ -105,7 +105,7 @@ Colour is added only for an interactive terminal and honours NO_COLOR. The state
 word always prints, so piped output and screenshots lose nothing.`;
 
 /** Deployed docs origin (apps/web). One URL, never two. */
-const DOCS_URL = 'https://evergreen-stellar.pages.dev/docs/cli/';
+const DOCS_URL = 'https://useevergreen.dev/docs/cli/';
 
 /**
  * The first screen (DES spec, web-reference/design-language/components.md § "CLI help and

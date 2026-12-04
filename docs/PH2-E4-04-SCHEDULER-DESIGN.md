@@ -9,6 +9,8 @@
 ## 1. Recommendation in five lines
 
 1. **Cron is the clock, Queues is the work.** A Cron Trigger fires, records a heartbeat, evaluates, and enqueues one message per payer that has something to do. A single queue consumer, capped at **one** invocation at a time, does the money path.
+
+**As built (2026-12-04).** The money step runs inside the cron tick and inside `POST /tick`, not in a queue consumer. Those two can overlap. Single-flight is a claim on the job row: `jobs.attempts` goes from 0 to 1 and `updated_at` is the lease (`JOB_CLAIM_LEASE_SECONDS` in `apps/scheduler/src/hosted-store.ts`). A second runner's claim matches no row and does not submit. Recording a submitted hash is also compare-and-set (`pull_submitted_hash IS NULL`), so a lost claim cannot send a second pull. `attempts` is this claim flag; the money path does not use it as a retry count.
 2. **Evaluate often, act rarely.** Evaluation is read-only, cheap and safe to repeat. An action (pull, extend, refund) is rare: an entry needs extending once per weeks or months. So the two are split, and only the rare half is serialised.
 3. **Serialise the money path because one engine account signs everything.** RPC's `TRY_AGAIN_LATER` is the documented answer to a transaction submitted before the same account's previous one has settled.
 4. **A timeout cancels reads, never an in-flight transaction.** After a deadline nothing *new* is signed or sent, and the next attempt **resumes** from persisted state instead of restarting.

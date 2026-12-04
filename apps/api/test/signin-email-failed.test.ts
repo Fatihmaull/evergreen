@@ -169,7 +169,11 @@ function start(env: Env, options: HandleOptions = mount()): Promise<Response> {
   return worker.fetch(
     new Request(`${ORIGIN}${API_BASE}/auth/email/start`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      headers: {
+        'content-type': 'application/json',
+        origin: ORIGIN,
+        'cf-connecting-ip': '203.0.113.4',
+      },
       body: JSON.stringify({ email: USER }),
     }),
     env,

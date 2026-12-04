@@ -7,6 +7,7 @@
  */
 import { apiRequest } from '../lib/api';
 import { signedOutHtml } from '../lib/signed-out';
+import { sessionProbe, watchlistAllowed } from '../lib/session-probe';
 import { scanOne, type ScanResult } from '../lib/evergreen';
 import { formatCount } from '../lib/format';
 import {
@@ -110,9 +111,13 @@ $('cl-filters').addEventListener('click', (ev) => {
 $('cl-q').addEventListener('input', () => renderList());
 
 async function load(): Promise<void> {
-  const outcome = await apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(
-    () => ({ kind: 'unavailable', reason: 'network' }) as const,
-  );
+  // Signed out (the shared /me probe): no watchlist read, same view as its 401.
+  const session = await sessionProbe();
+  const outcome = !watchlistAllowed(session)
+    ? ({ kind: 'error', status: 401, code: 'UNAUTHENTICATED' } as const)
+    : await apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(
+        () => ({ kind: 'unavailable', reason: 'network' }) as const,
+      );
   const status = $('cl-status');
   if (outcome.kind === 'error' && outcome.code === 'UNAUTHENTICATED') {
     status.innerHTML = signedOutHtml('contracts');

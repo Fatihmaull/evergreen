@@ -22,6 +22,7 @@
  */
 import { esc, short } from '../lib/format';
 import { apiRequest } from '../lib/api';
+import { sessionProbe } from '../lib/session-probe';
 import { ENGINE_SPENDER, readAllowance, type ReadResult } from '../lib/allowance';
 import {
   NO_ROWS_PROMPT,
@@ -291,13 +292,24 @@ async function readStanding(from: string): Promise<void> {
 async function loadCapRows(connected: string): Promise<void> {
   const out = $('cap-rows');
   out.innerHTML = '<p class="small muted">Asking the Evergreen API…</p>';
+  // Signed out (one shared /me probe): no watchlist read at all.
+  const probed = await sessionProbe();
+  linked = false;
+  if (probed.state === 'out') {
+    rows = rows.filter((r) => r.added === true);
+    out.innerHTML = promptHtml(
+      'Sign in to list the contracts on your watchlist.',
+      '<a class="pill" href="/login/">Sign in</a>',
+    );
+    estimate();
+    return;
+  }
   const [session, listed, ran] = await Promise.all([
     readSession().catch(() => undefined),
     apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(() => undefined),
     readRecentJobs(),
   ]);
   lastPulls = ran.kind === 'read' ? lastPullByContract(ran.jobs) : new Map();
-  linked = false;
   if (session?.kind !== 'signed-in') {
     rows = rows.filter((r) => r.added === true);
     out.innerHTML = promptHtml(

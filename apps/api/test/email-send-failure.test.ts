@@ -368,7 +368,12 @@ function start(email: unknown, headers: Record<string, string> = {}): Promise<Re
   return handle(
     new Request(`${ORIGIN}${API_BASE}/auth/email/start`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: ORIGIN, ...headers },
+      headers: {
+        'content-type': 'application/json',
+        origin: ORIGIN,
+        'cf-connecting-ip': '203.0.113.4',
+        ...headers,
+      },
       body: JSON.stringify({ email }),
     }),
     env,
@@ -556,7 +561,11 @@ describe('the refusal does not depend on whether an account exists', () => {
     const verify = await handle(
       new Request(`${ORIGIN}${API_BASE}/auth/email/verify`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', origin: ORIGIN },
+        headers: {
+          'content-type': 'application/json',
+          origin: ORIGIN,
+          'cf-connecting-ip': '203.0.113.4',
+        },
         body: JSON.stringify({ email, code: sentCode() }),
       }),
       env,
@@ -629,7 +638,11 @@ describe('guard removal: POST /auth/email/start with a failing mailer', () => {
     const res = await handle(
       new Request(`${ORIGIN}${API_BASE}/auth/email/start`, {
         method: 'POST',
-        headers: { origin: ORIGIN },
+        headers: {
+          'content-type': 'application/json',
+          origin: ORIGIN,
+          'cf-connecting-ip': '203.0.113.4',
+        },
       }),
       env,
       options,

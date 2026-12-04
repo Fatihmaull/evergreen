@@ -24,7 +24,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "check": "pnpm check:locale && pnpm check:conflicts && pnpm check:task-ids && pnpm check:policy && pnpm typecheck && pnpm check:design-language && pnpm check:bundle && pnpm check:publish && pnpm check:backlog && pnpm check:evidence && pnpm check:evidence-integrity && pnpm check:workflows && pnpm lint && pnpm format:check && pnpm test",
+    "check": "pnpm check:locale && pnpm check:conflicts && pnpm check:task-ids && pnpm check:policy && pnpm typecheck && pnpm check:design-language && pnpm check:bundle && pnpm check:bundle-budget && pnpm check:publish && pnpm check:backlog && pnpm check:evidence && pnpm check:evidence-integrity && pnpm check:workflows && pnpm lint && pnpm format:check && pnpm test",
     "engine:run": "node scripts/engine-run.mjs",
     "check:conflicts": "node scripts/check-conflict-markers.mjs",
     "check:locale": "node scripts/check-locale-pinning.mjs",
@@ -39,6 +39,7 @@
     "check:design-language": "node apps/web/scripts/check-design-language.mjs",
     "check:policy": "node scripts/check-policy-constants.mjs",
     "check:bundle": "node scripts/check-bundle-secrets.mjs",
+    "check:bundle-budget": "node scripts/check-bundle-budget.mjs",
     "check:publish": "node scripts/check-publish-safety.mjs",
     "check:backlog": "node scripts/sync-notion.mjs",
     "check:evidence": "node scripts/check-evidence-hashes.mjs",
@@ -66,14 +67,14 @@
     "@stellar/freighter-api": "6.0.1",
     "@stellar/stellar-sdk": "17.0.1",
     "@types/node": "26.4.1",
-    "@vitest/coverage-v8": "5.0.0",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "10.10.0",
     "eslint-config-prettier": "10.1.8",
-    "happy-dom": "20.0.11",
+    "happy-dom": "21.0.4",
     "pg": "8.23.0",
     "prettier": "3.9.6",
     "typescript": "5.9.3",
     "typescript-eslint": "8.69.0",
-    "vitest": "5.0.0"
+    "vitest": "5.1.2"
   }
 }

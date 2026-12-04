@@ -58,6 +58,8 @@ export class MemoryWatchlistStore implements WatchlistStore {
   readonly jobs: MemoryJob[] = [];
   readonly uses: MemoryExtendNowUse[] = [];
   readonly observations: MemoryObservation[] = [];
+  /** Test seam: the 30-day spend per `${userId} ${network} ${contractId}`. Absent means unknown. */
+  readonly spent30d = new Map<string, string>();
 
   private record(r: Row, now: number): WatchRecord {
     const used = this.uses.filter(
@@ -66,6 +68,7 @@ export class MemoryWatchlistStore implements WatchlistStore {
     const latest = this.observations
       .filter((o) => o.network === r.network && o.contractId === r.contractId)
       .sort((a, b) => b.observedAtLedger - a.observedAtLedger)[0];
+    const spent = this.spent30d.get(`${r.userId} ${r.network} ${r.contractId}`);
     return {
       network: r.network,
       contractId: r.contractId,
@@ -77,6 +80,7 @@ export class MemoryWatchlistStore implements WatchlistStore {
         usedToday: used.length,
         ...(used.length === 0 ? {} : { oldestUseAt: Math.min(...used.map((u) => u.pulledAt)) }),
       },
+      ...(spent === undefined ? {} : { spent30dStroops: spent }),
       lastObservation: latest === undefined ? null : { ...latest },
     };
   }

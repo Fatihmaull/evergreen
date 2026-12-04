@@ -24,7 +24,8 @@ CREATE TABLE users (
 -- One email, one account, ever: email sign-in reactivates (clears deactivated_at), never creates a second row.
 CREATE UNIQUE INDEX users_email_uq ON users (lower(email));
 
--- One-time sign-in codes (API §4): hashed, single use, 10 min, void after 5 failures.
+-- One-time sign-in codes (API §4): hashed, single use, 10 min. Attempt caps are per client
+-- (routes.ts); the failures column counts wrong guesses and does not void the code.
 CREATE TABLE signin_codes (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   email       text NOT NULL,

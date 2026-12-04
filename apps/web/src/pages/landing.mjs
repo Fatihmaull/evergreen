@@ -64,53 +64,19 @@ export function render(ctx) {
    * one the screen reader cannot describe.
    */
   const art = ctx.heroImage;
+  /**
+   * The poster is the first paint. The mp4 is not in the document until
+   * `site-client.ts` attaches it after load, and it never attaches when the
+   * reader asked for reduced motion. Without JavaScript the still image is
+   * the whole artefact.
+   */
   const heroArt = !art
     ? ''
     : art.video
-      ? /**
-         * Muted, looping, inline, and with no controls: it is an artefact, not
-         * a player. `preload="metadata"` plus the poster means the slot is
-         * filled on first paint and the file downloads after, rather than the
-         * page opening on an empty rectangle on a slow connection.
-         */
-        `<video class="hero-media" autoplay muted loop playsinline preload="metadata"
-            poster="${esc(art.poster)}" aria-label="${esc(art.alt)}"
-          >${
-            art.small
-              ? `<source src="${esc(art.small)}" type="video/mp4" media="(max-width: 700px)" />`
-              : ''
-          }<source src="${esc(art.src)}" type="video/mp4" /></video>`
-      : `<img class="hero-media" src="${esc(art.src)}" alt="${esc(art.alt)}" />`;
-
-  /**
-   * Reduced motion is a setting a person chose, and a 20-second loop behind the
-   * first thing they read is exactly what they turned off. CSS cannot stop an
-   * autoplaying video, so this is the one script on the page — five lines, and
-   * without it the video simply plays, which is what every visitor gets today.
-   */
-  const motionScript = art?.video
-    ? `<script>
-      (function () {
-        var v = document.querySelector('.hero-media');
-        if (!v || !window.matchMedia) return;
-        // The media attribute on a source inside a video is in the spec, but
-        // browsers do not agree on it, so it is a hint rather than the
-        // mechanism. This is the mechanism: pick the narrow file before
-        // playback when the browser settled on the wrong one. Without
-        // JavaScript a phone downloads the full file, which works and is only
-        // heavier.
-        var small = v.querySelector('source[media]');
-        if (small && window.matchMedia('(max-width: 700px)').matches && v.currentSrc.indexOf(small.src) === -1) {
-          v.src = small.src;
-          v.load();
-        }
-        var m = window.matchMedia('(prefers-reduced-motion: reduce)');
-        var apply = function () { if (m.matches) { v.pause(); v.removeAttribute('loop'); } else { v.play().catch(function () {}); } };
-        apply();
-        m.addEventListener('change', apply);
-      })();
-    </script>`
-    : '';
+      ? `<img class="hero-media" src="${esc(art.poster)}" alt="${esc(art.alt)}" width="1280" height="720" fetchpriority="high" data-video="${esc(art.src)}"${
+          art.small ? ` data-small="${esc(art.small)}"` : ''
+        } />`
+      : `<img class="hero-media" src="${esc(art.src)}" alt="${esc(art.alt)}" fetchpriority="high" />`;
 
   const b = ctx.knownEnds[B];
   if (!b || typeof b.instance !== 'number' || typeof b.endsOn !== 'string') {
@@ -289,9 +255,11 @@ export function render(ctx) {
             <a href="/docs/account/">what it does today</a> is written down.
           </p>
           <div class="command">
+            <!--email_off-->
             <span class="command-prompt" aria-hidden="true">$</span>
             <code>${esc(command)}</code>
             <button class="command-copy" type="button" data-copy="${esc(command)}" hidden>Copy</button>
+            <!--/email_off-->
           </div>
           <p class="hero-actions">
             <a class="site-cta" href="/dashboard/">Open dashboard <span aria-hidden="true">→</span></a>
@@ -300,5 +268,5 @@ export function render(ctx) {
         </div>
       </section>`;
 
-  return [hero, blastRadius, capture, death, kinds, how, closing, motionScript].join('\n');
+  return [hero, blastRadius, capture, death, kinds, how, closing].join('\n');
 }

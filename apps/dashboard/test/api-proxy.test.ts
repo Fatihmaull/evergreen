@@ -44,6 +44,31 @@ describe('Pages Function /api/* proxy', () => {
     expect(res.headers.get('x-upstream')).toBe('yes');
   });
 
+  it('forwards cf-connecting-ip on the same request, and does not invent one', async () => {
+    const api = recordingBinding(new Response(null, { status: 202 }));
+    const withIp = new Request(`${ORIGIN}/api/v1/auth/email/start`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: ORIGIN,
+        'cf-connecting-ip': '203.0.113.10',
+      },
+      body: '{"email":"a@example.test"}',
+    });
+    await onRequest({ request: withIp, env: { API: api } });
+    expect(api.seen[0]).toBe(withIp);
+    expect(api.seen[0]!.headers.get('cf-connecting-ip')).toBe('203.0.113.10');
+
+    const bare = new Request(`${ORIGIN}/api/v1/auth/email/start`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: ORIGIN },
+      body: '{"email":"a@example.test"}',
+    });
+    await onRequest({ request: bare, env: { API: api } });
+    expect(api.seen[1]).toBe(bare);
+    expect(api.seen[1]!.headers.get('cf-connecting-ip')).toBeNull();
+  });
+
   it('answers JSON 503 in the API error shape when the binding is missing', async () => {
     const res = await onRequest({ request: new Request(`${ORIGIN}/api/v1/health`), env: {} });
     expect(res.status).toBe(503);

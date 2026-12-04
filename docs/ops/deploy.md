@@ -13,7 +13,7 @@ Source of truth for the triggers is [`.github/workflows/api-deploy.yml`](../../.
 | **Pages Function proxy** | Part of the Pages build (`functions/` at the repo root) | with the dashboard | none |
 | Router Rust CI, engine cron, flake hunt | Other workflows; they test or run, they do not deploy | n/a | n/a |
 
-Each API job runs `pnpm --filter @evergreen/api run --if-present test` first, then `wrangler deploy` (`--env preview` for preview). Production then smoke-tests `https://evergreen-stellar.pages.dev/api/v1/health`.
+Each API job runs `pnpm --filter @evergreen/api run --if-present test` first, then `wrangler deploy` (`--env preview` for preview). Production then smoke-tests `https://useevergreen.dev/api/v1/health`.
 
 Two deploys of the same ref never run at once and never cancel a running one (`concurrency: api-deploy-<ref>`, `cancel-in-progress: false`). A run that is **waiting** for approval is replaced when a newer run of the same ref queues: observed 2026-10-27, run 40440043390 (`a54a637`) was cancelled when run 40443658337 (`a2337eb`) queued behind it.
 

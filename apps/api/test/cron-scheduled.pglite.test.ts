@@ -208,8 +208,21 @@ describe('the cron as deployed: F11, F10, F9, F17/F18', () => {
       'alerts.f10_testnet_reset',
       'alerts.f11_heartbeat',
       'alerts.f17_f18_config',
+      'alerts.f1_refusal',
       'alerts.f9_slow_tick',
     ]);
+  });
+
+  it('preview runs only the autopilot-refusal user alerts (its operator checks stay manual)', async () => {
+    await tick(2701, 1000, 12001); // stale and slow: production would email operators
+    await run({ ...PROD, ENVIRONMENT: 'preview' });
+    expect(resend).toEqual([]);
+    expect(logs.map((l) => String(l['event'])).filter((e) => e.startsWith('alerts.'))).toEqual([
+      'alerts.f1_refusal',
+    ]);
+    // This harness's fake Neon answers only the operator checks' SQL, so the read fails here;
+    // the refusal query itself is covered as eg_api in refusal-alert.pglite.test.ts.
+    expect(logOf('alerts.f1_refusal')).toMatchObject({ sent: 0 });
   });
 
   it('F11: a heartbeat older than HEARTBEAT_STALE_SECONDS emails each operator once', async () => {
@@ -846,6 +859,7 @@ describe('a failed operator send does not stop the cron', () => {
       'alerts.f10_testnet_reset',
       'alerts.f11_heartbeat',
       'alerts.f17_f18_config',
+      'alerts.f1_refusal',
       'alerts.f9_slow_tick',
     ]);
     assertNoLeak();

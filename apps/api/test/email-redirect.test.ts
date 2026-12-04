@@ -244,7 +244,11 @@ describe('through the Worker router', () => {
     handle(
       new Request(`${ORIGIN}${API_BASE}/auth/email/start`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', origin: ORIGIN },
+        headers: {
+          'content-type': 'application/json',
+          origin: ORIGIN,
+          'cf-connecting-ip': '203.0.113.4',
+        },
         body: JSON.stringify({ email }),
       }),
       env,
@@ -296,7 +300,11 @@ describe('through the Worker router', () => {
     const verify = await handle(
       new Request(`${ORIGIN}${API_BASE}/auth/email/verify`, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', origin: ORIGIN },
+        headers: {
+          'content-type': 'application/json',
+          origin: ORIGIN,
+          'cf-connecting-ip': '203.0.113.4',
+        },
         body: JSON.stringify({ email: 'known@x.test', code }),
       }),
       env,
