@@ -19,6 +19,7 @@ import { bindingEntry, contractCard } from '../lib/ui';
 import { entryView } from '../lib/view';
 import { mountScanPanel } from '../lib/scan-panel';
 import { apiRequest } from '../lib/api';
+import { sessionProbe, watchlistAllowed } from '../lib/session-probe';
 import { watchlistSummaryHtml } from '../lib/watchlist-view';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -144,6 +145,15 @@ mountScanPanel();
 async function loadWatchlistSummary(): Promise<void> {
   const out = document.getElementById('wl-summary');
   if (out === null) return;
+  const session = await sessionProbe();
+  if (!watchlistAllowed(session)) {
+    out.innerHTML = watchlistSummaryHtml({
+      kind: 'error',
+      status: 401,
+      code: 'UNAUTHENTICATED',
+    });
+    return;
+  }
   const outcome = await apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(
     () => ({ kind: 'unavailable', reason: 'network' }) as const,
   );

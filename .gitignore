@@ -15,6 +15,7 @@ node_modules/
 .pnpm-store/
 
 # Build output
+.wrangler/
 dist/
 build/
 out/

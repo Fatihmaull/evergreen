@@ -22,6 +22,7 @@
  */
 import { esc, short } from '../lib/format';
 import { apiRequest } from '../lib/api';
+import { sessionProbe } from '../lib/session-probe';
 import { ENGINE_SPENDER, readAllowance, type ReadResult } from '../lib/allowance';
 import {
   capContracts,
@@ -208,11 +209,16 @@ async function readStanding(from: string): Promise<void> {
 async function loadCapRows(connected: string): Promise<void> {
   const out = $('cap-rows');
   out.innerHTML = '<p class="small muted">Asking the Evergreen API…</p>';
-  const [session, listed] = await Promise.all([
-    readSession().catch(() => undefined),
-    apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(() => undefined),
-  ]);
+  const probed = await sessionProbe();
   linked = false;
+  if (probed.state === 'out') {
+    rows = [];
+    out.innerHTML =
+      '<p class="small">This browser is not signed in, so no watchlist is listed. <a href="/login/">Sign in</a> to size the cap from your contracts, or enter rent by hand below.</p>';
+    estimate();
+    return;
+  }
+  const session = await readSession().catch(() => undefined);
   if (session?.kind !== 'signed-in') {
     rows = [];
     out.innerHTML =
@@ -231,6 +237,9 @@ async function loadCapRows(connected: string): Promise<void> {
     return;
   }
   linked = true;
+  const listed = await apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(
+    () => undefined,
+  );
   if (listed === undefined || listed.kind !== 'ok' || !Array.isArray(listed.data?.items)) {
     rows = [];
     out.innerHTML =

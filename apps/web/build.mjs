@@ -795,8 +795,8 @@ function guardBundle(metafile, label) {
  * and the autopilot go through the API because they need a server anyway.
  */
 function reportComposition(metafile, js) {
-  const output = Object.values(metafile.outputs).find((o) => o.bytes > 0);
-  if (!output) return;
+  const output = Object.entries(metafile.outputs).find(([file]) => file.endsWith(js))?.[1];
+  if (!output || output.bytes === 0) return;
   const buckets = new Map();
   for (const [path, info] of Object.entries(output.inputs)) {
     if (info.bytesInOutput === 0) continue;
@@ -808,8 +808,13 @@ function reportComposition(metafile, js) {
       : 'our own source';
     buckets.set(key, (buckets.get(key) ?? 0) + info.bytesInOutput);
   }
-  const [name, bytes] = [...buckets].sort((a, b) => b[1] - a[1])[0];
   const size = output.bytes < 1024 ? `${output.bytes} B` : `${(output.bytes / 1024).toFixed(0)} KB`;
+  const ranked = [...buckets].sort((a, b) => b[1] - a[1]);
+  if (ranked.length === 0) {
+    console.log(`  ${String(js).padEnd(32)} ${size}`);
+    return;
+  }
+  const [name, bytes] = ranked[0];
   console.log(
     `  ${js.padEnd(32)} ${size} minified, ${((bytes / output.bytes) * 100).toFixed(0)}% ${name}`,
   );
@@ -847,13 +852,61 @@ async function bundle(entry, js, { login = false } = {}) {
   return guardBundle(result.metafile, js);
 }
 
+/**
+ * One shared chunk for the SDK, instead of a copy inside every live page.
+ * Login stays a separate classic bundle so the money-path guard still sees
+ * only that page's graph.
+ */
+async function bundleSplit(pages) {
+  if (pages.length === 0) return;
+  const entryPoints = {};
+  for (const page of pages) {
+    entryPoints[page.js.replace(/^assets\//, '').replace(/\.js$/, '')] = join(here, page.entry);
+  }
+  const result = await esbuild.build({
+    entryPoints,
+    outdir: join(out, 'assets'),
+    bundle: true,
+    splitting: true,
+    format: 'esm',
+    platform: 'browser',
+    target: 'es2022',
+    minify: true,
+    metafile: true,
+    legalComments: 'none',
+    define: NETWORK_DEFINE,
+    nodePaths: [join(repo, 'node_modules')],
+    logLevel: 'error',
+    chunkNames: 'chunk-[hash]',
+    publicPath: '/assets/',
+  });
+  for (const file of Object.keys(result.metafile.outputs)) {
+    if (file.endsWith('.js')) {
+      const rel = file.slice(file.indexOf('assets/'));
+      reportComposition(result.metafile, rel);
+    }
+  }
+  guardBundle(result.metafile, 'shared chunks');
+}
+
+/** `/dashboard/index.html` -> `/dashboard/`. `index.html` -> `/`. */
+function canonicalPath(to) {
+  if (to === 'index.html') return '/';
+  if (to.endsWith('/index.html')) return `/${to.slice(0, -'index.html'.length)}`;
+  return `/${to}`;
+}
+
+/** Same rules as `normalizePath` in functions/routes.ts. */
+function normalizePublished(pathname) {
+  let path = pathname;
+  if (path.length > 1 && path.endsWith('/')) path = path.slice(0, -1);
+  if (path.endsWith('/index.html')) path = path.slice(0, -'/index.html'.length) || '/';
+  if (path === '/index.html' || path === '') path = '/';
+  return path;
+}
+
 async function buildPage(page) {
   const { meta, render } = await import(join(here, page.module));
-  let coreModules = 0;
-  if (page.entry) {
-    const included = await bundle(page.entry, page.js, { login: isLoginPage(page) });
-    coreModules = included.length;
-  }
   const isDoc = typeof page.doc === 'string';
   const render_shell = isDoc || meta.layout === 'site' ? siteShell : shell;
   /**
@@ -889,6 +942,9 @@ async function buildPage(page) {
     lead: isDoc ? undefined : meta.lead,
     body,
     script: page.entry ? `/${page.js}` : (meta.script ?? null),
+    scriptModule: Boolean(page.entry) && !isLoginPage(page),
+    path: canonicalPath(page.to),
+    preloadImage: page.to === 'index.html' && heroImage?.poster ? heroImage.poster : '',
     cadence: CADENCE,
   });
   const target = join(out, page.to);
@@ -912,7 +968,9 @@ async function buildPage(page) {
    * cannot witness the output. The assertion below is the same thought with
    * teeth: a page that was given a bundle must point at it.
    */
-  const emitted = [...html.matchAll(/<script src="([^"]+)"><\/script>/g)].map(([, src]) => src);
+  const emitted = [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>\s*<\/script>/g)].map(
+    ([, src]) => src,
+  );
   if (page.entry && !emitted.includes(`/${page.js}`)) {
     throw new Error(
       `${page.to} was bundled to /${page.js} but the rendered HTML does not load it` +
@@ -922,7 +980,7 @@ async function buildPage(page) {
   console.log(
     `  ${page.to.padEnd(32)} ${
       page.entry
-        ? `loads /${page.js}, core modules: ${coreModules}`
+        ? `loads /${page.js}${isLoginPage(page) ? '' : ' (module)'}`
         : emitted.length > 0
           ? `loads ${emitted.join(', ')}`
           : 'static, no script'
@@ -1097,7 +1155,10 @@ function commissionAssetGuards() {
       const page = join(copy, 'docs/archival/index.html');
       writeFileSync(
         page,
-        readFileSync(page, 'utf8').replace('<script src="/assets/archival.js"></script>', ''),
+        readFileSync(page, 'utf8').replace(
+          /<script\b[^>]*\bsrc="\/assets\/archival\.js"[^>]*>\s*<\/script>/,
+          '',
+        ),
       );
     },
     guardPublishedAssets,
@@ -1193,15 +1254,28 @@ try {
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 
+const splitPages = PAGES.filter((page) => page.entry && !isLoginPage(page));
+await bundleSplit(splitPages);
+for (const page of PAGES) {
+  if (page.entry && isLoginPage(page)) await bundle(page.entry, page.js, { login: true });
+}
+// The shell's live-ledger script. No core, no SDK — one getHealth read.
+await bundle('src/chrome-client.ts', 'assets/chrome.js');
+await bundle('src/site-client.ts', 'assets/site.js');
+
 for (const page of PAGES) {
   await buildPage(page);
 }
 
-// The shell's live-ledger script. No core, no SDK — one getHealth read.
-await bundle('src/chrome-client.ts', 'assets/chrome.js');
-
 mkdirSync(join(out, 'assets'), { recursive: true });
 cpSync(join(here, 'src/styles.css'), join(out, 'assets/styles.css'));
+for (const file of [
+  'inter-latin-400.woff2',
+  'newsreader-latin-400.woff2',
+  'space-mono-latin-400.woff2',
+]) {
+  cpSync(join(here, 'src/assets', file), join(out, 'assets', file));
+}
 // Preserve the supplied JPEG as the source. Its green pixels become an alpha
 // mask, while its near-white background becomes transparent. CSS supplies the
 // foreground colour so the same mark works on both light and pine surfaces.
@@ -1287,6 +1361,63 @@ for (const [, to] of REDIRECTS) {
 }
 console.log(`  _redirects: ${REDIRECTS.length} rule(s)`);
 
+function writeStaticFiles() {
+  const notFound = siteShell({
+    title: 'Page not found — Evergreen',
+    description: 'This address is not a page on the Evergreen site.',
+    active: '',
+    path: '/404.html',
+    eyebrow: '404',
+    heading: 'This page is not on the site.',
+    lead: 'The address does not match a published page.',
+    body: `<section class="plain"><div class="site-wrap"><p><a href="/">Home</a> · <a href="/dashboard/">Dashboard</a> · <a href="/docs/">Documentation</a></p></div></section>`,
+    script: null,
+    scriptModule: false,
+    preloadImage: '',
+  });
+  writeFileSync(join(out, '404.html'), notFound.replace(/[ \t]+$/gm, ''));
+
+  writeFileSync(
+    join(out, 'robots.txt'),
+    'User-agent: *\nAllow: /\nDisallow: /api/\n\nSitemap: https://useevergreen.dev/sitemap.xml\n',
+  );
+  const urls = ROUTES.map(
+    (route) => `  <url><loc>https://useevergreen.dev${route.route}</loc></url>`,
+  );
+  writeFileSync(
+    join(out, 'sitemap.xml'),
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`,
+  );
+  mkdirSync(join(out, '.well-known'), { recursive: true });
+  writeFileSync(
+    join(out, '.well-known/security.txt'),
+    [
+      'Contact: https://github.com/Fatihmaull/evergreen/security/advisories/new',
+      'Expires: 2027-12-04T00:00:00.000Z',
+      'Preferred-Languages: en',
+      'Canonical: https://useevergreen.dev/.well-known/security.txt',
+      '',
+    ].join('\n'),
+  );
+  console.log('  404.html, robots.txt, sitemap.xml, .well-known/security.txt');
+}
+
+function writeRouteManifest() {
+  const paths = new Set();
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else paths.add(normalizePublished(`/${relative(out, path).split('\\').join('/')}`));
+    }
+  };
+  walk(out);
+  paths.add('/routes.json');
+  writeFileSync(join(out, 'routes.json'), `${JSON.stringify([...paths].sort(), null, 2)}\n`);
+  console.log(`  routes.json: ${paths.size} paths`);
+}
+
+writeStaticFiles();
 guardRenderedPages();
 
 /**
@@ -1410,6 +1541,7 @@ function guardRouteManifest() {
 }
 
 guardRouteManifest();
+writeRouteManifest();
 
 if (process.argv.includes('--commission')) await commission();
 console.log('done');

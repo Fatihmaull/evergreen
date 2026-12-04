@@ -38,6 +38,10 @@
 
 ---
 
+## Current — site QA headers, 404s, bundles, dependencies, CI, 2026-12-04
+
+A QA pass on `main` at `33547087` is in a pull request. The Pages middleware now sets CSP, `X-Frame-Options`, `Permissions-Policy` and HSTS on HTML and `/api/*`, and unknown paths answer 404 from `routes.json` instead of the homepage. `robots.txt`, `sitemap.xml` and `.well-known/security.txt` are built. The homepage install command is wrapped in Cloudflare `email_off` comments. Live pages share one SDK chunk and load as modules; the hero poster paints before `hero.mp4`. A signed-out `/me` does not follow with `GET /watchlist`. Production dependencies called out by `pnpm audit` are overridden in `pnpm-workspace.yaml`. Actions are pinned to commits, `ci.yml` `check` and `postgres-pglite` set `contents: read`, and Dependabot plus CodeQL are added. Notion sync is pending: no new backlog ID. Cloudflare zone settings were not changed.
+
 ## Current — PH2-E4-03 float, headroom, sweep, 2026-11-23
 
 `PH2-E4-03` is `[~]`. `assessFloat` / `planSweep` / `runSweep` decide the refund headroom and the sweep. Headroom is the sum of jobs still `pulled` (`IN_FLIGHT_PULLS_SQL`). The cap is headroom plus a sweep buffer. The code has no buffer default, and a sweep sends nothing while it is unset. Dry-run never sends. Live sends only to the testnet treasury `GD7LISFDUOWIVEW3FX452FIGARVRACPTHXVJ42XOBHMJMOQAPIRRMMRZ` and does not take that account's key. Mainnet has no address. The tick calls the planner (`SWEEP_MODE`, default dry-run) and reads `SWEEP_BUFFER_STROOPS` (preview 20,000,000, provisional, #691). Notion sync pending for `PH2-E4-03`.
