@@ -10,10 +10,10 @@ none of them is lifted yet.
 
 | Row | What it forbids | Where this draft stands |
 |---|---|---|
-| Fees, prices, percentages, billing | a fee number "appears only after Fatih sets it (`PH2-E5-03`) **and it ships**" | The number is set but **provisional** (`packages/core/src/fee.ts`), and `PH2-E5-03` stays open until Fatih confirms it final. Nothing charges it: see the ledger below |
+| Fees, prices, percentages, billing | a fee number "appears only after Fatih sets it (`PH2-E5-03`) **and it ships**" | The number is **provisional** (`packages/core/src/fee.ts`) and `PH2-E5-03` stays open, so this draft still must not publish it. The function is used on preview: see the ledger |
 | "Non-custodial", "zero-privilege", "no keys" | any use outside the **public custody statement Fatih approves** (`PH2-E4-06`), quoted, not paraphrased | That statement is a draft (#423), not approved. **This draft does not use the word**, nor a paraphrase of it. The allowance model is described by its mechanics instead |
 | Any mainnet reference, path or promise | naming mainnet writes or autopilot before DoD-2 (`PH2-E5-02`) and launch (`PH2-E5-04`) | The copy says **testnet only**. It does not say "until" anything, because "until" is a promise |
-| A daemon, uptime, "always on" | an uptime figure, or "always on" | The copy says **scheduled** and gives no figure. A hosted autopilot may be described as scheduled only when it ships (`PH2-E4-01`–`PH2-E4-05`) |
+| A daemon, uptime, "always on" | an uptime figure, or "always on" | The copy says **scheduled** and gives no figure. Preview stage 2 is live (`HOSTED_MODE=live`); production stays dry-run. No uptime figure either way |
 
 Fatih reviews the copy before it merges anywhere that publishes, and
 `claims-and-copy.md` itself is one of the files only Fatih edits.
@@ -76,41 +76,42 @@ typed into a page (`futureEnd`, #337).
 ## The claims ledger: every sentence, its source, and whether the code does it
 
 "Claim nothing the code doesn't do" is the instruction. This is the check.
-**Most rows say NO**, and that is the finding.
+Rows that used to say no are re-read against `origin/main` below. Preview and
+production are not the same answer.
 
 | Claim in the copy | Source | Does code do it today? |
 |---|---|---|
 | The CLI, the Action and a self-hosted engine are MIT, with no fee | Q10, Q21; `claims-and-copy.md` says "Open source, MIT" may be said now | **Yes.** Nothing charges in any of them |
 | Extension is permissionless | measured in `W1-D4-06` (two independent accounts, no auth entries); `docs/SOROBAN-PRIMER.md` | **Yes**, measured on testnet |
-| You sign one allowance: a cap and an expiry | ADR-007; spike #297, four limits measured | The chain side **yes** (spike). The screen that asks for it **no**: `/allowance/` on production is revoke-only, and there is no approve screen or cap sizing (`PH2-E3-05` is `[~]`) |
-| Evergreen draws on funds only through that allowance, only for rent and fee | ADR-007; `AGENTS.md` hard rule 4 as amended | **Policy, not yet mechanism in the hosted path:** the pull (`PH2-E4-02`) is not built |
-| You can revoke it | `approve(0)`; `GET /wallets/{account}/allowance` | The chain side **yes**. The revoke screen **exists on production** (`/allowance/`, #567), and `/login/` says unlinking does not revoke (#569, #574). But the spender is unset until `PH2-E4-01`/`PH2-E4-03`, and status stays undetermined until `GET /wallets/{account}/allowance` answers, so **no allowance to Evergreen's engine can exist to revoke yet** |
-| A new allowance replaces the old one | spike #297 (measured: one allowance per user–spender pair) | **Yes** (protocol behaviour). The screen copy that says so is not built |
-| Fee = 2% of rent charged, minimum 25,000 stroops | `packages/core/src/fee.ts` `PROVISIONAL_HOSTED_FEE`; ADR-007 amendment | The **formula exists** and is tested. **Nothing outside core calls it:** `grep` finds no use in `apps/`, `packages/engine` or `apps/api`. **K11 (Fatih, 2026-11-03, relayed by the PM; the decision text is not in the repo):** the fee stays `max(2% × charged rent, 25,000 stroops)`, final at reconcile. The copy sentence states only that formula and says nothing about *when* the fee becomes final, because the repo disagrees with itself on that: #581 (open, Rakha, 2026-11-02) rewrites `fee.ts` to say the fee is **locked at pull, on the simulated rent**, and "reconcile does not recompute it", booking only the charged-vs-declared difference as a `fee_ledger` row. If #581 stands, "2% of the rent charged" is true only up to that difference. **Undetermined; Fatih decides which wording is real, and this sentence is re-read the day he does** |
+| You sign one allowance: a cap and an expiry | ADR-007; spike #297, four limits measured | The chain side **yes** (spike). The approve screen **exists**: `apps/web/src/lib/allowance-approve.ts`, wired from `apps/web/src/pages/allowance.ts`. Cap sizing is `apps/web/src/lib/allowance-cap.ts`. **Live on testnet** (spender and the 100,000-stroop margin set; `BACKLOG.md` `PH2-E3-05`, 2026-11-23). The card stays `[~]`: the history route is still not served, and a Freighter click is still open |
+| Evergreen draws on funds only through that allowance, only for rent and fee | ADR-007; `AGENTS.md` hard rule 4 as amended | **Yes on preview.** `PH2-E4-02` landed via #649: `packages/engine/src/money-path.ts` pulls rent + fee + margin with one `transfer_from`, and `apps/scheduler/src/hosted-run.ts` runs that path when `HOSTED_MODE=live` with `ENGINE_SECRET`. Production sets neither (`apps/scheduler/wrangler.jsonc`), so production stays dry-run |
+| You can revoke it | `approve(0)`; `GET /wallets/{account}/allowance` | The chain side **yes**. The revoke screen **exists** (`/allowance/`, #567), and `/login/` says unlinking does not revoke (#569, #574). The testnet spender is set (`BACKLOG.md` `PH2-E3-05`, 2026-11-23), so an allowance to the engine can exist on testnet. The history route is still not served, so a missing `GET /wallets/{account}/allowance` stays undetermined |
+| A new allowance replaces the old one | spike #297 (measured: one allowance per user–spender pair); `apps/web/src/pages/allowance.mjs` | **Yes.** Protocol behaviour, and the approve screen says a new approve replaces the cap and does not add to it |
+| Fee = 2% of rent charged, minimum 25,000 stroops | `packages/core/src/fee.ts` `PROVISIONAL_HOSTED_FEE`; ADR-007 amendment; K11 | The **formula is used**, still **provisional** (`PH2-E5-03` open). Callers: `apps/web/src/lib/allowance-cap.ts`, `allowance-review.ts` and `allowance-view.ts`; `packages/engine/src/money-path.ts` (`hostedFeeStroops(charged)` at reconcile); `apps/api/src/alerts/refusal-alert.ts`. `packages/core/src/pull-amount.ts` says the pull fee is an estimate and the final fee is `hostedFeeStroops(charged rent)`. That is what reconcile does, so "2% of the rent charged" matches the code. The first preview job charged a fee of 197,667 stroops (`BACKLOG.md` `PH2-E4-02`) |
 | The minimum binds only below 0.125 XLM | 25,000 ÷ 2% = 1,250,000 stroops | **Yes**, arithmetic, and the examples above come from the function |
 | The figure is provisional | `fee.ts` header; ADR-007 | **Yes**, and the copy must keep saying so |
-| A failed extension refunds the whole pull, fee included | ADR-007 step 5 (Fatih, #414) | **No.** The refund is `PH2-E4-02`, not built |
-| It runs on a schedule | `PH2-E4-04`; `apps/scheduler/src/evaluate.ts`; `docs/ops/README.md` | **Not for anyone.** A scheduler Worker has ticked on **production** since 2026-10-31 (cron `*/15`; DevOps counted 139 `scheduler_ticks` rows to 2026-11-01 15:15 UTC), but it is a heartbeat and a read-only dry run: it signs nothing, holds no key, enqueues nothing, and extends nothing for any user. Stage 2, the money path, waits on `PH2-E4-02`. Which scheduler build is deployed was not read from the Worker: **undetermined** |
-| Email me when something needs attention (alerts, renewal reminders) | `PH2-E2-06`, `PH2-E3-05` | **Not claimed, and must not be.** User alerts are off: #571 (the outbox and preferences tables) is unmerged and the dispatcher is not wired to the scheduler. What exists is operator email: F10 (testnet reset) and F11 (stale scheduler heartbeat, about 45 minutes; `docs/ops/secrets.md`). **`ALERTS_SEND` on production is exactly `send`: K4 (Fatih, 2026-11-02), recorded by DevOps in `docs/ops/secrets.md` (line 22 and the Alert-sending table), which also says the value cannot be read back, so this rests on Fatih's statement, not on a read. Given that, #568's statement that a stalled scheduler alerts the team in about 45 minutes is true as a statement about operator email.** It is an operator alert and says nothing to users Renewal reminders belong to `PH2-E3-05` and are not built |
-| Evergreen's email comes from `mail.evergreenstellar.biz.id` | `docs/ops/secrets.md` (#493) | The sender domain is **live**, and email sign-in works on production (#500). **No sentence in the copy mentions email**, so this row backs nothing. It is here so a later sentence about email is checked against it and against the row above |
+| A failed extension refunds the whole pull, fee included | ADR-007 step 5 (Fatih, #414); `packages/engine/src/money-path.ts` | **Yes on preview.** When the extend did not succeed, reconcile refunds the whole pull (`excess = pull`). `PH2-E4-02` landed via #649. Production stays dry-run, so this has not run there |
+| It runs on a schedule | `PH2-E4-04`; `apps/scheduler/src/hosted-run.ts`; `apps/scheduler/wrangler.jsonc` | **Yes on preview, not on production.** Stage 2 is `hosted-run.ts`. Preview sets `HOSTED_MODE=live` (and a cron `*/15` since 2026-11-23). `parseHostedConfig` stays dry-run unless that value is exactly `live` and `ENGINE_SECRET` is valid. Production sets neither, so a production tick does not extend for a user |
+| Email me when something needs attention (alerts, renewal reminders) | `PH2-E2-06`, `PH2-E3-05` | **Not claimed in the copy, and must not be added here.** The outbox exists (migration `apps/api/db/0011_alert_outbox_and_prefs.sql`) and the dispatcher exists (`dispatchUserAlert` in `apps/api/src/alerts/dispatch.ts`). The API cron calls `runRefusalAlerts` (`apps/api/src/index.ts`). Preview `ALERTS_SEND` is the plain var `send` in `apps/api/wrangler.jsonc` (2026-12-03); recipients stay limited to `ALERTS_ALLOWLIST`. Production `ALERTS_SEND` is still the K4 secret, exactly `send`, and that value cannot be read back (`docs/ops/secrets.md`). Renewal reminders are shown on the allowance page and are not sent (`BACKLOG.md` `PH2-E3-05`) |
+| Evergreen's email comes from `mail.useevergreen.dev` | `apps/api/wrangler.jsonc` `EMAIL_FROM` | **Yes, that is the sender.** Both environments set `Evergreen <alerts@mail.useevergreen.dev>` (comment: Resend domain `mail.useevergreen.dev`, verified 2026-11-30). It is not `mail.evergreenstellar.biz.id`. `docs/ops/secrets.md` still names the old domain; the Worker var is what sends. **No sentence in the copy mentions email**, so this row backs nothing. It is here so a later sentence about email is checked against the var |
 | Testnet only | footer on every page; `PH2-E1-03` refuses non-testnet builds | **Yes** |
 
-**Refreshed 2026-11-02 against `origin/main` `9c1ad2b`; re-read 2026-11-04 against `107cc2c` for K11 and the `ALERTS_SEND` decision (rows above).** What moved since
-the last check: the revoke screen shipped (#567) and the unlink control with it
-(#574); the sender domain is live; a scheduler Worker ticks on production, as a
-heartbeat. What did not move: nothing pulls, refunds or extends for anyone
-(`PH2-E4-02` is `[ ]`), the fee function is still called by nothing outside
-`packages/core`, there is no approve screen, and user alerts are off. The copy
-text above is unchanged by this refresh.
+**Refreshed 2026-12-04 against `origin/main` `33547087dc8d65d62d666b8bac5f21ffa5ebaae8`.**
+What the code does now, and the earlier ledger did not: `hostedFeeStroops` is
+called from the allowance screen, `packages/engine/src/money-path.ts` and
+`apps/api/src/alerts/refusal-alert.ts`; the approve screen exists and is live
+on testnet; refunds and the pull landed with `PH2-E4-02` (#649) on preview;
+scheduler stage 2 is live there with `HOSTED_MODE=live`; the alerts outbox
+(migration 0011) and `dispatchUserAlert` exist, and preview `ALERTS_SEND` is
+`send`; the sender is `mail.useevergreen.dev`. What did not move: `PH2-E5-03`
+is still provisional, so the fee numbers stay in this draft; production hosted
+mode is dry-run; the copy text above is unchanged.
 
-**Consequence.** Four sentences describe behaviour the engine does not have:
-the pull, the refund, the scheduled run, and the allowance screen. They are
-true as a design and untrue as a product. A scheduler ticking on production
-does not make "it runs on a schedule" true: the sentence promises extensions.
-The copy therefore cannot go live until `PH2-E4-02`, `PH2-E4-04` and
-`PH2-E3-05` ship, and it should be re-checked row by row against `origin/main`
-on the day it does, because every "No" above is a claim that may have become a
-"Yes" or may have changed.
+**Consequence.** The pull, the refund, the preview schedule and the allowance
+screen are no longer unbuilt. They are true of preview testnet and not of
+production, which stays dry-run until DoD-2. The fee number is still
+provisional. This file stays off the landing page until `claims-and-copy.md`
+allows a published fee (`PH2-E5-03` confirmed) and Fatih says to publish it.
 
 ## Words deliberately not used
 
@@ -137,11 +138,11 @@ that lets it be described.
    extension in `docs/evidence/2026-10-14-shared-code-extend/` cost 28.9113 XLM,
    shown as 28.9 XLM. At 2% the hosted fee is 0.578 XLM (0.5782 XLM rounded up
    in stroops by `hostedFeeStroops`).
-2. **The section stays off the landing page until `PH2-E4-02` ships.** This file
-   is the reviewed text. The fee numbers in it (2%, 25,000 stroops, 28.9 XLM,
-   0.578 XLM) are also held back: the "Fees, prices, percentages, billing" row
-   in `claims-and-copy.md` allows a fee number only after `PH2-E5-03` is set
-   and it ships. They live in this draft only.
+2. **The section stays off the landing page.** `PH2-E4-02` has since landed on
+   preview (#649). That does not lift the fees row: `claims-and-copy.md` allows
+   a fee number only after `PH2-E5-03` is confirmed and the fee may be
+   published. The numbers (2%, 25,000 stroops, 28.9 XLM, 0.578 XLM) stay in
+   this draft. This PR stays a draft.
 3. **The failed-attempt network fee is said, in one sentence and without a
    stroop figure.** It cites ADR-007 step 5. The 8,000 to 12,400 stroop range
    stays in the ADR and is not copy.
