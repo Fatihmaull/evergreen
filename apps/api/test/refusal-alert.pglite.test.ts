@@ -165,6 +165,8 @@ describe('autopilot refusal alerts as eg_api', () => {
       reason: 'budget',
       anchor: allowanceJob,
       perJobMaxStroops: 500_000n,
+      per30dMaxStroops: 37_800_000n,
+      spent30dStroops: 0n,
       rentStroops: 377_364n,
     });
     expect(ok).not.toBe(allowanceJob);
@@ -181,6 +183,7 @@ describe('autopilot refusal alerts as eg_api', () => {
     expect(sent[0]!.eventId).toMatch(new RegExp(`^refusal:${CA}:budget:`));
     // 377,364 + 25,000 + 100,000 = 502,364 stroops.
     expect(sent[0]!.notification.body).toContain('0.0502364 XLM');
+    expect(sent[0]!.notification.body).toContain('Raise Per job to at least 0.0502364 XLM');
     expect(sent[0]!.notification.subject).toContain('Autopilot did not run');
 
     // A later refusal in the same episode: same row, no second email.
