@@ -11,15 +11,20 @@
 #               For a branch alias, <content> is <branch>.evergreen-stellar.pages.dev.
 #   dns-upsert  create or replace one DNS-only record (<type> <name> <content> [priority]),
 #               for example the Resend MX/TXT records of mail.useevergreen.dev.
+#   detach      the reverse of attach: remove <name> from the Pages project's custom domains,
+#               then delete its CNAME. Refuses the apex, www and preview (the live hosts).
+#   prune-branch  delete every Pages preview deployment of git branch <branch>, so its
+#               <branch>.evergreen-stellar.pages.dev alias stops answering. Refuses main
+#               and preview. Added 2026-12-08 to retire the old revamp branches.
 name: Domain setup
 
 on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'status, attach or dns-upsert'
+        description: 'status, attach, dns-upsert, detach or prune-branch'
         type: choice
-        options: [status, attach, dns-upsert]
+        options: [status, attach, dns-upsert, detach, prune-branch]
         default: status
       name:
         description: 'Record / domain name, inside useevergreen.dev (attach, dns-upsert)'
@@ -36,6 +41,10 @@ on:
         default: TXT
       priority:
         description: 'MX priority (dns-upsert, MX only)'
+        type: string
+        required: false
+      branch:
+        description: 'Git branch whose Pages preview deployments to delete (prune-branch)'
         type: string
         required: false
 
@@ -61,15 +70,31 @@ jobs:
           NAME: ${{ inputs.name }}
           CONTENT: ${{ inputs.content }}
           PRIORITY: ${{ inputs.priority }}
+          BRANCH: ${{ inputs.branch }}
         run: |
           set -euo pipefail
           [ "$ACTION" = status ] && exit 0
+          if [ "$ACTION" = prune-branch ]; then
+            case "$BRANCH" in
+              ""|main|preview) echo "::error::prune-branch needs a branch other than main and preview"; exit 1 ;;
+            esac
+            printf '%s' "$BRANCH" | grep -qxE '[A-Za-z0-9._/-]{1,100}' \
+              || { echo "::error::branch has unexpected characters"; exit 1; }
+            exit 0
+          fi
           case "$NAME" in
             "$ZONE_NAME"|*."$ZONE_NAME") ;;
             *) echo "::error::name must be $ZONE_NAME or a subdomain of it"; exit 1 ;;
           esac
           if ! printf '%s' "$NAME" | grep -qxE '[a-z0-9._-]+'; then
             echo "::error::name has characters outside a-z 0-9 . _ -"; exit 1
+          fi
+          if [ "$ACTION" = detach ]; then
+            case "$NAME" in
+              "$ZONE_NAME"|"www.$ZONE_NAME"|"preview.$ZONE_NAME")
+                echo "::error::refusing to detach a live host ($NAME)"; exit 1 ;;
+            esac
+            exit 0
           fi
           [ -n "$CONTENT" ] || { echo "::error::content is required"; exit 1; }
           if [ "$ACTION" = attach ]; then
@@ -89,6 +114,7 @@ jobs:
           CONTENT: ${{ inputs.content }}
           TYPE: ${{ inputs.type }}
           PRIORITY: ${{ inputs.priority }}
+          BRANCH: ${{ inputs.branch }}
         run: |
           set -euo pipefail
           api() { # method path [json]
@@ -146,6 +172,44 @@ jobs:
               ;;
             dns-upsert)
               upsert "$TYPE" "$NAME" "$CONTENT" false "$PRIORITY"
+              ;;
+            detach)
+              res="$(api DELETE "/accounts/$ACCOUNT/pages/projects/$PAGES_PROJECT/domains/$NAME")"
+              if printf '%s' "$res" | ok; then
+                echo "Pages domain $NAME removed"
+              else
+                echo "::warning::Pages domain $NAME not removed: $(printf '%s' "$res" | errors)"
+              fi
+              ids="$(api GET "/zones/$zone_id/dns_records?type=CNAME&name=$NAME" | jq -r '.result[]?.id')"
+              [ -n "$ids" ] || echo "no CNAME for $NAME"
+              for id in $ids; do
+                res="$(api DELETE "/zones/$zone_id/dns_records/$id")"
+                printf '%s' "$res" | ok || { echo "::error::DNS delete $id failed: $(printf '%s' "$res" | errors)"; exit 1; }
+                echo "DNS CNAME $NAME deleted (id $id)"
+              done
+              ;;
+            prune-branch)
+              # Collect first, then delete, so deleting does not shift the pages being read.
+              ids=""
+              page=1
+              while :; do
+                res="$(api GET "/accounts/$ACCOUNT/pages/projects/$PAGES_PROJECT/deployments?env=preview&per_page=25&page=$page")"
+                printf '%s' "$res" | ok || { echo "::error::list failed: $(printf '%s' "$res" | errors)"; exit 1; }
+                n="$(printf '%s' "$res" | jq '.result | length')"
+                [ "$n" -gt 0 ] || break
+                ids="$ids $(printf '%s' "$res" | jq -r --arg b "$BRANCH" '.result[] | select(.deployment_trigger.metadata.branch == $b) | .id')"
+                page=$((page + 1))
+                [ "$page" -le 200 ] || break
+              done
+              count=0
+              for id in $ids; do
+                # force=true: the newest deployment of a branch carries its alias and is
+                # otherwise refused.
+                res="$(api DELETE "/accounts/$ACCOUNT/pages/projects/$PAGES_PROJECT/deployments/$id?force=true")"
+                printf '%s' "$res" | ok || { echo "::error::delete $id failed: $(printf '%s' "$res" | errors)"; exit 1; }
+                count=$((count + 1))
+              done
+              echo "deleted $count preview deployment(s) of branch $BRANCH"
               ;;
           esac
 
