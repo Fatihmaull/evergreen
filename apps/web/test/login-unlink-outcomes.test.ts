@@ -25,7 +25,7 @@ describe('unlink outcomes', () => {
     (kind) => {
       const html = unlinkOutcomeHtml({ kind }, ACCOUNT);
       expect(html).toContain(UNLINK_DOES_NOT_REVOKE_TEXT);
-      expect(html).toContain('href="/allowance/"');
+      expect(html).toContain('href="/dashboard/allowance/"');
     },
   );
 
@@ -33,7 +33,7 @@ describe('unlink outcomes', () => {
     const html = unlinkOutcomeHtml({ kind: 'pays-for-watched' }, ACCOUNT);
     // The API's 409 carries no list (apps/api/src/auth/routes.ts), so a screen
     // that named contracts would be inventing them.
-    expect(html).toContain('href="/dashboard/watchlist/"');
+    expect(html).toContain('href="/dashboard/contracts/"');
     expect(html).not.toMatch(/\bC[A-Z2-7]{55}\b/);
   });
 

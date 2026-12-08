@@ -23,7 +23,7 @@ export function render() {
     <section id="wallet-step" class="stack">
       <h2 class="section">1 · Wallet</h2>
       <div class="card card-pad stack">
-        <div class="row"><button id="connect-button" class="secondary" type="button">Connect Freighter</button></div>
+        <div class="row"><button id="connect-button" class="secondary" type="button">Connect Varial</button></div>
         <div id="wallet-result" aria-live="polite"></div>
       </div>
     </section>

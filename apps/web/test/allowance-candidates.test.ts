@@ -34,9 +34,23 @@ const onItem = (id: string, payer: string, extendTo?: number): WatchItem =>
 describe('which contracts this wallet can pay for', () => {
   test('off rows and rows this wallet already pays; ?for= first and the only one checked', () => {
     const rows = capRows([offItem(A), onItem(B, ME), onItem(C, OTHER)], ME, B);
-    expect(rows.map((r) => r.item.contractId)).toEqual([B, A]);
-    expect(rows.map((r) => r.checked)).toEqual([true, false]);
+    expect(rows.map((r) => r.item.contractId)).toEqual([B, A, C]);
+    expect(rows.map((r) => r.checked)).toEqual([true, false, false]);
     expect(rows.every((r) => r.rent.kind === 'simulating')).toBe(true);
+    expect(rows.map((r) => r.movesFrom)).toEqual([undefined, undefined, OTHER]);
+  });
+
+  test('🔴 a row paid by another wallet is listed, and says the payer moves here', () => {
+    // fatih, 2026-11-28: payer wallet lost, a new one linked; step 2 was empty.
+    const [row] = capRows([onItem(C, OTHER)], ME, C);
+    expect(row?.checked).toBe(true);
+    expect(row?.movesFrom).toBe(OTHER);
+    const html = capRowsHtml([{ ...row!, rent: { kind: 'ok', stroops: 1n, atLedger: 1 } }]);
+    expect(html).toContain('data-cap-moves');
+    expect(html).toContain('payer moves to this wallet');
+    expect(capRowsHtml([{ ...row!, movesFrom: undefined } as never])).not.toContain(
+      'data-cap-moves',
+    );
   });
 
   test('mainnet rows are never listed', () => {

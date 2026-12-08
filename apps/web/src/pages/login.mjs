@@ -14,60 +14,67 @@
 export const meta = {
   title: 'Sign in — Evergreen',
   description:
-    'Sign in with your email to keep a watchlist, and link a Freighter wallet by signing a sign-in challenge. Stellar testnet.',
+    'Sign in with your email to keep a watchlist, and link a Varial wallet by signing a sign-in challenge. Stellar testnet.',
   active: '/login/',
-  eyebrow: 'Account · Stellar testnet',
+  eyebrow: 'Settings',
   heading: 'Sign in',
-  lead: 'Your email is your account. A wallet is linked by signing a sign-in challenge, which cannot be submitted to the network. Signing in with email cannot move XLM: only a signature from your own wallet, on a screen that says what it moves, ever can. Signing in again does not resume anything that spends: autopilot and allowances need a new signature from your wallet first.',
+  // revamp-all (Fatih, 2026-11-30): the split-screen flow from the approved
+  // preview. Three steps: email, the code, then an optional wallet. The ids
+  // are the ones login.ts has always driven; only the layout around them moved.
+  layout: 'auth',
 };
 
+const ARROW =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12H18.5M12 5L19 12L12 19"/></svg>';
+const FLAG =
+  '<svg width="20" height="10" viewBox="0 0 20 10" aria-hidden="true"><path d="M15 0L20 5L15 10H0V0L15 0Z" fill="currentColor"/></svg>';
+
 export function render() {
-  return `<section class="stack">
-      <div id="session" aria-live="polite"><p class="muted">Checking whether you are signed in…</p></div>
-    </section>
-    <section class="stack">
-      <h2 class="section">1 · Email</h2>
-      <form class="card card-pad stack" id="email-form">
-        <div>
-          <label class="field-label" for="email">Email address</label>
-          <input id="email" type="email" autocomplete="email" spellcheck="false" required />
-        </div>
-        <div class="row">
-          <button id="email-button" type="submit">Email me a code</button>
-          <span class="small muted">A one-time code, valid for a limited time and usable once.</span>
-        </div>
-      </form>
-      <form class="card card-pad stack" id="code-form" hidden style="display: none">
-        <div>
-          <label class="field-label" for="code">The code from the email</label>
-          <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" required />
-        </div>
-        <div class="row"><button id="code-button" type="submit">Sign in</button></div>
-      </form>
+  return `<div class="steps" id="steps" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+    <p class="eb"><span class="fl">${FLAG}</span><span id="step-eyebrow">Stellar testnet</span></p>
+    <h1 id="account-h">Sign in</h1>
+    <p class="sub" id="step-sub">Your email is your account. Use the same address to sign in or to start one.</p>
+    <div class="actions" id="account-actions"></div>
+    <div id="session" aria-live="polite"></div>
+    <section id="email-section" aria-label="Email">
       <div id="email-result" aria-live="polite"></div>
+      <form id="email-form">
+        <label class="l" for="email">Email address</label>
+        <input id="email" class="in" type="email" autocomplete="email" spellcheck="false" required placeholder="you@example.com" />
+        <button id="email-button" class="btn p full" type="submit">Email me a code</button>
+        <p class="hint">A one-time code, valid for a limited time and usable once.</p>
+      </form>
+      <form id="code-form" hidden style="display: none">
+        <input id="code" type="hidden" />
+        <div class="codes" id="codes" role="group" aria-label="The code from the email">${Array.from(
+          { length: 8 },
+          (_, k) =>
+            `<input inputmode="numeric" maxlength="1" aria-label="Digit ${k + 1}" autocomplete="${k === 0 ? 'one-time-code' : 'off'}" />`,
+        ).join('')}</div>
+        <button id="code-button" class="btn p full" type="submit">Sign in</button>
+        <div class="row2"><span>Wrong address? <button type="button" id="change-email">Change it</button></span><button type="button" id="resend-code">Email me a code</button></div>
+      </form>
+      <div id="scan-alt">
+        <div class="or">or</div>
+        <a class="alt-btn" href="/dashboard/scanner/"><div><b>Just scan a contract</b><span>You need no key and no account to scan.</span></div>${ARROW}</a>
+      </div>
     </section>
-    <section class="stack">
-      <h2 class="section">2 · Wallet</h2>
-      <div class="card card-pad stack">
-        <p class="small muted">
-          You can add contracts to your watchlist with the email sign-in alone. A linked wallet is needed only
-          for autopilot and allowances.
-        </p>
-        <p class="small muted">
-          Linking proves you control a Stellar account. Freighter will ask you to sign a sign-in challenge: a
-          transaction with sequence number 0, which the network rejects, so it cannot move anything. Nothing on
-          this page asks your wallet to sign a payment, an allowance or an extension.
-        </p>
-        <p class="small muted" id="unlink-allowance-note">
-          Unlinking a wallet from your account does not revoke the allowance it granted Evergreen’s engine: the
-          allowance stays on chain until it is revoked or reaches its expiry ledger.
-          <a href="/allowance/">Revoke it on the allowance page</a>.
-        </p>
-        <div class="row">
-          <button id="connect-button" class="secondary" type="button">Connect Freighter</button>
-          <button id="link-button" type="button">Link this wallet</button>
-        </div>
+    <section id="wallet-section" aria-labelledby="wallets-h" hidden>
+      <h2 id="wallets-h">Wallets</h2>
+      <div id="wallet-list"></div>
+      <div class="wal">
+        <button id="connect-button" class="btn s" type="button">Connect Varial</button>
+        <button id="link-button" class="btn p" type="button">Link this wallet</button>
       </div>
       <div id="wallet-result" aria-live="polite"></div>
+      <p class="hint">Linking needs your wallet's signature. Signing in with email cannot move XLM.</p>
+      <details>
+        <summary>What linking signs</summary>
+        <p>Only a signature from your own wallet ever can move XLM. Signing in again does not resume anything that spends: autopilot and allowances need a new signature from your wallet first.</p>
+        <p>You can add contracts to your watchlist with the email sign-in alone. A linked wallet is needed only for autopilot and allowances.</p>
+        <p>Linking proves you control a Stellar account. Varial will ask you to sign a sign-in challenge: a transaction with sequence number 0, which the network rejects, so it cannot move anything. Nothing on this page asks your wallet to sign a payment, an allowance or an extension.</p>
+        <p id="unlink-allowance-note">Unlinking a wallet from your account does not revoke the allowance it granted Evergreen’s engine: the allowance stays on chain until it is revoked or reaches its expiry ledger. <a href="/dashboard/allowance/">Revoke it on the allowance page</a>.</p>
+      </details>
+      <a class="btn p full" id="continue" href="/dashboard/">Continue to dashboard</a>
     </section>`;
 }

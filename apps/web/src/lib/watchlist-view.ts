@@ -18,6 +18,7 @@ import type {
   LedgerKey,
   NetworkName,
 } from '../../../../packages/shared-types/src/index';
+import { SECONDS_PER_LEDGER } from '../../../../packages/core/src/index';
 import type { ApiOutcome } from './api';
 import type { AutopilotOffOutcome, RemoveOutcome } from './watchlist';
 import { report, type EntryHealth, type ScanResult } from './evergreen';
@@ -32,14 +33,21 @@ export interface WatchItem {
   readonly addedAt: string;
   readonly scope: { readonly dataKeys: readonly LedgerKey[] } | { readonly noDataKeys: true };
   readonly autopilot:
-    | { readonly enabled: false }
+    | { readonly enabled: false; readonly spent30dStroops?: string }
     | {
         readonly enabled: true;
         readonly payerWallet?: string;
         readonly thresholdLedgers?: number;
         readonly extendToLedgers?: number;
+        /**
+         * Net 30-day spend the engine's budget check subtracts (stroops, as a
+         * string). Absent from APIs that do not send it: then unknown, never 0.
+         */
+        readonly spent30dStroops?: string;
       };
   readonly extendNow: {
+    /** `EXTEND_NOW_ENABLED` on the API. Absent from older APIs: then off. */
+    readonly enabled?: boolean;
     readonly limitPerDay: number;
     readonly usedToday: number;
     readonly resetsAt: string;
@@ -94,6 +102,22 @@ function hasObservation(
     o.scan !== undefined &&
     o.scan !== null
   );
+}
+
+/**
+ * The end-date estimate counts the ledgers left from when they were read, not
+ * from now: a 41-day-old reading counted from now put the date 41 days late
+ * (DES, 2026-11-29). Same estimate as the TTL decay chart (`readingOf`), so
+ * the list, the side panel, Overview and the contract page agree.
+ */
+export function fromObservationTime(binding: Binding, observedAt: string): Binding {
+  if (binding.state !== 'live' || binding.remainingLedgers === undefined) return binding;
+  const at = new Date(observedAt);
+  if (Number.isNaN(at.getTime())) return binding;
+  return {
+    ...binding,
+    endsAt: new Date(at.getTime() + binding.remainingLedgers * SECONDS_PER_LEDGER * 1000),
+  };
 }
 
 /** The binding expiry of one scan, through the same `bindingEntry` the scanner uses. */
@@ -153,7 +177,7 @@ export function rowFor(item: WatchItem, now = new Date(), browserScan?: ScanResu
     };
   }
   const obs = item.lastObservation;
-  const binding = bindingFromScan(obs.scan, now);
+  const binding = fromObservationTime(bindingFromScan(obs.scan, now), obs.observedAt);
 
   if (binding.state === 'expired')
     return { item, conclusion: 'at-risk', binding, bindingSource: 'engine' };
@@ -227,7 +251,7 @@ const short = (g: string): string => `${g.slice(0, 6)}…${g.slice(-6)}`;
 /**
  * What the watchlist knows about the account's linked wallets, from `GET /me`.
  * `undefined` when `/me` did not answer: the cell then offers the turn-on
- * path, and `/allowance/` checks the wallet itself (components.md, step 1).
+ * path, and `/dashboard/allowance/` checks the wallet itself (components.md, step 1).
  */
 export interface AutopilotContext {
   readonly linkedWallets?: readonly string[];
@@ -252,7 +276,7 @@ export type PayerAllowance =
 
 /** After a successful `Turn off` (components.md § A). */
 export const AUTOPILOT_OFF_TEXT =
-  'Autopilot is off for this contract. Your allowance is unchanged; revoke it on <a href="/allowance/">the Allowance page</a>.';
+  'Autopilot is off for this contract. Your allowance is unchanged; revoke it on <a href="/dashboard/allowance/">the Allowance page</a>.';
 
 const UNDETERMINED =
   '<span class="chip undetermined"><span class="shape"></span>undetermined</span>';
@@ -273,7 +297,7 @@ export function allowancePartHtml(
   if (read.kind === 'unread')
     return `<br />${UNDETERMINED} <span class="small muted">Allowance not read: the chain did not answer.</span>`;
   if (read.kind === 'missing')
-    return `<br /><span class="chip warning"><span class="shape"></span>allowance missing</span> <a class="small" href="/allowance/?for=${encodeURIComponent(
+    return `<br /><span class="chip warning"><span class="shape"></span>allowance missing</span> <a class="small" href="/dashboard/allowance/?for=${encodeURIComponent(
       contractId,
     )}">Approve an allowance →</a>`;
   return `<br /><span class="small muted">allowance until ledger <span class="mono">${esc(
@@ -284,7 +308,7 @@ export function allowancePartHtml(
 /**
  * The autopilot cell (components.md § A, PH2-E3-05). It stays a cell: the
  * stored state, then at most one control. Nothing here moves XLM. Turning on
- * goes to `/allowance/?for=…`, where the wallet signs; turning off is a
+ * goes to `/dashboard/allowance/?for=…`, where the wallet signs; turning off is a
  * `PATCH` that leaves the allowance on chain, and the row says so.
  */
 export function autopilotCell(item: WatchItem, ctx: AutopilotContext = {}): string {
@@ -435,13 +459,19 @@ export function watchlistScreenHtml(
  * "signed out". One home for these sentences, so the watchlist screen and the
  * Overview's panel cannot disagree about it.
  */
-function noWatchlistSentence(outcome: ApiOutcome<{ items?: unknown }>): string {
+/**
+ * When the API did not answer or could not finish, the reader can ask again
+ * without hunting for the reload button. chrome.js reloads on `[data-retry]`.
+ */
+export const RETRY = '<button type="button" class="retry" data-retry>Try again</button>';
+
+export function noWatchlistSentence(outcome: ApiOutcome<{ items?: unknown }>): string {
   if (outcome.kind === 'ok') {
     return 'The API answered, but not with a watchlist this page can read. We could not establish this.';
   }
   if (outcome.kind === 'unavailable') {
     return outcome.reason === 'network'
-      ? 'The Evergreen API did not answer, so there is no watchlist to show. This says nothing about your contracts: it is about us.'
+      ? `The Evergreen API did not answer, so there is no watchlist to show. This says nothing about your contracts: it is about us. ${RETRY}`
       : 'The Evergreen API is not available on this site yet, so there is no watchlist to show. This says nothing about any contract. <a href="/dashboard/scanner/">The scanner</a> reads the chain directly and works now.';
   }
   if (outcome.code === 'NOT_FOUND' || outcome.code === 'METHOD_NOT_ALLOWED') {
@@ -449,7 +479,7 @@ function noWatchlistSentence(outcome: ApiOutcome<{ items?: unknown }>): string {
     // it says: no cause, no date for when the route will exist.
     return ROUTE_NOT_AVAILABLE;
   }
-  if (outcome.code === 'UPSTREAM_UNAVAILABLE') return GET_UPSTREAM_UNAVAILABLE_TEXT;
+  if (outcome.code === 'UPSTREAM_UNAVAILABLE') return `${GET_UPSTREAM_UNAVAILABLE_TEXT} ${RETRY}`;
   if (outcome.code === 'RATE_LIMITED') {
     const s = outcome.retryAfterSeconds;
     return s === undefined
@@ -550,6 +580,6 @@ export function watchlistSummaryHtml(
   const watched =
     items.length === 1 ? '1 contract watched' : `${formatCount(items.length)} contracts watched`;
   return `<div class="row">${chips}</div>
-    <p class="small">${watched}. <a href="/dashboard/watchlist/">Open the watchlist</a> for each contract's binding expiry, ordered by the entry that expires first.</p>
+    <p class="small">${watched}. <a href="/dashboard/contracts/">Open the watchlist</a> for each contract's binding expiry, ordered by the entry that expires first.</p>
     <p class="small muted">Counted from the engine's last scan of each contract. A contract the engine has not checked yet counts as undetermined, never as healthy.</p>`;
 }

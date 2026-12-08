@@ -62,7 +62,10 @@ describe('the published site', () => {
     // The page says the configuration is read live. These two go together or
     // the page is lying: the promise and the code that keeps it.
     expect(page).toContain('read live from testnet when the page loads');
-    expect(page).toContain('<script type="module" src="/assets/archival.js"></script>');
+    // The build stamps a content hash on every bundle URL (stampAssetVersions).
+    expect(page).toMatch(
+      /<script type="module" src="\/assets\/archival\.js\?v=[0-9a-f]{10}"><\/script>/,
+    );
   });
 });
 

@@ -1,5 +1,5 @@
 /**
- * /dashboard/contracts/ — our contracts. What each of A, B and C is for, its
+ * /our-contracts/ (was /dashboard/contracts/) — our contracts. What each of A, B and C is for, its
  * health graded by core from the committed snapshot, its binding entry and
  * date. No registration, no policy column, no payer pool, no actions.
  */
@@ -9,7 +9,9 @@ export const meta = {
   title: 'Our contracts — Evergreen',
   description:
     'The three testnet contracts this project runs against: what each is for, its health, and the entry that binds it.',
-  active: '/dashboard/contracts/',
+  active: '/our-contracts/',
+  // Out of the dashboard (fatih, 2026-12-02): the site layout, no dashboard sidebar or link.
+  layout: 'site',
   eyebrow: 'Our contracts · three, for three different reasons',
   heading: 'The contracts this project runs against',
   lead: 'A is the working subject, B is the control left to decay, C is the backup proof. All three were built from one Wasm, so one code entry binds them all — and touching it touches both proofs, which is why a write guard refused it by key while the two decay proofs were running.',

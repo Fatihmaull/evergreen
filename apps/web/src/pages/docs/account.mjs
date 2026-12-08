@@ -51,17 +51,17 @@ export function render() {
       needed only for autopilot and allowances.
     </p>
     <p>
-      To link one, set Freighter to testnet, press <strong>Connect Freighter</strong>, then
+      To link one, set Varial to testnet, press <strong>Connect Varial</strong>, then
       <strong>Link this wallet</strong> and approve the signature. What you sign is a sign-in
       challenge: a transaction with sequence number 0, which the network rejects. <strong>It moves
       nothing and grants nothing</strong>: it is not a payment and it is not an allowance. If
-      Freighter ever asks you to sign a payment on that page, decline it.
+      Varial ever asks you to sign a payment on that page, decline it.
     </p>
     <p>
       <strong>Unlink</strong> sits beside each linked wallet on the same page.
       <strong>Unlinking does not revoke an allowance.</strong> It stays on the chain until you
       revoke it or it expires, and the page links
-      <a href="/allowance/">the allowance page</a> for that. A wallet that a watched contract
+      <a href="/dashboard/allowance/">the allowance page</a> for that. A wallet that a watched contract
       names as its payer cannot be unlinked; the page says so without naming the contract.
     </p>
 
@@ -70,7 +70,7 @@ export function render() {
       Scan a contract in <a href="/dashboard/scanner/">the scanner</a>, then press
       <strong>Add to watchlist</strong>. It is added with the same data keys the scan used. A
       watchlist belongs to a signed-in session; signed out, the button answers <em>Not added</em>
-      and links to sign-in. Your list is at <a href="/dashboard/watchlist/">Watchlist</a>, and each
+      and links to sign-in. Your list is at <a href="/dashboard/contracts/">Watchlist</a>, and each
       row has a <strong>Remove</strong> control.
     </p>
     <p>
@@ -111,7 +111,7 @@ export function render() {
       Testnet only.
     </p>
     <p>
-      <a href="/allowance/">The allowance page</a> sizes a cap from your watchlist and shows what you
+      <a href="/dashboard/allowance/">The allowance page</a> sizes a cap from your watchlist and shows what you
       would sign. Your wallet signs one <span class="mono">approve</span> to Evergreen's engine
       account, <span class="mono">GBNCEF…CJ6AM</span>. When the chain reads back the same amount and
       ledger, the page offers to turn autopilot on for the contracts you chose. An allowance lets

@@ -15,25 +15,26 @@ function text(path: string): string {
 }
 
 describe('homepage', () => {
-  test('keeps the install command out of email obfuscation and the video out of first paint', () => {
+  test('keeps the install command out of email obfuscation and loads no video in first paint', () => {
     const html = text('index.html');
     expect(html).toContain('<!--email_off-->');
     expect(html).toContain('<!--/email_off-->');
     expect(html).toContain('npx @evergreen-stellar/cli@');
-    expect(html).toContain('data-video="/assets/hero.mp4"');
     expect(html).not.toContain('<video');
-    expect(html).not.toContain('fonts.googleapis.com');
-    expect(html).toContain('fetchpriority="high"');
-    expect(html).toContain('<script defer src="/assets/site.js"></script>');
-    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/);
+    // The revamp loads its fonts from Google Fonts, which the CSP allows
+    // (functions/security-headers.ts). Every other script is same-origin.
+    expect(html).not.toMatch(/<script[^>]*\bsrc="https?:/);
+    expect(html).toContain('<link rel="canonical" href="/" />');
   });
 });
 
 describe('dashboard scripts', () => {
   test('overview loads a deferred module, not a parser-blocking bundle', () => {
     const html = text('dashboard/index.html');
-    expect(html).toContain('<script defer src="/assets/chrome.js"></script>');
-    expect(html).toContain('<script type="module" src="/assets/overview.js"></script>');
+    expect(html).toMatch(/<script defer src="\/assets\/chrome\.js\?v=[0-9a-f]{10}"><\/script>/);
+    expect(html).toMatch(
+      /<script type="module" src="\/assets\/overview\.js\?v=[0-9a-f]{10}"><\/script>/,
+    );
     expect(html).toContain('<link rel="canonical" href="/dashboard/" />');
   });
 });

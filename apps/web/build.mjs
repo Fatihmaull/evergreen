@@ -15,6 +15,7 @@
  */
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import {
   cpSync,
   existsSync,
@@ -30,7 +31,7 @@ import { fileURLToPath } from 'node:url';
 import process from 'node:process';
 import console from 'node:console';
 import { shell } from './src/chrome.mjs';
-import { siteShell } from './src/site.mjs';
+import { authShell, siteShell } from './src/site.mjs';
 import { parseUsage } from './scripts/parse-cli-usage.mjs';
 import { DOC_PAGES } from './src/docs/nav.mjs';
 import { docsLayout } from './src/docs/shell.mjs';
@@ -701,7 +702,19 @@ const PAGES = [
     module: 'src/pages/watchlist.mjs',
     entry: 'src/pages/watchlist.ts',
     js: 'assets/watchlist.js',
-    to: 'dashboard/watchlist/index.html',
+    to: 'dashboard/contracts/index.html',
+  },
+  {
+    module: 'src/pages/contract.mjs',
+    entry: 'src/pages/contract.ts',
+    js: 'assets/contract.js',
+    to: 'dashboard/contract/index.html',
+  },
+  {
+    module: 'src/pages/activity.mjs',
+    entry: 'src/pages/activity.ts',
+    js: 'assets/activity.js',
+    to: 'dashboard/activity/index.html',
   },
   {
     module: 'src/pages/alerts.mjs',
@@ -715,8 +728,14 @@ const PAGES = [
     js: 'assets/blast-radius.js',
     to: 'dashboard/blast-radius/index.html',
   },
-  { module: 'src/pages/decay.mjs', to: 'dashboard/decay/index.html' },
-  { module: 'src/pages/contracts.mjs', to: 'dashboard/contracts/index.html' },
+  {
+    module: 'src/pages/ttl-decay.mjs',
+    entry: 'src/pages/ttl-decay.ts',
+    js: 'assets/ttl-decay.js',
+    to: 'dashboard/decay/index.html',
+  },
+  { module: 'src/pages/decay.mjs', to: 'dashboard/decay/evidence/index.html' },
+  { module: 'src/pages/contracts.mjs', to: 'our-contracts/index.html' },
   { module: 'src/pages/engine.mjs', to: 'dashboard/engine/index.html' },
   { module: 'src/pages/history.mjs', to: 'dashboard/history/index.html' },
   {
@@ -727,6 +746,8 @@ const PAGES = [
     doc: '/docs/archival/',
   },
   { module: 'src/pages/about.mjs', to: 'about/index.html' },
+  // Served by Pages, with status 404, for any path the build did not write.
+  { module: 'src/pages/not-found.mjs', to: '404.html' },
   {
     module: 'src/pages/login.mjs',
     entry: 'src/pages/login.ts',
@@ -735,10 +756,18 @@ const PAGES = [
     login: true,
   },
   {
+    // The account inside the dashboard shell, driven by the same bundle (revamp-all).
+    module: 'src/pages/account.mjs',
+    entry: 'src/pages/login.ts',
+    js: 'assets/account.js',
+    to: 'dashboard/account/index.html',
+    login: true,
+  },
+  {
     module: 'src/pages/allowance.mjs',
     entry: 'src/pages/allowance.ts',
     js: 'assets/allowance.js',
-    to: 'allowance/index.html',
+    to: 'dashboard/allowance/index.html',
   },
 ];
 
@@ -908,7 +937,8 @@ function normalizePublished(pathname) {
 async function buildPage(page) {
   const { meta, render } = await import(join(here, page.module));
   const isDoc = typeof page.doc === 'string';
-  const render_shell = isDoc || meta.layout === 'site' ? siteShell : shell;
+  const render_shell =
+    meta.layout === 'auth' ? authShell : isDoc || meta.layout === 'site' ? siteShell : shell;
   /**
    * A documentation page's heading lives in its own meta and its title lives
    * in the sitemap; if they disagree the sidebar promises one page and the
@@ -946,6 +976,8 @@ async function buildPage(page) {
     path: canonicalPath(page.to),
     preloadImage: page.to === 'index.html' && heroImage?.poster ? heroImage.poster : '',
     cadence: CADENCE,
+    bare: meta.bare === true,
+    panel: meta.panel === true,
   });
   const target = join(out, page.to);
   mkdirSync(dirname(target), { recursive: true });
@@ -1203,10 +1235,7 @@ function commissionAssetGuards() {
     }
   };
   walk(out);
-  for (const [name, reader] of [
-    ['snapshot.json', 'overview.ts fetches it'],
-    ['evergreen-logo-mask.svg', 'styles.css masks with it'],
-  ]) {
+  for (const [name, reader] of [['evergreen-logo-mask.svg', 'styles.css masks with it']]) {
     if (html.some((page) => page.includes(`/assets/${name}`))) {
       console.error(
         `✗ ${name} is now referenced from HTML, so the clean build no longer proves ` +
@@ -1266,7 +1295,7 @@ for (const page of PAGES) {
 }
 // The shell's live-ledger script. No core, no SDK — one getHealth read.
 await bundle('src/chrome-client.ts', 'assets/chrome.js');
-await bundle('src/site-client.ts', 'assets/site.js');
+await bundle('src/notices-client.ts', 'assets/notices.js');
 
 for (const page of PAGES) {
   await buildPage(page);
@@ -1274,6 +1303,9 @@ for (const page of PAGES) {
 
 mkdirSync(join(out, 'assets'), { recursive: true });
 cpSync(join(here, 'src/styles.css'), join(out, 'assets/styles.css'));
+// revamp-all: the marketing, docs and sign-in stylesheet, and its images and logos.
+cpSync(join(here, 'src/site.css'), join(out, 'assets/site.css'));
+cpSync(join(here, 'src/assets/site'), join(out, 'assets/site'), { recursive: true });
 for (const file of [
   'inter-latin-400.woff2',
   'newsreader-latin-400.woff2',
@@ -1305,7 +1337,6 @@ for (const file of [
 ]) {
   cpSync(join(repo, 'web-reference/design-language/source/favicon', file), join(out, file));
 }
-cpSync(join(here, 'data/snapshot.json'), join(out, 'assets/snapshot.json'));
 cpSync(join(here, 'data/archival.json'), join(out, 'assets/archival.json'));
 if (heroImage) {
   for (const file of [heroImage.file, heroImage.posterFile, heroImage.smallFile].filter(Boolean)) {
@@ -1317,6 +1348,46 @@ if (heroImage) {
       `${heroImage.smallFile ? ` + ${heroImage.smallFile} (${(heroImage.smallBytes / 1048576).toFixed(2)} MB)` : ''}`,
   );
 }
+/**
+ * Every stylesheet and bundle a page loads carries a hash of its contents.
+ *
+ * The custom domain's browser cache keeps `/assets/*` for four hours, so a
+ * redeploy reached nobody who had opened the dashboard that afternoon: the
+ * 2026-11-30 type and spacing fixes were live and fatih still saw the old
+ * serif. A content hash in the query string makes each change a new URL and
+ * leaves an unchanged file cached.
+ */
+function stampAssetVersions(root = out) {
+  const versions = new Map();
+  const versionOf = (name) => {
+    if (!versions.has(name)) {
+      const bytes = readFileSync(join(root, 'assets', name));
+      versions.set(name, createHash('sha256').update(bytes).digest('hex').slice(0, 10));
+    }
+    return versions.get(name);
+  };
+  const walk = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name.endsWith('.html')) {
+        const html = readFileSync(path, 'utf8');
+        const stamped = html.replace(
+          /((?:src|href)=")\/assets\/([\w.-]+\.(?:css|js))"/g,
+          (whole, attr, name) =>
+            existsSync(join(root, 'assets', name))
+              ? `${attr}/assets/${name}?v=${versionOf(name)}"`
+              : whole,
+        );
+        if (stamped !== html) writeFileSync(path, stamped);
+      }
+    }
+  };
+  walk(root);
+}
+
+stampAssetVersions();
+
 /**
  * No rendered page may contain the residue of a lookup that did not resolve.
  *
@@ -1445,7 +1516,7 @@ function guardReferencedAssets(root = out) {
       else if (entry.name.endsWith('.html')) {
         const html = readFileSync(path, 'utf8');
         for (const [, url] of html.matchAll(/(?:src|href|poster)="(\/assets\/[^"]+)"/g)) {
-          if (!existsSync(join(root, url.slice(1)))) {
+          if (!existsSync(join(root, url.slice(1).split('?')[0]))) {
             missing.push(`${path.slice(root.length + 1)} references ${url}, which was not written`);
           }
         }

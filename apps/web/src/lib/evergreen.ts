@@ -141,14 +141,53 @@ export async function archivalSettings(): Promise<
   return readArchivalSettings(await verifiedServer());
 }
 
+/**
+ * How long a chain read may take before the page says so (plan v2 #19, Rakha's
+ * audit 2 Dec: Blast radius sat on "Reading 1 contract…" with no end). The RPC
+ * client has no timeout of its own, so a request that never settles held the
+ * page forever.
+ */
+export const CHAIN_TIMEOUT_MS = 20_000;
+
+/** A chain read that did not answer in time. It says nothing about the contract. */
+export class ChainTimeoutError extends Error {
+  constructor(readonly ms: number) {
+    super(`The chain did not answer within ${Math.round(ms / 1000)} s.`);
+    this.name = 'ChainTimeoutError';
+  }
+}
+
+/**
+ * `work`, or a `ChainTimeoutError` after `ms`. The request itself is not
+ * cancelled (the SDK takes no signal); its late answer is ignored. A timeout
+ * also forgets the memoised network check, so Try again checks afresh rather
+ * than waiting on the same stuck request.
+ */
+export function withChainTimeout<T>(work: Promise<T>, ms = CHAIN_TIMEOUT_MS): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      verified = undefined;
+      reject(new ChainTimeoutError(ms));
+    }, ms);
+  });
+  return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
+}
+
+export const isChainTimeout = (e: unknown): e is ChainTimeoutError =>
+  e instanceof ChainTimeoutError;
+
 export async function scanOne(id: string, dataKeys: readonly string[] = []): Promise<ScanResult> {
-  return scanContract(await reader(), { id }, dataKeys);
+  return withChainTimeout((async () => scanContract(await reader(), { id }, dataKeys))());
 }
 
 export async function scanMany(ids: readonly string[]): Promise<ScanResult> {
-  return scanContracts(
-    await reader(),
-    ids.map((id) => ({ contract: { id } })),
+  return withChainTimeout(
+    (async () =>
+      scanContracts(
+        await reader(),
+        ids.map((id) => ({ contract: { id } })),
+      ))(),
   );
 }
 

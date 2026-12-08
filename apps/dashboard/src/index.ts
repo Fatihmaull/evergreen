@@ -35,14 +35,24 @@ export const ROUTES: readonly DashboardRoute[] = [
   { route: '/', does: 'The problem, the thesis, and a real scan capture.', reads: 'committed' },
   {
     route: '/dashboard/',
-    does: 'Scan any contract, and the live state of the three this project runs against.',
+    does: "Signed in: a summary of the person's own contracts, the one that needs attention first, and a side panel per contract. Signed out: the scan field.",
     reads: 'live',
   },
   { route: '/dashboard/scanner/', does: 'The scan panel on its own page.', reads: 'live' },
   {
-    route: '/dashboard/watchlist/',
+    route: '/dashboard/contract/',
+    does: 'One watched contract as a page: time left, health, autopilot, and Extend now.',
+    reads: 'live',
+  },
+  {
+    route: '/dashboard/contracts/',
     does: "A signed-in user's watched contracts, binding expiry first, from the Evergreen API.",
     reads: 'live',
+  },
+  {
+    route: '/dashboard/activity/',
+    does: 'The engine jobs and fee ledger for the signed-in user, once the API serves them.',
+    reads: 'committed',
   },
   {
     route: '/dashboard/alerts/',
@@ -51,11 +61,16 @@ export const ROUTES: readonly DashboardRoute[] = [
   },
   {
     route: '/login/',
-    does: 'Sign in by email, and link a Freighter wallet by signing a sign-in challenge.',
+    does: 'Sign in by email, and link a Varial wallet by signing a sign-in challenge.',
     reads: 'live',
   },
   {
-    route: '/allowance/',
+    route: '/dashboard/account/',
+    does: 'Show the signed-in account: its email and linked wallets, unlink a wallet, sign out.',
+    reads: 'live',
+  },
+  {
+    route: '/dashboard/allowance/',
     does: 'Read the native XLM allowance a wallet granted the engine, and revoke it with a wallet signature.',
     reads: 'live',
   },
@@ -66,12 +81,17 @@ export const ROUTES: readonly DashboardRoute[] = [
   },
   {
     route: '/dashboard/decay/',
+    does: "The signed-in user's watched contracts: one reading each and its projection to zero, until the API keeps observations.",
+    reads: 'live',
+  },
+  {
+    route: '/dashboard/decay/evidence/',
     does: 'Recorded TTL observations for all three subjects, with the expiry that happened.',
     reads: 'committed',
   },
   {
-    route: '/dashboard/contracts/',
-    does: 'What each of A, B and C is for, and which entry binds it.',
+    route: '/our-contracts/',
+    does: 'What each of A, B and C is for, and which entry binds it. Not linked from the dashboard (fatih, 2026-12-02).',
     reads: 'committed',
   },
   {
@@ -102,6 +122,11 @@ export const ROUTES: readonly DashboardRoute[] = [
   {
     route: '/docs/mental-model/',
     does: 'The four kinds of ledger entry, and which endings can be undone.',
+    reads: 'committed',
+  },
+  {
+    route: '/docs/glossary/',
+    does: 'The words the dashboard uses, one definition each.',
     reads: 'committed',
   },
   {

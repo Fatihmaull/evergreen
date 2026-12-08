@@ -54,6 +54,41 @@ async function fillLiveLedger(): Promise<void> {
   }
 }
 
+/** "Try again" on a sentence about the API not answering: read the page again. */
+function wireRetry(): void {
+  document.addEventListener('click', (event) => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target?.closest('[data-retry]')) location.reload();
+  });
+}
+
+/**
+ * A line at the foot of the window while the browser is offline, so an empty
+ * or failed read is not mistaken for the state of anyone's contracts. Coming
+ * back online offers to read again.
+ */
+function wireOffline(): void {
+  let bar: HTMLElement | null = null;
+  const show = (html: string): void => {
+    if (bar === null) {
+      bar = document.createElement('div');
+      bar.className = 'offline-bar';
+      bar.setAttribute('role', 'status');
+      document.body.append(bar);
+    }
+    bar.innerHTML = html;
+  };
+  addEventListener('offline', () =>
+    show('You are offline. Evergreen cannot read the chain or your account until you reconnect.'),
+  );
+  addEventListener('online', () => {
+    if (bar === null) return;
+    show('Back online. <button type="button" class="retry" data-retry>Read again</button>');
+  });
+  if (!navigator.onLine)
+    show('You are offline. Evergreen cannot read the chain or your account until you reconnect.');
+}
+
 /**
  * Below 960px the sidebar nav is one strip that scrolls sideways. It opened at
  * its left end on every page, so on Watchlist, Alerts or Allowance the item
@@ -71,18 +106,44 @@ function revealActiveNavItem(): void {
 }
 
 /**
- * The nav says "Sign in" in the static page. Signed in, the same page is where
- * you sign out and manage wallets, so the item reads "Account" (coordinator,
- * 2026-11-23). One `GET /me`, only on pages that carry that item. Anything but
- * a 200 with a session body leaves "Sign in": a failed read is not a session.
+ * The nav says "Account" in the static page, so a signed-in visitor never sees
+ * the item read "Sign in" while `GET /me` is in flight (fatih, 2026-11-30).
+ * Only a definite 401 relabels it "Sign in". A network failure or a 5xx is not
+ * proof of being signed out, so it leaves "Account"; following the link still
+ * goes through sign-in when there is no session.
  */
 async function labelAccountItem(): Promise<void> {
-  const item = document.querySelector<HTMLElement>('.sidebar nav a.nav-item[href="/login/"]');
+  const item = document.querySelector<HTMLElement>(
+    '.sidebar nav a.nav-item[href="/dashboard/account/"]',
+  );
   if (!item) return;
   const session = await sessionProbe();
-  if (session.state === 'in') item.textContent = 'Account';
+  if (session.state === 'out') item.textContent = 'Sign in';
 }
 
+/**
+ * Below 960px the sidebar is a drawer (Rakha, #697). Menu toggles it; the
+ * backdrop, Escape and following a link close it.
+ */
+function wireDrawer(): void {
+  const toggle = document.querySelector<HTMLButtonElement>('.nav-toggle');
+  const backdrop = document.querySelector<HTMLElement>('.nav-backdrop');
+  if (!toggle) return;
+  const set = (open: boolean): void => {
+    document.body.classList.toggle('nav-open', open);
+    toggle.setAttribute('aria-expanded', String(open));
+    if (backdrop) backdrop.hidden = !open;
+  };
+  toggle.addEventListener('click', () => set(!document.body.classList.contains('nav-open')));
+  backdrop?.addEventListener('click', () => set(false));
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape') set(false);
+  });
+}
+
+wireDrawer();
+wireRetry();
+wireOffline();
 // Start /me before the page script runs, so a watchlist read can see a 401
 // and not send its own request.
 void sessionProbe();

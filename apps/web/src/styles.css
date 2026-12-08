@@ -37,7 +37,9 @@
    the only brand accent, hairlines that share a hue with the text. */
 :root {
   color-scheme: light;
-  --surface: #fcf9f8;
+  /* revamp-all (2026-11-30): the cool off-white the new website uses between
+     sections, so the dashboard and the site read as one product. Was #fcf9f8. */
+  --surface: #f6f8f7;
   --paper: #ffffff;
   --ink: #0f0f0f;
   --ink-2: rgba(15, 15, 15, 0.72);
@@ -52,6 +54,9 @@
      would stop reading as the page's one dominant element. */
   --pine-deep: #022419;
   --pine-soft: rgba(26, 58, 46, 0.07);
+  /* revamp-all: the emerald on every button of the new website, and its mint. */
+  --cta: #0b5d47;
+  --mint: #8ff0cf;
   --sage: #7fa893;
   --off-black: #262626;
 
@@ -263,9 +268,9 @@ button {
   cursor: pointer;
   padding: 12px 20px;
   border-radius: 100vw;
-  border: 1px solid var(--pine);
-  background: var(--pine);
-  color: var(--surface);
+  border: 1px solid var(--cta);
+  background: var(--cta);
+  color: #fff;
   transition:
     background-color 150ms ease-in-out,
     border-color 150ms ease-in-out;
@@ -534,35 +539,35 @@ td.num {
   border-radius: 8px;
   padding: 12px;
 }
-svg.graph {
+.graph-wrap svg.graph {
   display: block;
   min-width: 640px;
 }
-svg.graph .edge {
+.graph-wrap svg.graph .edge {
   stroke: var(--sage);
   stroke-width: 1.5;
   fill: none;
 }
-svg.graph .node {
+.graph-wrap svg.graph .node {
   fill: var(--paper);
   stroke: var(--rule-strong);
 }
-svg.graph .node.shared {
+.graph-wrap svg.graph .node.shared {
   fill: var(--pine);
   stroke: var(--pine);
 }
-svg.graph text {
+.graph-wrap svg.graph text {
   font-family: var(--mono);
   font-size: 11px;
   fill: var(--ink);
 }
-svg.graph text.on-pine {
+.graph-wrap svg.graph text.on-pine {
   fill: var(--surface);
 }
-svg.graph text.dim {
+.graph-wrap svg.graph text.dim {
   fill: var(--ink-3);
 }
-svg.graph text.dim.on-pine {
+.graph-wrap svg.graph text.dim.on-pine {
   fill: rgba(252, 249, 248, 0.8);
 }
 
@@ -1819,7 +1824,10 @@ body.app {
   }
 }
 .sidebar {
-  background: var(--pine);
+  /* revamp-all: the website's hero and footer gradient, with its emerald glow. */
+  background:
+    radial-gradient(120% 40% at 50% 108%, rgba(25, 194, 160, 0.3), transparent 70%),
+    linear-gradient(180deg, #02110d 0%, #04261d 62%, #073a2d 100%);
   color: var(--surface);
   padding: 20px 16px;
   display: grid;
@@ -1857,7 +1865,7 @@ body.app {
 }
 .brand-sub {
   display: block;
-  font: 400 11px/1.3 var(--mono);
+  font: 400 12px/1.3 var(--sans);
   color: rgba(252, 249, 248, 0.66);
 }
 .nav-group {
@@ -1884,10 +1892,12 @@ body.app {
 .nav-item:hover {
   background: rgba(252, 249, 248, 0.1);
 }
+/* revamp-all: a mint glass pill, like the website's navbar, instead of a solid cream one. */
 .nav-item.active {
-  background: var(--surface);
-  color: var(--pine);
+  background: rgba(143, 240, 207, 0.13);
+  color: #fff;
   font-weight: 600;
+  box-shadow: inset 0 0 0 1px rgba(143, 240, 207, 0.28);
 }
 .sidebar-foot {
   font-size: 12.5px;
@@ -2251,53 +2261,64 @@ main.main,
   overflow-wrap: anywhere;
 }
 
-/* On a phone the sidebar stacks above the content, and twelve stacked links
-   filled the entire first screen: a visitor landed on a page whose content
-   began below the fold, on every route. Found in the visual pass, not by the
-   overflow check — nothing was overflowing, it was just all in the way.
-
-   Below the two-column breakpoint the nav becomes a compact horizontal strip
-   that scrolls sideways on its own. Every link stays reachable; none of them
-   stands between the visitor and the page they asked for. */
+/* Below the two-column breakpoint the sidebar is a drawer (Rakha, #697; taken
+   2026-11-29). The old horizontal tab row scrolled Tools and Settings off the
+   screen. Menu opens the drawer; the backdrop and Escape close it. Inside, the
+   groups and labels are the desktop sidebar's, every item visible. */
+.nav-toggle,
+.nav-backdrop {
+  display: none;
+}
 @media (max-width: 959px) {
-  .sidebar {
-    gap: 10px;
-    padding: 12px 0 8px;
-  }
-  .sidebar .brand {
-    padding: 0 16px;
-  }
-  .sidebar nav {
-    display: flex;
-    gap: 18px;
-    overflow-x: auto;
-    padding: 0 16px 4px;
-    scrollbar-width: thin;
-  }
-  .nav-group {
-    display: flex;
+  .nav-toggle {
+    display: inline-flex;
     align-items: center;
-    gap: 4px;
-    margin-bottom: 0;
+    justify-self: start;
+    margin: 12px 16px 0;
+    padding: 8px 14px;
+    border: 1px solid var(--rule);
+    border-radius: 100vw;
+    background: var(--surface);
+    color: var(--ink);
+    font: 400 14px/1 var(--sans);
+    cursor: pointer;
   }
-  .nav-section {
-    margin: 0 4px 0 0;
-    white-space: nowrap;
-    /* NO `opacity` here. The colour already carries 0.55 alpha, and an opacity
-       on top of it multiplied to 0.30 — 2.48:1 against the pine, against 4.76:1
-       for the same label on a desktop. Measured, and the reason a phone user
-       could barely see the section headings at all. */
+  .nav-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    background: rgba(15, 15, 15, 0.4);
+  }
+  .nav-backdrop[hidden] {
+    display: none;
+  }
+  .sidebar {
+    position: fixed;
+    z-index: 21;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: min(280px, 86vw);
+    padding: 20px 16px;
+    overflow-y: auto;
+    transform: translateX(-105%);
+    transition: transform 160ms ease-out;
+    visibility: hidden;
+  }
+  body.nav-open .sidebar {
+    transform: none;
+    visibility: visible;
+  }
+  .sidebar nav,
+  .nav-group {
+    display: grid;
+    gap: 4px;
+  }
+  .sidebar .nav-section {
+    display: block;
   }
   .nav-item {
-    white-space: nowrap;
-    padding: 6px 10px;
-  }
-  .sidebar-foot {
-    padding: 0 16px;
-    font-size: 12px;
-  }
-  .sidebar-foot p:first-child {
-    display: none;
+    white-space: normal;
   }
 }
 
@@ -2541,7 +2562,7 @@ body.app .alerts .mark-incomplete {
   vertical-align: middle;
 }
 
-/* /allowance/ (PH2-E3-05, components.md § "B, C, D"). The standing line is one
+/* /dashboard/allowance/ (PH2-E3-05, components.md § "B, C, D"). The standing line is one
    sentence and at most one chip; the review panel is label-over-value lines on
    hairlines, and its cap is the page's only serif number. */
 .standing-line {
@@ -2651,5 +2672,1881 @@ body.app .alerts .mark-incomplete {
   }
   #autopilot-rows td:first-child {
     overflow-wrap: anywhere;
+  }
+}
+
+/* ==== Dashboard revamp (components.md § "Dashboard revamp", 2026-11-24) ==== */
+/* Dashboard revamp reference, every screen. Loaded after
+   alert-preferences.css (the shell) and autopilot-approve.css (buttons, mono).
+   No colour, face, or weight is introduced here. */
+
+/* The site token (apps/web/src/styles.css); templates/base.css has no copy. */
+
+main.main.overview {
+  max-width: none;
+}
+
+.ov-head .ov-sub {
+  margin: 6px 0 0;
+  font: 400 14px/1.45 var(--sans);
+  color: var(--ink-3);
+}
+.ov-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: end;
+  justify-content: space-between;
+}
+
+/* The one dominant element: the contract that needs attention first. */
+.next {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 24px;
+  align-items: end;
+  padding: 24px 0 28px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.next .label {
+  font: 400 12px/1.4 var(--sans);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.next .next-figure {
+  font: 400 72px/1 var(--serif);
+  letter-spacing: -0.02em;
+  color: var(--warn-ink);
+}
+
+.next .next-unit {
+  font: 400 20px/1 var(--serif);
+  color: var(--ink-2);
+  margin-left: 8px;
+}
+
+.next .who {
+  font: 400 20px/1.3 var(--serif);
+}
+
+.next .caption {
+  color: var(--ink-2);
+}
+
+/* Four small facts. Space separates them; no boxes. */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px 32px;
+  padding: 24px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.fact-cell {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+
+.fact-cell .k {
+  font: 400 12px/1.4 var(--sans);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.fact-cell .v {
+  font: 400 28px/1.15 var(--serif);
+}
+
+.fact-cell .s {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.block {
+  display: grid;
+  gap: 12px;
+  padding-top: 28px;
+}
+
+.block-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+/* The contracts list. One line per contract; the whole row opens the panel. */
+table.list {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+table.list th {
+  text-align: left;
+  font: 400 12px/1.4 var(--sans);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  padding: 0 12px 8px 0;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+table.list td {
+  padding: 14px 12px 14px 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+table.list td.num,
+table.list th.num {
+  text-align: right;
+}
+
+table.list tr.open td {
+  background: rgba(15, 15, 15, 0.04);
+}
+
+table.list .name {
+  display: grid;
+  gap: 2px;
+}
+
+table.list .id {
+  font: 400 12px/1.3 var(--mono);
+  color: var(--ink-3);
+}
+
+.chev {
+  color: var(--ink-3);
+}
+
+table.list .chip {
+  font-size: 12px;
+}
+
+/* Recent activity: one line per job. */
+.activity {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.activity li {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.activity .when {
+  font: 400 12px/1.6 var(--mono);
+  color: var(--ink-3);
+}
+
+/* The side panel. Opens because the person asked; no slide-in. */
+.with-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 100%;
+}
+
+body.panel-open .with-panel {
+  grid-template-columns: minmax(0, 1fr) 380px;
+}
+
+/* Inside the narrow panel each job stacks. */
+.panel-side .activity li {
+  grid-template-columns: 1fr auto;
+}
+
+.panel-side .activity .when {
+  grid-column: 1 / -1;
+}
+
+.panel-side {
+  border-left: 1px solid var(--rule);
+  background: var(--paper);
+  padding: 24px;
+  display: grid;
+  gap: 20px;
+  align-content: start;
+}
+
+.panel-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+
+.close {
+  font: 400 14px/1 var(--sans);
+  background: transparent;
+  border: 1px solid var(--rule-strong);
+  border-radius: 100vw;
+  padding: 8px 14px;
+  color: var(--ink);
+}
+
+.kv {
+  margin: 0;
+  display: grid;
+}
+
+.kv > div {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.kv dt {
+  color: var(--ink-3);
+}
+
+.kv dd {
+  margin: 0;
+}
+
+.panel-h {
+  font: 400 12px/1.4 var(--sans);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+@media (max-width: 760px) {
+  .facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .next {
+    grid-template-columns: 1fr;
+  }
+
+  .next .next-figure {
+    font-size: 56px;
+  }
+
+  .sidebar-foot {
+    display: none;
+  }
+
+  main.main.overview {
+    padding: 24px 16px;
+  }
+
+  table.list .hide-m {
+    display: none;
+  }
+
+  .activity li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .activity .when {
+    grid-column: 1 / -1;
+  }
+
+  body.panel-open .with-panel {
+    grid-template-columns: 1fr;
+  }
+
+  .panel-side {
+    border-left: 0;
+    border-top: 1px solid var(--rule);
+  }
+}
+
+/* ---- Shared by the other revamp screens ---- */
+
+.next .next-figure.ink {
+  color: var(--ink);
+}
+
+.next .next-figure.ok {
+  color: var(--ok-ink);
+}
+
+.fact-cell .v.mono-v {
+  font: 400 20px/1.4 var(--mono);
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+body.app a.filter {
+  padding: 7px 14px;
+  border-radius: 100vw;
+  border: 1px solid var(--rule);
+  color: var(--ink-2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+body.app a.filter.active {
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.filter .mono {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-left: 4px;
+}
+
+.search {
+  padding: 10px 14px;
+  border: 1px solid rgba(15, 15, 15, 0.5);
+  border-radius: 6px;
+  background: var(--paper);
+  font: 400 14px/1.2 var(--sans);
+  color: var(--ink);
+  min-width: 0;
+}
+
+.search.mono {
+  font-family: var(--mono);
+}
+
+.scan-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.scan-row .wide {
+  flex: 1 1 360px;
+}
+
+.muted-cell {
+  color: var(--ink-3);
+}
+
+.when-cell {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+}
+
+.chart-wrap {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+  padding-top: 24px;
+}
+
+.chart {
+  width: 100%;
+  height: auto;
+}
+
+.chart .t {
+  font: 400 12px var(--sans);
+  fill: var(--ink-2);
+}
+
+.chart .band {
+  stroke: var(--warn);
+  stroke-width: 1;
+}
+
+.chart .line {
+  fill: none;
+  stroke: var(--sage);
+  stroke-width: 1.5;
+}
+
+.chart .proj {
+  fill: none;
+  stroke: var(--sage);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+
+.chart .dot {
+  fill: var(--pine);
+}
+
+.kv.wide-kv {
+  max-width: 640px;
+}
+
+.kv.wide-kv > div:last-child {
+  border-bottom: 1px solid var(--rule);
+}
+
+.toggles {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-width: 720px;
+}
+
+.toggles li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.toggles.fixed li {
+  grid-template-columns: 1fr;
+  color: var(--ink-2);
+}
+
+.toggle {
+  font: 400 12px/1 var(--mono);
+  padding: 6px 12px;
+  border-radius: 100vw;
+  border: 1px solid var(--rule-strong);
+  min-width: 36px;
+  text-align: center;
+}
+
+.toggle.on {
+  background: var(--pine);
+  border-color: var(--pine);
+  color: var(--surface);
+}
+
+.signin-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.empty {
+  display: grid;
+  gap: 14px;
+  padding: 28px 0;
+  border-top: 1px solid var(--rule);
+}
+
+@media (max-width: 760px) {
+  .toggles li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .toggles li .note {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .steps li {
+    grid-template-columns: 1fr auto;
+  }
+}
+
+/* Text cells may wrap; figures, times and chips do not. */
+table.list td {
+  white-space: normal;
+}
+
+table.list td.num,
+table.list td.when-cell,
+table.list td .chip {
+  white-space: nowrap;
+}
+
+.fact-cell .v {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Blast radius: the dependency map ---- */
+
+.graph-head {
+  display: flex;
+  justify-content: space-between;
+  font: 400 12px/1.4 var(--sans);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.graph {
+  width: 100%;
+  height: auto;
+}
+
+.graph .edge {
+  fill: none;
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+  opacity: 0.5;
+}
+
+.graph .edge.on {
+  stroke: var(--pine);
+  stroke-width: 2;
+  opacity: 1;
+}
+
+.graph .node {
+  fill: var(--paper);
+  stroke: var(--rule-strong);
+  stroke-width: 1;
+}
+
+.graph .node.sel {
+  fill: var(--pine);
+  stroke: var(--pine);
+}
+
+.graph .node.arch {
+  fill: var(--ink);
+  stroke: var(--ink);
+}
+
+.graph .n {
+  font: 400 14px var(--sans);
+  fill: var(--ink);
+}
+
+.graph .d {
+  font: 400 12px var(--mono);
+  fill: var(--ink-2);
+}
+
+.graph .inv {
+  fill: var(--surface);
+}
+
+.graph .d.inv {
+  fill: rgba(252, 249, 248, 0.78);
+}
+
+.graph .dim-node {
+  opacity: 0.5;
+}
+
+.graph .s-ok {
+  fill: var(--ok);
+}
+
+.graph .s-warn {
+  fill: var(--warn);
+}
+
+.graph .s-und {
+  fill: none;
+  stroke: var(--und);
+  stroke-width: 2;
+}
+
+.graph .s-exp {
+  fill: var(--ink);
+}
+
+/* ---- TTL decay ---- */
+
+.chart-card {
+  display: grid;
+  gap: 8px;
+  padding-top: 8px;
+}
+
+.chart-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  justify-content: space-between;
+  align-items: end;
+}
+
+.chart-top .label {
+  font: 400 12px/1.4 var(--sans);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.sel-figure {
+  font: 400 36px/1.1 var(--serif);
+  color: var(--ok-ink);
+}
+
+.sel-unit {
+  color: var(--ink-2);
+}
+
+.legend {
+  display: flex;
+  gap: 16px;
+  font: 400 12px/1 var(--mono);
+  color: var(--ink-2);
+}
+
+.legend span {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.legend i {
+  display: inline-block;
+}
+
+.lg-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--pine);
+}
+
+.lg-ext {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--pine);
+  background: var(--surface);
+}
+
+.lg-proj {
+  width: 18px;
+  border-top: 2px dashed var(--sage);
+}
+
+.chart.big .grid {
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+
+.chart.big .future {
+  fill: rgba(15, 15, 15, 0.03);
+}
+
+.chart .warn-b {
+  stroke: var(--warn);
+  stroke-dasharray: 2 4;
+}
+
+.chart .act-b,
+.spark .act-b {
+  stroke: var(--warn);
+  stroke-width: 1;
+}
+
+.chart .band-t {
+  fill: var(--warn-ink);
+}
+
+.chart .now {
+  stroke: var(--ink-3);
+  stroke-width: 1;
+}
+
+.chart .now-t {
+  fill: var(--ink-2);
+}
+
+.chart .step {
+  stroke: var(--pine);
+  stroke-width: 1.5;
+}
+
+.chart .ext {
+  fill: var(--surface);
+  stroke: var(--pine);
+  stroke-width: 2;
+}
+
+.chart .ext-t {
+  fill: var(--pine);
+}
+
+.chart .tip rect {
+  fill: var(--paper);
+  stroke: var(--rule-strong);
+}
+
+.chart .tt {
+  font: 400 13px var(--sans);
+  fill: var(--ink);
+}
+
+.chart .tt.d {
+  font: 400 12px var(--mono);
+  fill: var(--ink-2);
+}
+
+.strips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.strip {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr) 110px 110px;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.strip.open {
+  background: rgba(15, 15, 15, 0.04);
+}
+
+.strip .name {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+}
+
+.spark {
+  width: 100%;
+  height: 44px;
+  display: block;
+}
+
+.spark .line {
+  fill: none;
+  stroke: var(--sage);
+  stroke-width: 1.5;
+}
+
+.spark .dot {
+  fill: var(--pine);
+}
+
+.num-cell {
+  text-align: right;
+}
+
+.end-cell {
+  color: var(--ink-2);
+}
+
+@media (max-width: 760px) {
+  .strip {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .strip .spark-cell {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .strip .end-cell {
+    display: none;
+  }
+
+  .legend {
+    display: none;
+  }
+}
+
+/* Sparklines stretch to their cell; strokes keep their width. */
+.spark line,
+.spark polyline {
+  vector-effect: non-scaling-stroke;
+}
+
+/* ---- Dashboard revamp, site glue (WEBF) ---- */
+/* A link that looks like the button beside it. */
+a.pill {
+  display: inline-block;
+  font: 500 14px/1 var(--sans);
+  white-space: nowrap;
+  padding: 12px 20px;
+  border-radius: 100vw;
+  border: 1px solid var(--pine);
+  background: var(--pine);
+  color: var(--surface);
+  text-decoration: none;
+}
+a.pill.secondary {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--rule-strong);
+}
+/* A value whose API route is not built yet: the words, never a zero. */
+.unavailable,
+.fact-cell .v.unavailable {
+  font: 400 14px/1.6 var(--sans);
+  color: var(--ink-3);
+}
+button.linkish {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+table.list tbody tr {
+  cursor: pointer;
+}
+table.list tbody tr:hover td {
+  background: rgba(15, 15, 15, 0.03);
+}
+/* `.stack`, `.facts` and the panel are grid boxes; [hidden] must still hide them. */
+#ov-signed-out[hidden],
+#ov-add[hidden],
+#ov-summary[hidden],
+#ov-actions[hidden],
+#side-panel[hidden] {
+  display: none;
+}
+.with-panel > main.main {
+  min-width: 0;
+}
+main.main.overview {
+  max-width: none;
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .sidebar-foot {
+    display: none;
+  }
+}
+.ov-head h1 {
+  margin: 0;
+  font: 400 var(--step-3)/1.12 var(--serif);
+  letter-spacing: -0.02em;
+}
+.ov-head {
+  margin-bottom: 8px;
+}
+main.overview h2,
+.panel-side h2 {
+  margin: 0;
+  font: 400 var(--step-2)/1.2 var(--serif);
+  letter-spacing: -0.015em;
+}
+/* The revamp spaces blocks itself; the prose rule `p + p` adds a gap here. */
+main.overview p + p,
+.panel-side p + p {
+  margin-top: 0;
+}
+.scan-row input[type='text'] {
+  width: auto;
+  flex: 0 1 220px;
+}
+.scan-row input[type='text'].wide {
+  flex: 1 1 360px;
+}
+/* `body.app p` sets the prose size and measure; the revamp's labels, figures
+   and notes are not prose, so they restate theirs at the same specificity. */
+body.app main.overview p,
+body.app .panel-side p {
+  max-width: none;
+}
+body.app .panel-h,
+body.app .next .label,
+body.app .fact-cell .k,
+body.app .chart-top .label {
+  font-size: 12px;
+}
+body.app .fact-cell .s {
+  font-size: 13px;
+}
+body.app .note,
+body.app .fact-cell .v.unavailable,
+body.app .unavailable {
+  font-size: 14px;
+}
+body.app .next .who {
+  font-size: 20px;
+}
+body.app .fact-cell .v {
+  font-size: 28px;
+}
+.ov-head > div:first-child {
+  display: grid;
+  gap: 8px;
+}
+#cl-body[hidden] {
+  display: none;
+}
+#cl-body {
+  display: grid;
+  gap: 16px;
+}
+.toolbar .search {
+  width: 260px;
+  max-width: 100%;
+}
+/* An empty figure: the em dash in the sans face (DES, #670). */
+.none {
+  font-family: var(--sans);
+  color: var(--ink-3);
+}
+body.app .panel-links,
+body.app .panel-links a,
+body.app .panel-links button {
+  font-size: 14px;
+}
+/* One line on a phone: the cadence note stays on desktop only (DES, #670). */
+@media (max-width: 760px) {
+  .statusbar .status-item.dim {
+    display: none;
+  }
+}
+body.app a.filter {
+  font-size: 14px;
+}
+#al-flow > summary {
+  font: 400 var(--step-2)/1.2 var(--serif);
+  color: var(--ink);
+  padding: 8px 0;
+}
+.al-flow-body {
+  padding-top: 16px;
+  gap: 28px;
+}
+/* `.main > section` sets one column for blowout safety; the facts row keeps four. */
+.main > section.facts {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.main > section.next {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+@media (max-width: 760px) {
+  .main > section.facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .main > section.next {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+body.app .fact-cell .v.mono-v {
+  font-size: 20px;
+}
+
+/* Blast radius map: nodes are the controls. */
+#br-add[hidden],
+#br-next[hidden],
+#br-map[hidden],
+#br-status[hidden] {
+  display: none;
+}
+.graph.map {
+  display: block;
+  max-width: 716px;
+}
+.graph.map [data-select] {
+  cursor: pointer;
+}
+.graph.map [data-select]:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+.graph.map .dim-node:hover {
+  opacity: 0.8;
+}
+#br-add textarea {
+  min-height: 96px;
+}
+/* "Copy CLI command" is a pill, not the small inline copy control. */
+button.secondary.copy {
+  font: 500 14px/1 var(--sans);
+  padding: 12px 20px;
+  border: 1px solid var(--rule-strong);
+  color: var(--ink);
+}
+button.secondary.copy {
+  border-radius: 100vw;
+}
+/* On a phone the map keeps a readable size and scrolls sideways in its box. */
+#br-svg {
+  overflow-x: auto;
+}
+@media (max-width: 760px) {
+  .graph.map {
+    min-width: 560px;
+  }
+}
+/* Alerts, revamped: one line per switch; the rules fold under "How alerts work". */
+body.app .alerts .toggles li.pref-row {
+  grid-template-columns: minmax(0, 1fr) auto auto 44px;
+  column-gap: 16px;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 0;
+}
+body.app .alerts .toggles li.pref-row .pref-status:empty,
+body.app .alerts .toggles li.pref-row .pref-extra:empty {
+  display: none;
+}
+body.app .alerts .toggles li.pref-row .pref-status,
+body.app .alerts .toggles li.pref-row .pref-extra {
+  grid-column: 1 / -1;
+}
+body.app .alerts .toggles li.req-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 0;
+  border-top: 0;
+}
+body.app .alerts .pref-title {
+  font: 400 16px/1.4 var(--sans);
+  margin: 0;
+}
+body.app .alerts .alerts-how summary {
+  font: 400 20px/1.3 var(--serif);
+}
+body.app .alerts .alerts-how .kv dd {
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  body.app .alerts .toggles li.pref-row {
+    grid-template-columns: minmax(0, 1fr) auto 44px;
+  }
+  body.app .alerts .toggles li.pref-row > .note:not(.pref-status) {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+#email-section[hidden] {
+  display: none;
+}
+/* Below the sidebar breakpoint the sidebar is a bar: its row takes only its
+   content, and the page row takes the rest of the viewport (DES QA). */
+@media (max-width: 959px) {
+  .shell {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+}
+#al-facts[hidden] {
+  display: none;
+}
+body.app .al-how summary {
+  font: 400 20px/1.3 var(--serif);
+}
+/* TTL decay: one reading, a dot, and a dashed projection; never a solid line. */
+#td-chart[hidden],
+#td-all[hidden],
+#td-status[hidden] {
+  display: none;
+}
+.spark .proj {
+  fill: none;
+  stroke: var(--sage);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 4;
+}
+.spark .pt {
+  stroke: var(--pine);
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+.strip[data-open] {
+  cursor: pointer;
+}
+.strip[data-open]:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: -2px;
+}
+body.app .strips li.strip,
+body.app .strips li.strip p {
+  max-width: none;
+}
+.chart-wrap {
+  overflow-x: auto;
+}
+@media (max-width: 760px) {
+  .chart.big {
+    min-width: 640px;
+  }
+}
+body.app p.legend {
+  font: 400 12px/1 var(--sans);
+  max-width: none;
+}
+#stop-section[hidden] {
+  display: none;
+}
+
+/* Activity: room between the pills and the list, as on Contracts' toolbar. */
+body.app #ac-filters {
+  margin-bottom: 24px;
+}
+.only-m {
+  display: none;
+}
+.nowrap,
+body.app table.list td.nowrap {
+  white-space: nowrap;
+}
+.identity .mono {
+  font-size: 12px;
+  white-space: nowrap;
+}
+body.panel-open #ac-facts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 760px) {
+  table.list .only-m {
+    display: inline;
+  }
+  /* Long names end in an ellipsis rather than pushing the page wider than the phone. */
+  body.app table.list td.clip {
+    max-width: 80px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+/* Activity panel steps: a narrower label column so "charged 141,960" fits beside its tx link. */
+#side-panel .steps li {
+  grid-template-columns: 84px minmax(0, 1fr) auto;
+  column-gap: 10px;
+}
+
+/* Extend now (option A). A native dialog: the confirmation is a decision, so
+   it takes focus and Escape cancels. No slide, no fade. */
+dialog.extend-now {
+  width: min(480px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  border: 1px solid var(--rule-strong);
+  border-radius: 12px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+dialog.extend-now::backdrop {
+  background: rgba(15, 15, 15, 0.32);
+}
+
+dialog.extend-now > div {
+  display: grid;
+  gap: 16px;
+}
+
+dialog.extend-now h2 {
+  margin: 0;
+  font: 400 var(--step-2) / 1.15 var(--serif);
+  overflow-wrap: anywhere;
+}
+
+dialog.extend-now p {
+  margin: 0;
+}
+
+dialog.extend-now .kv > div {
+  grid-template-columns: 120px minmax(0, 1fr);
+}
+
+dialog.extend-now .kv .total {
+  font-weight: 600;
+  border-top-color: var(--rule-strong);
+}
+
+.warn-line {
+  color: var(--warn-ink);
+}
+
+@media (max-width: 480px) {
+  dialog.extend-now .kv > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+
+/* Rename in the side panel: the name with a quiet link beside it, swapped
+   in place for a one-field form. */
+.name-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+
+.name-line h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.name-line .rename {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.rename-form {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.rename-form input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* A prompt: a message that blocks the next step, with its one action (DES,
+   /dashboard/allowance/ fix spec A, 2026-11-28). Full ink, never muted; muted text
+   stays for explanations. */
+.prompt {
+  background: var(--paper);
+  border: 1px solid rgba(15, 15, 15, 0.16);
+  border-left: 3px solid var(--sage);
+  padding: 12px 16px;
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 400;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.prompt p {
+  margin: 0;
+  color: var(--ink);
+  flex: 1 1 240px;
+}
+.prompt-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.field-error {
+  color: var(--ink);
+  margin: 0;
+}
+.field-error:empty {
+  display: none;
+}
+.stepper {
+  display: inline-flex;
+  align-items: stretch;
+  gap: 0;
+  border: 1px solid rgba(15, 15, 15, 0.16);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.stepper button {
+  border: 0;
+  border-radius: 0;
+}
+.manual-rent {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+}
+.stepper input {
+  width: 4ch;
+  text-align: center;
+  border-radius: 0;
+}
+.stepper button {
+  min-width: 44px;
+}
+.suffixed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cap-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 32px;
+}
+.stepper output {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 11ch;
+  padding: 0 12px;
+  border-left: 1px solid rgba(15, 15, 15, 0.16);
+  border-right: 1px solid rgba(15, 15, 15, 0.16);
+  font-family: var(--mono);
+  color: var(--ink);
+}
+.cap-live {
+  display: flex;
+  flex-direction: column;
+}
+.cap-live-xlm {
+  font-family: var(--serif);
+  font-size: var(--step-2);
+  color: var(--ink);
+  line-height: 1.2;
+}
+.cap-live-stroops {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.cap-short {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+/* Overview setup list (Rakha, #697; DES fixes 2026-11-29). Compact: one row
+   per step, only the current step has an action, so the dominant figure below
+   still shows on a 900px-tall screen. */
+.setup {
+  padding: 12px 0 4px;
+}
+#ov-setup[hidden] {
+  display: none;
+}
+.setup-h {
+  margin: 0 0 4px;
+  font: 400 12px/1.4 var(--sans);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+.steps.setup-steps li {
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  padding: 5px 0;
+  align-items: baseline;
+}
+.steps.setup-steps .step-state {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+.steps.setup-steps li.done {
+  color: var(--ink-3);
+}
+.steps.setup-steps li.now .step-state {
+  color: var(--pine);
+  font-weight: 500;
+}
+.steps.setup-steps li.waiting {
+  color: var(--ink-3);
+}
+
+/* Side panel: the status chip with "Open page →" beside it (DES, 2026-11-29). */
+.panel-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+body.app a.pill.small-pill {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+
+/* /dashboard/contract/: a page, not a pasted panel. Headline and chart on top,
+   then facts | autopilot and Extend now in two columns, one on a phone. */
+#ct-status[hidden],
+#ct-body[hidden] {
+  display: none;
+}
+.contract-page {
+  display: grid;
+  gap: 20px;
+}
+.contract-page .ct-top {
+  display: grid;
+  gap: 6px;
+}
+.contract-page .ct-top .name-line h2 {
+  margin: 0;
+  font: 400 var(--step-3)/1.12 var(--serif);
+}
+.contract-page .ct-top .panel-state {
+  margin: 0;
+}
+.contract-page .ct-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 32px;
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+.contract-page .ct-runs {
+  border-top: 1px solid var(--rule);
+  padding-top: 16px;
+}
+.contract-page .ct-runs .panel-h {
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  .contract-page .ct-cols {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+
+/* Allowance wizard (Rakha, #697): one step shown at a time; tabs are buttons. */
+.wizard-step[hidden],
+#al-next[hidden],
+#al-flow[hidden],
+#al-how[hidden],
+#al-note[hidden],
+#stop-section[hidden] {
+  display: none;
+}
+body.app button.filter {
+  font: inherit;
+  font-size: 14px;
+  padding: 7px 14px;
+  border-radius: 100vw;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+}
+body.app button.filter.active {
+  border-color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--ink);
+  color: var(--ink);
+  font-weight: 500;
+}
+body.app button.filter:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.wizard-tabs {
+  flex-wrap: wrap;
+}
+
+/* Signed-out views: one sentence and the scan box, never a figure. */
+.signed-out {
+  max-width: 44rem;
+}
+/* A grid item's min-width is its content's by default: the chart's SVG pushed
+   the contract page wider than a phone (QA, 2026-11-29). */
+.contract-page,
+.contract-page > *,
+.contract-page .ct-col {
+  min-width: 0;
+}
+.contract-page .chart {
+  width: 100%;
+  height: auto;
+}
+
+/* revamp-all (Fatih, 2026-11-30): one type hierarchy with the website.
+   The website uses Inter for every heading and figure, Space Mono for data
+   and Newsreader only in the wordmark, so the dashboard does the same: the
+   serif token points at Inter here, and the wordmark keeps Newsreader. */
+body.app {
+  --serif: var(--sans);
+}
+.brand-name {
+  font-family: 'Newsreader', Georgia, 'Times New Roman', serif;
+}
+body.app h1,
+body.app h2 {
+  font-weight: 500;
+  letter-spacing: -0.025em;
+}
+body.app .next .next-figure,
+body.app .stat-figure,
+body.app .sel-figure,
+body.app .cap-figure,
+body.app .fact-cell .v,
+body.app .expired-headline {
+  font-weight: 500;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Room between a label and the figure it names, and between a figure and its
+   unit. 8px against a 72px figure set solid read as one cramped block. */
+body.app .next .label {
+  margin-bottom: 16px;
+}
+body.app .next .next-figure {
+  line-height: 1.05;
+}
+body.app .next .next-unit {
+  margin-left: 12px;
+  font-size: 18px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ink-3);
+}
+body.app .next .caption {
+  margin-top: 10px;
+}
+body.app .fact-cell {
+  gap: 8px;
+}
+body.app .stat-label {
+  margin-bottom: 10px;
+}
+
+/* One heading hierarchy (fatih, 2026-11-30: "tertiban"). The page title is the
+   only large heading; a section heading or a collapsible step sits clearly
+   below it, never level with it. Before this, `main.overview h2` and the
+   allowance summary rendered at 28.4px under a 28px h1. */
+body.app main.overview h1 {
+  font-size: 32px;
+}
+body.app main.overview h2,
+body.app #al-flow > summary {
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+/* An empty slot is not a row: the signed-out notice holder took a full flex
+   gap above "Left to pull" while it had nothing in it. */
+body.app #al-signed-out:empty {
+  display: none;
+}
+
+/* Learn › Learn Stellar leaves the site: a small out-arrow says so. */
+.nav-item.external {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nav-item.external .nav-out {
+  width: 14px;
+  height: 14px;
+  opacity: 0.6;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Skeletons while the Evergreen API answers (fatih, 2026-11-30). They sketch
+   the layout that is about to land; see skeleton.mjs. */
+.skel {
+  display: grid;
+  gap: 28px;
+  padding: 8px 0 4px;
+}
+.skel .sk {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(
+    90deg,
+    rgba(11, 31, 25, 0.06) 0%,
+    rgba(11, 31, 25, 0.11) 40%,
+    rgba(11, 31, 25, 0.06) 80%
+  );
+  background-size: 300% 100%;
+  animation: sk-shimmer 1.4s ease-in-out infinite;
+}
+.skel .sk-block {
+  display: grid;
+  gap: 12px;
+}
+.skel .sk-label {
+  width: 96px;
+  height: 11px;
+}
+.skel .sk-title {
+  width: 180px;
+  height: 20px;
+}
+.skel .sk-figure {
+  width: min(380px, 80%);
+  height: 56px;
+  border-radius: 10px;
+}
+.skel .sk-num {
+  width: 72px;
+  height: 26px;
+}
+.skel .sk-line {
+  height: 13px;
+}
+.skel .sk-chart {
+  height: 260px;
+  border-radius: 12px;
+}
+.skel .w15 {
+  width: 15%;
+}
+.skel .w20 {
+  width: 20%;
+}
+.skel .w30 {
+  width: 30%;
+}
+.skel .w60 {
+  width: 60%;
+}
+.skel .w80 {
+  width: 80%;
+}
+.skel .sk-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  padding: 20px 0;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+.skel .sk-facts > span {
+  display: grid;
+  gap: 10px;
+}
+.skel .sk-rows {
+  display: grid;
+}
+.skel .sk-row {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.skel .sk-cell {
+  height: 13px;
+}
+@keyframes sk-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel .sk {
+    animation: none;
+  }
+}
+@media (max-width: 760px) {
+  .skel .sk-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* "Try again" after the API did not answer, and the offline line. */
+button.retry {
+  margin-left: 6px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font: 500 13px/1.4 var(--sans);
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--rule-strong, rgba(11, 31, 25, 0.25));
+  cursor: pointer;
+}
+button.retry:hover {
+  background: rgba(11, 31, 25, 0.05);
+}
+.offline-bar {
+  position: fixed;
+  z-index: 60;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 10px 18px;
+  border-radius: 999px;
+  font: 400 14px/1.4 var(--sans);
+  color: #fff;
+  background: rgba(11, 31, 25, 0.92);
+  box-shadow: 0 10px 30px rgba(11, 31, 25, 0.25);
+}
+.offline-bar .retry {
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.4);
+}
+.offline-bar .retry:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* Autopilot is paused (CEF, 2026-12-02): the latest autopilot job was refused for a user-side reason. */
+.paused-banner {
+  margin: 0.75rem 0;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid var(--warn);
+  background: color-mix(in srgb, var(--warn) 10%, transparent);
+  border-radius: 6px;
+}
+.paused-banner p {
+  margin: 0;
+  color: var(--warn-ink);
+}
+.paused-banner p + p {
+  margin-top: 0.25rem;
+}
+.paused-word {
+  color: var(--warn-ink);
+  font-weight: 500;
+}
+
+/* The bell (fatih, 2026-12-02): right end of the top bar, red dot while unread. */
+.statusbar {
+  position: relative;
+}
+.notices {
+  margin-left: auto;
+  position: relative;
+  font-family: var(--sans);
+}
+.bell {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -6px -8px -6px 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.bell:hover,
+.bell[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--ink);
+}
+.bell:focus-visible {
+  outline: 2px solid var(--ok);
+  outline-offset: 2px;
+}
+.bell-dot {
+  position: absolute;
+  top: 7px;
+  right: 8px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--crit);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+.notices-panel {
+  position: absolute;
+  right: -8px;
+  top: calc(100% + 12px);
+  z-index: 60;
+  width: min(380px, calc(100vw - 32px));
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14);
+  font: 400 14px/1.45 var(--sans);
+  color: var(--ink);
+}
+.notices-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.notices-title {
+  margin: 0;
+  font-weight: 500;
+}
+.notices-empty {
+  margin: 0;
+  padding: 18px 16px;
+}
+.notices-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.notice {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  gap: 10px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.notice.is-new {
+  background: color-mix(in srgb, var(--ok) 7%, transparent);
+}
+.notice-dot {
+  width: 8px;
+  height: 8px;
+  margin-top: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+}
+.notice.tone-warn .notice-dot {
+  background: var(--warn);
+}
+.notice.tone-bad .notice-dot {
+  background: var(--crit);
+}
+.notice-title {
+  font-weight: 500;
+  color: var(--ink);
+}
+.notice-body {
+  margin: 2px 0 0;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+.notice-when {
+  margin: 4px 0 0;
+  color: var(--ink-3);
+  font: 400 11.5px/1.3 var(--mono);
+}
+.notices-foot {
+  margin: 0;
+  padding: 10px 16px 14px;
+}
+@media (max-width: 600px) {
+  .notices {
+    position: static;
+  }
+  .notices-panel {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    width: auto;
+    top: calc(100% + 6px);
   }
 }

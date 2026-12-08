@@ -119,7 +119,7 @@ export function setCodeFormVisible(
  * watched contracts" cannot be built from it. The sentence points at the
  * watchlist instead of inventing a list.
  *
- * The `/allowance/` link is to the revoke screen that shipped in #567.
+ * The `/dashboard/allowance/` link is to the revoke screen that shipped in #567.
  */
 export const UNLINK_DOES_NOT_REVOKE_TEXT =
   'Unlinking does not revoke an allowance. It stays on the chain until you revoke it or it expires.';
@@ -133,13 +133,13 @@ export type UnlinkOutcome =
 
 /** `shortAccount` is escaped by the caller; the markup here is fixed. */
 export function unlinkOutcomeHtml(outcome: UnlinkOutcome, shortAccount: string): string {
-  const revoke = `<a href="/allowance/">Revoke it on the allowance page</a>`;
+  const revoke = `<a href="/dashboard/allowance/">Revoke it on the allowance page</a>`;
   switch (outcome.kind) {
     case 'unlinked':
       return `Unlinked <span class="mono">${shortAccount}</span> from this account. ${UNLINK_DOES_NOT_REVOKE_TEXT} ${revoke}.`;
     case 'pays-for-watched':
       return (
-        `<span class="mono">${shortAccount}</span> pays for one or more contracts on your <a href="/dashboard/watchlist/">watchlist</a>, ` +
+        `<span class="mono">${shortAccount}</span> pays for one or more contracts on your <a href="/dashboard/contracts/">watchlist</a>, ` +
         `so it cannot be unlinked yet. Move those contracts to another wallet or turn their autopilot off first. ` +
         `${UNLINK_DOES_NOT_REVOKE_TEXT} ${revoke}.`
       );

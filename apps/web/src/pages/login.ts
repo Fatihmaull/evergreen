@@ -28,6 +28,7 @@
  * NO MONEY. This page imports `lib/wallet.ts` only; `build.mjs` refuses the
  * build if `wallet-money.ts` reaches this bundle (`LOGIN_FORBIDDEN`).
  */
+import { apiRequest } from '../lib/api';
 import { esc, short } from '../lib/format';
 import {
   linkWallet as postWallet,
@@ -55,6 +56,7 @@ import {
 import { NETWORK } from '../lib/network';
 import { createWallet, isWalletFailure, type WalletFailure } from '../lib/wallet';
 import { freighterPort } from '../lib/wallet-freighter';
+import type { WatchItem } from '../lib/watchlist-view';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
@@ -64,6 +66,50 @@ let pendingEmail: string | undefined;
 let connected: string | undefined;
 /** Cancels the running "too many codes" countdown. Set only while the button is locked by one. */
 let cancelCooldown: (() => void) | undefined;
+
+/**
+ * Where to go after signing in (revamp-all, Fatih 2026-11-30): every link from
+ * the website into the dashboard comes here first as `/login/?next=<path>`.
+ * Only a dashboard or allowance path on this site is honoured, never another
+ * origin.
+ */
+function nextPath(): string | undefined {
+  const raw = new URLSearchParams(window.location.search).get('next');
+  if (raw === null) return undefined;
+  return /^\/(dashboard|allowance|account)\/[A-Za-z0-9/_-]*$/.test(raw) ? raw : undefined;
+}
+
+const STEPS = {
+  1: {
+    eyebrow: 'Stellar testnet',
+    sub: 'Your email is your account. Use the same address to sign in or to start one.',
+  },
+  2: { eyebrow: 'Check your email', sub: '' },
+  3: {
+    eyebrow: 'Signed in',
+    sub: 'You can add contracts to your watchlist with the email sign-in alone. A linked wallet is needed only for autopilot and allowances.',
+  },
+} as const;
+
+/** The three-step indicator, its label and the line under the heading. */
+/**
+ * True on /login/ (the website's split-screen sign-in), false on /dashboard/account/
+ * (the same controls inside the dashboard shell). One bundle drives both.
+ */
+const AUTH_FLOW = document.getElementById('steps') !== null;
+
+function setStep(n: 1 | 2 | 3): void {
+  if (!AUTH_FLOW) return;
+  const alt = document.getElementById('scan-alt');
+  if (alt) alt.hidden = n !== 1;
+  const bars = $('steps').children;
+  for (let i = 0; i < bars.length; i += 1) bars[i]?.classList.toggle('on', i < n);
+  $('step-eyebrow').textContent = STEPS[n].eyebrow;
+  const sub = $('step-sub');
+  sub.textContent = STEPS[n].sub;
+  sub.hidden = STEPS[n].sub === '';
+  if (n === 2) $('account-h').textContent = 'Enter the code';
+}
 
 function undetermined(what: string, detail: string): string {
   return `<div class="panel undetermined"><p><span class="chip undetermined"><span class="shape"></span>undetermined</span> ${esc(
@@ -77,25 +123,64 @@ function note(html: string): string {
 
 function signedOut(): void {
   me = undefined;
-  $('session').innerHTML = note('You are not signed in.');
+  $('account-h').textContent = 'Sign in';
+  $('account-actions').innerHTML = '';
+  $('email-section').hidden = false;
+  if (AUTH_FLOW) $('wallet-section').hidden = true;
+  setStep(1);
+  $('wallet-list').innerHTML = '';
+  // On the sign-in screen the heading already says so; the dashboard's account page states it.
+  $('session').innerHTML = AUTH_FLOW ? '' : note('You are not signed in.');
+}
+
+/** Wallet → contracts whose autopilot it pays for, from the watchlist. Undefined when unread. */
+let paysFor: ReadonlyMap<string, number> | undefined;
+
+async function readPaysFor(): Promise<void> {
+  const o = await apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(
+    () => undefined,
+  );
+  if (o?.kind !== 'ok' || !Array.isArray(o.data?.items)) return;
+  const counts = new Map<string, number>();
+  for (const i of o.data.items as WatchItem[]) {
+    const payer = i.autopilot?.enabled === true ? i.autopilot.payerWallet : undefined;
+    if (typeof payer === 'string') counts.set(payer, (counts.get(payer) ?? 0) + 1);
+  }
+  paysFor = counts;
+  if (me) renderSession();
+}
+
+function paysForCell(account: string): string {
+  if (paysFor === undefined) return '<span class="none">—</span>';
+  const n = paysFor.get(account) ?? 0;
+  return n === 0 ? 'no contracts' : `${n} contract${n === 1 ? '' : 's'}`;
 }
 
 function renderSession(): void {
   const out = $('session');
   if (me) {
+    $('account-h').textContent = 'Account';
+    $('account-actions').innerHTML =
+      '<button id="logout-button" class="secondary" type="button">Sign out</button>';
+    $('email-section').hidden = true;
+    $('wallet-section').hidden = false;
+    setStep(3);
+    const cont = document.getElementById('continue');
+    if (cont instanceof HTMLAnchorElement) cont.href = nextPath() ?? '/dashboard/';
+    out.innerHTML = `<dl class="kv wide-kv"><div><dt>Email</dt><dd><span class="mono">${esc(me.user.email)}</span></dd></div></dl>`;
     // One Unlink per wallet. The full account rides in a data attribute because
     // `short()` is for reading, not for sending.
-    const linked = me.wallets.map(
-      (w) =>
-        `<span class="mono">${esc(short(w.account))}</span> <button class="secondary unlink-button" type="button" data-account="${esc(w.account)}">Unlink</button>`,
-    );
-    out.innerHTML = note(
-      `Signed in as <strong>${esc(me.user.email)}</strong>. ${
-        linked.length ? `Linked: ${linked.join(' ')}` : 'No wallet linked.'
-      }</p><p><button id="logout-button" class="secondary" type="button">Sign out</button>`,
-    );
+    $('wallet-list').innerHTML =
+      me.wallets.length === 0
+        ? '<p class="note">No wallet linked.</p>'
+        : `<table class="list"><thead><tr><th>Wallet</th><th>Pays for</th><th><span class="skip">Unlink</span></th></tr></thead><tbody>${me.wallets
+            .map(
+              (w) =>
+                `<tr><td class="mono">${esc(short(w.account, 4, 4))}</td><td>${paysForCell(w.account)}</td><td class="num"><button class="linkish unlink-button" type="button" data-account="${esc(w.account)}">Unlink</button></td></tr>`,
+            )
+            .join('')}</tbody></table>`;
     $('logout-button').addEventListener('click', () => void signOut());
-    for (const button of out.querySelectorAll<HTMLButtonElement>('.unlink-button')) {
+    for (const button of $('wallet-list').querySelectorAll<HTMLButtonElement>('.unlink-button')) {
       button.addEventListener('click', () => void unlink(button));
     }
     // Signed in: the code was used. Its form goes, and so does what was typed in it.
@@ -149,11 +234,24 @@ async function signOut(): Promise<void> {
   }
 }
 
-async function loadMe(): Promise<void> {
+async function loadMe(firstLoad = false): Promise<void> {
   const r = await readSession();
+  const next = nextPath();
+  if (r.kind === 'signed-in' && firstLoad && AUTH_FLOW) {
+    // Already signed in: the website's link into the dashboard goes straight
+    // there, and a bare /login/ opens the account inside the dashboard.
+    window.location.replace(next ?? '/dashboard/account/');
+    return;
+  }
+  if (r.kind === 'signed-out' && !AUTH_FLOW) {
+    // The dashboard's account page needs a session; sign-in comes back here.
+    window.location.replace('/login/?next=/dashboard/account/');
+    return;
+  }
   if (r.kind === 'signed-in') {
     me = r.me;
     renderSession();
+    void readPaysFor();
   } else if (r.kind === 'signed-out') {
     signedOut();
   } else {
@@ -175,6 +273,9 @@ async function startEmail(event: Event): Promise<void> {
     if (r.kind === 'sent') {
       pendingEmail = email;
       setCodeFormVisible($('code-form'), true);
+      setCodeFormVisible($('email-form'), false);
+      setStep(2);
+      document.querySelector<HTMLInputElement>('#codes input')?.focus();
       out.innerHTML = note(sentText(esc(email)));
     } else if (r.kind === 'rate-limited') {
       out.innerHTML = note(rateLimitText(r.retryAfterSeconds));
@@ -222,6 +323,7 @@ async function verifyEmail(event: Event): Promise<void> {
     out.innerHTML = '';
     await loadMe();
   } else if (r.kind === 'code-invalid') {
+    document.getElementById('codes')?.classList.add('bad');
     out.innerHTML = note(WRONG_CODE_TEXT);
   } else {
     out.innerHTML = undetermined('Whether you are signed in.', r.detail);
@@ -232,21 +334,21 @@ async function verifyEmail(event: Event): Promise<void> {
 function walletSentence(f: WalletFailure): string {
   switch (f.kind) {
     case 'not-installed':
-      return 'Freighter is not installed in this browser, or this page cannot see it.';
+      return 'Varial is not installed in this browser, or this page cannot see it.';
     case 'locked':
-      return 'Freighter is locked. Unlock it and try again.';
+      return 'Varial is locked. Unlock it and try again.';
     case 'not-connected':
-      return 'Freighter did not share an account with this page. It may be locked or not yet allowed; this page cannot tell which.';
+      return 'Varial did not share an account with this page. It may be locked or not yet allowed; this page cannot tell which.';
     case 'wrong-network':
-      return `Freighter is on a different network (it reports “${esc(f.reported)}”). Switch it to testnet.`;
+      return `Varial is on a different network (it reports “${esc(f.reported)}”). Switch it to testnet.`;
     case 'account-mismatch':
-      return `Freighter's active account is <span class="mono">${esc(short(f.reported))}</span>, not <span class="mono">${esc(short(f.expected))}</span>. Switch account, or connect again.`;
+      return `Varial's active account is <span class="mono">${esc(short(f.reported))}</span>, not <span class="mono">${esc(short(f.expected))}</span>. Switch account, or connect again.`;
     case 'rejected':
-      return 'You declined in Freighter. Nothing was signed.';
+      return 'You declined in Varial. Nothing was signed.';
     case 'timeout':
-      return 'Freighter did not answer in time. Nothing was signed by this page.';
+      return 'Varial did not answer in time. Nothing was signed by this page.';
     case 'unavailable':
-      return `Freighter could not be reached: ${esc(f.detail)}.`;
+      return `Varial could not be reached: ${esc(f.detail)}.`;
   }
 }
 
@@ -273,7 +375,7 @@ async function connectWallet(): Promise<void> {
 async function linkWallet(): Promise<void> {
   const out = $('wallet-result');
   if (!connected) {
-    out.innerHTML = note('Connect Freighter first.');
+    out.innerHTML = note('Connect Varial first.');
     return;
   }
   if (!me) {
@@ -329,8 +431,57 @@ async function linkWallet(): Promise<void> {
   }
 }
 
+/**
+ * The eight boxes on the sign-in screen write into the one #code field the
+ * verify call reads: type or paste, and focus moves on; Backspace moves back.
+ */
+function wireCodeBoxes(): void {
+  const group = document.getElementById('codes');
+  if (!group) return;
+  const boxes = [...group.querySelectorAll<HTMLInputElement>('input')];
+  const sync = (): void => {
+    $<HTMLInputElement>('code').value = boxes.map((b) => b.value).join('');
+    group.classList.remove('bad');
+  };
+  boxes.forEach((box, i) => {
+    box.addEventListener('input', () => {
+      box.value = box.value.replace(/\D/g, '').slice(-1);
+      if (box.value && boxes[i + 1]) boxes[i + 1]?.focus();
+      sync();
+    });
+    box.addEventListener('keydown', (e) => {
+      if (e.key === 'Backspace' && !box.value && boxes[i - 1]) boxes[i - 1]?.focus();
+    });
+    box.addEventListener('paste', (e) => {
+      const digits = (e.clipboardData?.getData('text') ?? '')
+        .replace(/\D/g, '')
+        .slice(0, boxes.length);
+      if (!digits) return;
+      e.preventDefault();
+      digits.split('').forEach((d, k) => {
+        const b = boxes[k];
+        if (b) b.value = d;
+      });
+      (boxes[digits.length] ?? boxes[boxes.length - 1])?.focus();
+      sync();
+    });
+  });
+  document.getElementById('change-email')?.addEventListener('click', () => {
+    setCodeFormVisible($('code-form'), false);
+    setCodeFormVisible($('email-form'), true);
+    $('email-result').innerHTML = '';
+    $('account-h').textContent = 'Sign in';
+    setStep(1);
+    $<HTMLInputElement>('email').focus();
+  });
+  document.getElementById('resend-code')?.addEventListener('click', () => {
+    void startEmail(new Event('submit'));
+  });
+}
+
+wireCodeBoxes();
 $('email-form').addEventListener('submit', (e) => void startEmail(e));
 $('code-form').addEventListener('submit', (e) => void verifyEmail(e));
 $('connect-button').addEventListener('click', () => void connectWallet());
 $('link-button').addEventListener('click', () => void linkWallet());
-void loadMe();
+void loadMe(true);

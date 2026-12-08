@@ -26,7 +26,7 @@ see, and — the part that matters for §6.2 — **what seeing it proves.**
 
 **1. Live pages and committed snapshots will disagree, on purpose.**
 [The overview](https://evergreen-stellar.pages.dev/dashboard/) reads the chain
-live. [Our contracts](https://evergreen-stellar.pages.dev/dashboard/contracts/)
+live. [Our contracts](https://useevergreen.dev/our-contracts/)
 grades from a snapshot committed with the build and **says which ledger it was
 read at.** Soroban TTL falls by roughly one ledger every five seconds, so the two
 figures are never identical. A page that labels its own staleness is doing the
@@ -187,7 +187,7 @@ to."* A tool that only reports its successes cannot be trusted near production.
 
 ### Step 7 · Both halves of the claim, from observations recorded at the time
 
-**Open:** [the TTL decay chart](https://evergreen-stellar.pages.dev/dashboard/decay/)
+**Open:** [the TTL decay chart](https://evergreen-stellar.pages.dev/dashboard/decay/evidence/)
 
 **You should see:** one chart with two shapes — a line declining to zero and
 stopping (**guinea-pig B**, left alone), and a line that steps back up
@@ -250,7 +250,7 @@ capture bundles rather than smoothed over.
 
 ### Step 8 · The finding the whole tool exists for
 
-**Open:** [our contracts](https://evergreen-stellar.pages.dev/dashboard/contracts/)
+**Open:** [our contracts](https://useevergreen.dev/our-contracts/)
 and read the **guinea-pig A** panel.
 
 **You should see:** A graded **healthy**, and directly beneath it *"binds: contract

@@ -12,65 +12,76 @@ import { FONT_PRELOAD, scriptTag } from './head.mjs';
  * holds a funded testnet fee key.
  */
 
-/** Route → nav. The active item is marked here, not by the client. */
+/**
+ * Route → nav. The active item is marked here, not by the client.
+ *
+ * Dashboard revamp (components.md § "Dashboard revamp: overview", Fatih
+ * 2026-11-24): the person's own pages first with no section label, then
+ * Tools, then Settings. Our own contracts, engine runs and extension history
+ * left the dashboard nav: they are public evidence, not the person's data,
+ * and their pages stay reachable from the docs and /about/.
+ *
+ * Below 960px the same sidebar is a drawer behind a Menu button (Rakha's
+ * #697, taken 2026-11-29): same groups, same labels, every item visible.
+ *
+ * Activity lists the engine's jobs. Until the API serves them its page says
+ * so in one line (components.md § "Where the data comes from today").
+ */
 export const NAV = [
   {
-    section: 'Live reads',
+    section: '',
     items: [
       { href: '/dashboard/', label: 'Overview' },
-      { href: '/dashboard/scanner/', label: 'Contract scanner' },
+      // The watchlist, renamed (plan v2 #22): /dashboard/watchlist/ 301s here.
+      { href: '/dashboard/contracts/', label: 'Contracts' },
+      { href: '/dashboard/activity/', label: 'Activity' },
+      { href: '/dashboard/allowance/', label: 'Allowance' },
+    ],
+  },
+  {
+    section: 'Tools',
+    items: [
+      { href: '/dashboard/scanner/', label: 'Scanner' },
       { href: '/dashboard/blast-radius/', label: 'Blast radius' },
       { href: '/dashboard/decay/', label: 'TTL decay' },
     ],
   },
-  /**
-   * The signed-in surface (PH2-E3-02). The link is always shown; the page
-   * itself says when this browser has no session, rather than the nav hiding
-   * it and the reader never learning the watchlist exists.
-   */
   {
-    section: 'Your account',
+    section: 'Settings',
     items: [
-      { href: '/dashboard/watchlist/', label: 'Watchlist' },
-      // After Watchlist, per the alert preferences spec (components.md §5).
       { href: '/dashboard/alerts/', label: 'Alerts' },
-      { href: '/login/', label: 'Sign in' },
-      { href: '/allowance/', label: 'Allowance' },
+      // "Account" in the static page (fatih, 2026-11-30: a signed-in visitor
+      // must never see "Sign in"). chrome.js relabels it "Sign in" only when
+      // /me answers 401. /dashboard/account/ sends a visitor without a session through
+      // /login/ first.
+      { href: '/dashboard/account/', label: 'Account' },
     ],
   },
   {
-    section: 'Our own record',
+    // fatih, 2026-11-30: Documentation moves here from Settings, and a link
+    // out to Stellar's own developer docs sits beside it.
+    section: 'Learn',
     items: [
-      { href: '/dashboard/contracts/', label: 'Our contracts' },
-      { href: '/dashboard/engine/', label: 'Engine runs' },
-      { href: '/dashboard/history/', label: 'Extension history' },
+      { href: '/docs/', label: 'Documentation' },
+      { href: 'https://developers.stellar.org/docs', label: 'Learn Stellar', external: true },
     ],
-  },
-  /**
-   * One link out, not four.
-   *
-   * This group used to list State archival, CLI reference, Evidence and About
-   * — every one of them a page that now lives in the documentation, reached
-   * from a sidebar that already has its own tree. A reader met the same
-   * material twice under two different navigations, and the dashboard's job is
-   * reading the chain rather than being a second table of contents.
-   */
-  {
-    section: 'Reference',
-    items: [{ href: '/docs/', label: 'Documentation' }],
   },
 ];
+
+const OUT =
+  '<svg class="nav-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M9 7h8v8M17 7L7 17"/></svg>';
 
 function navHtml(active) {
   return NAV.map(
     (group) => `<div class="nav-group">
-        <p class="nav-section">${group.section}</p>
+        ${group.section ? `<p class="nav-section">${group.section}</p>` : ''}
         ${group.items
-          .map(
-            (item) =>
-              `<a class="nav-item${item.href === active ? ' active' : ''}" href="${item.href}"${
-                item.href === active ? ' aria-current="page"' : ''
-              }>${item.label}</a>`,
+          .map((item) =>
+            item.external
+              ? `<a class="nav-item external" href="${item.href}" target="_blank" rel="noopener">${item.label}${OUT}<span class="visually-hidden"> (opens in a new tab)</span></a>`
+              : `<a class="nav-item${item.href === active ? ' active' : ''}" href="${item.href}"${
+                  item.href === active ? ' aria-current="page"' : ''
+                }>${item.label}</a>`,
           )
           .join('')}
       </div>`,
@@ -86,7 +97,7 @@ function statusBar(cadence) {
   return `<div class="statusbar">
       <span class="status-item"><span class="dot"></span>Soroban testnet</span>
       <span class="status-item">ledger <span class="mono" id="live-ledger" data-live-ledger>reading…</span></span>
-      <span class="status-item dim">ledger close ${cadence.value} <span class="dim">· measured, not assumed</span></span>
+      <span class="status-item dim" title="Measured: ${cadence.value}">Ledger close ≈ 5 s</span>
     </div>`;
 }
 
@@ -102,10 +113,26 @@ export function shell({
   scriptModule = false,
   path,
   cadence,
+  bare,
+  panel,
 }) {
   if (typeof path !== 'string' || !path.startsWith('/')) {
     throw new Error('shell: every page needs a canonical path');
   }
+  // `bare`: the page draws its own head (the revamp's `.ov-head`, with up to
+  // two buttons beside the heading). `panel`: the side panel's slot, beside
+  // main; the page fills it and sets `body.panel-open`.
+  const head = bare
+    ? ''
+    : `<header class="page-head">
+            <p class="eyebrow">${eyebrow}</p>
+            <h1>${heading}</h1>
+            ${lead ? `<p class="lead">${lead}</p>` : ''}
+          </header>`;
+  const main = `<main id="main" class="main${bare ? ' overview' : ''}">
+          ${head}
+          ${body}
+        </main>`;
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -115,6 +142,9 @@ export function shell({
     <meta name="description" content="${description}" />
     <link rel="canonical" href="${path}" />
     ${FONT_PRELOAD}
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400&family=Space+Mono&display=swap" />
     <link rel="stylesheet" href="/assets/styles.css" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon.ico" sizes="any" />
@@ -123,36 +153,23 @@ export function shell({
   </head>
   <body class="app">
     <a class="skip" href="#main">Skip to content</a>
+    <button type="button" class="nav-toggle" aria-controls="dashboard-nav" aria-expanded="false">Menu</button>
+    <div class="nav-backdrop" hidden></div>
     <div class="shell">
-      <aside class="sidebar">
+      <aside class="sidebar" id="dashboard-nav">
         <a class="brand" href="/">
           <span class="brand-mark" aria-hidden="true"></span>
           <span><span class="brand-name">Evergreen</span><span class="brand-sub">Soroban state</span></span>
         </a>
         <nav aria-label="Sections">${navHtml(active)}</nav>
-        <div class="sidebar-foot">
-          <p class="mono">testnet only</p>
-        </div>
       </aside>
       <div class="content">
         ${statusBar(cadence)}
-        <main id="main" class="main">
-          <header class="page-head">
-            <p class="eyebrow">${eyebrow}</p>
-            <h1>${heading}</h1>
-            ${lead ? `<p class="lead">${lead}</p>` : ''}
-          </header>
-          ${body}
-        </main>
-        <footer class="site">
-          <div class="foot-row">
-            <p>Built for Stellar, backed by Instawards.</p>
-            <p><a href="https://github.com/Fatihmaull/evergreen">github.com/Fatihmaull/evergreen</a></p>
-          </div>
-        </footer>
+        <div class="with-panel">${main}${panel ? `<aside class="panel-side" id="side-panel" aria-label="Details" hidden></aside>` : ''}</div>
       </div>
     </div>
     ${scriptTag('/assets/chrome.js')}
+    ${scriptTag('/assets/notices.js')}
     ${script ? scriptTag(script, { module: scriptModule }) : ''}
   </body>
 </html>

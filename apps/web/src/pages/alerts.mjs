@@ -1,15 +1,22 @@
 /** /dashboard/alerts/ — optional alert preferences for a signed-in account (PH2-E2-06). */
+import { skeleton } from '../skeleton.mjs';
+
 export const meta = {
   title: 'Alerts — Evergreen',
   description:
     'Turn optional testnet alert emails off or leave them on. Required alerts stay on. This page stores the choice and does not send mail.',
   active: '/dashboard/alerts/',
-  eyebrow: 'Account · Stellar testnet',
+  eyebrow: 'Settings',
   heading: 'Alerts',
-  lead: 'Optional emails can be turned off. Required ones cannot. Signing in with email cannot move XLM.',
   script: '/assets/alerts.js',
+  bare: true,
 };
 
 export function render() {
-  return `<section class="alerts" id="alerts" aria-live="polite"><p class="fine">reading…</p><noscript><p class="muted">This page needs JavaScript to ask the Evergreen API.</p></noscript></section>`;
+  return `<div class="ov-head">
+      <div>
+        <h1>Alerts</h1>
+      </div>
+    </div>
+    <div class="alerts stack" id="alerts" aria-live="polite"><p class="fine">${skeleton('rows', 'reading…')}</p><noscript><p class="muted">This page needs JavaScript to ask the Evergreen API.</p></noscript></div>`;
 }

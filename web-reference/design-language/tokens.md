@@ -10,7 +10,7 @@ Every value below is the one that ships. The authority is
 
 | Token | Value | What it is |
 |---|---|---|
-| `--surface` | `#fcf9f8` | The page. Warm off-white, not white — the warmth is doing work and a neutral grey-white breaks the whole palette |
+| `--surface` | `#f6f8f7` | The page. Cool off-white, the same ground the website uses between sections (revamp-all, 2026-11-30; was the warm `#fcf9f8`) |
 | `--paper` | `#ffffff` | A panel lifted off the page, in the dashboard only |
 | `--pine-deep` | `#022419` | The landing hero, its nav and its footer. A full field of it |
 | `--pine` | `#1a3a2e` | The dashboard sidebar, the 98% slab, the primary button |

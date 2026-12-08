@@ -11,12 +11,16 @@ import {
   autopilotOnOutcomeHtml,
   autopilotRowsHtml,
   budgetFigure,
+  budgetFloorStroops,
+  budgetLowHtml,
   budgetProblem,
   coverageSentence,
   defaultBudget,
   floorFrom,
   liveCovers,
+  parseBudgetXlm,
   parseStroops,
+  per30CoverageText,
   readBack,
   readBackHtml,
   reviewPanelHtml,
@@ -205,12 +209,16 @@ describe('read-back', () => {
 });
 
 describe('step D', () => {
-  test('per job is the pull; per 30 days is per job × extends, capped at the cap', () => {
+  test('🔴 per job is max(2 × pull, pull + 500,000), rounded up to 0.01 XLM; per 30 days follows', () => {
+    // CEF, 2 Dec: 103,849 + 25,000 fee + 100,000 margin = 228,849; + 500,000 = 728,849, up to 800,000.
     expect(defaultBudget(103_849n, 2n, 100_000n, 457_698n)).toEqual({
-      perJobMaxStroops: 228_849n,
-      per30DaysMaxStroops: 457_698n,
+      perJobMaxStroops: 800_000n,
+      per30DaysMaxStroops: 800_000n,
     });
-    expect(defaultBudget(103_849n, 2n, 100_000n, 300_000n)?.per30DaysMaxStroops).toBe(300_000n);
+    // 30 days at rent + 25%: 300,000 × 4 = 1,200,000, capped at the cap.
+    expect(defaultBudget(103_849n, 4n, 100_000n, 1_000_000n)?.per30DaysMaxStroops).toBe(1_000_000n);
+    // Capped at the cap, but never under per job (the API's rule).
+    expect(defaultBudget(103_849n, 2n, 100_000n, 200_000n)?.per30DaysMaxStroops).toBe(800_000n);
     expect(defaultBudget(103_849n, 2n, undefined, 457_698n)).toBeUndefined();
   });
 
@@ -223,8 +231,36 @@ describe('step D', () => {
     expect(autopilotRowsHtml([])).toContain(BUDGET_RULE_TEXT);
   });
 
-  test('each budget field says its stroops grouped and in XLM', () => {
-    expect(budgetFigure(8_749_852n)).toBe('8,749,852 stroops · 0.8749852 XLM');
+  test('🔴 fatih, 28 Nov: the default covers the real pull that the old one did not', () => {
+    // Simulated 274,921; the old default 399,921; the 05:00 job pulled 410,752.
+    // Since 2 Dec (CEF): 399,921 + 500,000, up to 900,000.
+    const perJob = defaultBudget(274_921n, 2n, 100_000n, 10_000_000n)!.perJobMaxStroops;
+    expect(perJob).toBe(900_000n);
+    expect(perJob).toBeGreaterThan(410_752n);
+  });
+
+  test('🔴 a per-job budget below rent + fee is a prompt with the suggested amount', () => {
+    expect(budgetFloorStroops(274_921n)).toBe(299_921n);
+    const low = budgetLowHtml(200_000n, 299_921n, 0);
+    expect(low).toContain('class="prompt"');
+    expect(low).toContain('299,921 stroops');
+    expect(low).toContain('data-auto-use-suggested="0"');
+    expect(budgetLowHtml(299_921n, 299_921n, 0)).toBe('');
+    expect(parseBudgetXlm('0.5')).toBe(5_000_000n);
+    expect(parseBudgetXlm('abc')).toBeUndefined();
+  });
+
+  test("🔴 per 30 days says how long it lasts at the row's cadence (CEF, 28 Nov)", () => {
+    // fatih: extend every 10,000 ledgers ≈ 52 extends in 30 days; 1.2M at 400k per job is 3.
+    const short = per30CoverageText(1_200_000n, 400_000n, 10_000, 20_000);
+    expect(short).toContain('3 of about 52 extends');
+    expect(short).toContain('about 1.7 days');
+    expect(per30CoverageText(30_000_000n, 500_000n, 10_000, 20_000)).toContain('Covers 30 days');
+    expect(per30CoverageText(undefined, 1n, 1, 2)).toBe('');
+  });
+
+  test('each budget field leads with XLM, stroops under it', () => {
+    expect(budgetFigure(8_749_852n)).toBe('= 8,749,852 stroops');
     expect(budgetFigure(undefined)).toBe('');
     const html = autopilotRowsHtml([
       {
@@ -234,10 +270,13 @@ describe('step D', () => {
         extendToLedgers: 120_000,
         perJobMaxStroops: 8_749_852n,
         per30DaysMaxStroops: 17_499_704n,
+        floorStroops: 1n,
       },
     ]);
-    expect(html).toContain('8,749,852 stroops · 0.8749852 XLM');
-    expect(html).toContain('17,499,704 stroops · 1.7499704 XLM');
+    expect(html).toContain('value="0.8749852"');
+    expect(html).toContain('= 17,499,704 stroops');
+    expect(html).toContain('Per-job budget, XLM');
+    expect(html).toContain('25% headroom');
     // Every cell carries its column name, for the stacked phone layout.
     expect(html.match(/<td [^>]*data-label="/g)?.length).toBe(5);
   });

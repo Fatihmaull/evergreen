@@ -25,7 +25,6 @@ const ENTRY_CAP = {
   'blast-radius.js': 20_000,
   'archival.js': 12_000,
   'chrome.js': 6_000,
-  'site.js': 8_000,
   'login.js': 50_000,
 };
 
