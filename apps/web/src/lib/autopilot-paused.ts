@@ -103,25 +103,38 @@ export const PAUSE_REASON_TEXT: Record<PauseReason, string> = {
   'balance-short': 'the paying wallet does not hold enough XLM',
 };
 
+type Link = (href: string, text: string) => string;
+const anchor: Link = (href, text) => `<a href="${esc(href)}">${text}</a>`;
+const plain: Link = (_href, text) => text;
+
 /** The one-line fix, as HTML. */
 export function pauseFixHtml(p: Paused, contractId: string, payer?: string): string {
+  return pauseFix(p, contractId, payer, anchor);
+}
+
+/** The same line with no links (the bell's notice body: its title is the link). Still escaped HTML. */
+export function pauseFixText(p: Paused, contractId: string, payer?: string): string {
+  return pauseFix(p, contractId, payer, plain);
+}
+
+function pauseFix(p: Paused, contractId: string, payer: string | undefined, link: Link): string {
   const edit = `/dashboard/allowance/?for=${encodeURIComponent(contractId)}`;
   switch (p.reason) {
     case 'budget': {
       const need = p.neededStroops;
       // Over the per-job cap, or under it: then the 30-day budget is what ran out.
       if (need !== undefined && p.perJobMaxStroops !== undefined && need <= p.perJobMaxStroops)
-        return `Raise <a href="${esc(edit)}">Per 30 days</a>. This month's budget is used up.`;
+        return `Raise ${link(edit, 'Per 30 days')}. This month's budget is used up.`;
       if (need === undefined)
-        return `Raise <a href="${esc(edit)}">Per job</a>. The refused estimate was not recorded.`;
-      return `Raise <a href="${esc(edit)}">Per job</a> to at least <span class="mono">${esc(
+        return `Raise ${link(edit, 'Per job')}. The refused estimate was not recorded.`;
+      return `Raise ${link(edit, 'Per job')} to at least <span class="mono">${esc(
         xlm(need),
       )}</span> XLM (rent ${esc(breakdown(p))} = <span class="mono">${esc(
         formatCount(need),
       )}</span> stroops). It resumes on the next tick.`;
     }
     case 'allowance-short':
-      return `<a href="${esc(edit)}">Re-approve the allowance</a>. Autopilot tries again every hour.`;
+      return `${link(edit, 'Re-approve the allowance')}. Autopilot tries again every hour.`;
     case 'balance-short':
       return `Add XLM to the paying wallet${
         payer === undefined ? '' : ` <span class="mono">${esc(short(payer, 4, 4))}</span>`

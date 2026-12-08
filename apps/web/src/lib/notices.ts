@@ -19,7 +19,7 @@ import type { ApiJob } from './activity-view';
 import {
   PAUSE_REASON_TEXT,
   autopilotPause,
-  pauseFixHtml,
+  pauseFixText,
   type PauseReason,
 } from './autopilot-paused';
 import { esc, formatCount, short } from './format';
@@ -57,11 +57,6 @@ const USER_SIDE: ReadonlySet<string> = new Set(['budget', 'allowance-short', 'ba
 
 const contractHref = (id: string): string => `/dashboard/contract/?c=${encodeURIComponent(id)}`;
 const jobHref = (id: string): string => `/dashboard/activity/?j=${encodeURIComponent(id)}`;
-/**
- * The fix line without its links. The input is our own escaped HTML, so any
- * `<` left after the tags are gone is escaped too: nothing can rebuild a tag.
- */
-const stripTags = (html: string): string => html.replace(/<[^>]*>/g, '').replace(/</g, '&lt;');
 
 /**
  * The episode the latest refusal belongs to, keyed as the refusal email is
@@ -119,9 +114,7 @@ export function noticesFrom(
         tone: 'warn',
         at: first.createdAt,
         title: `Autopilot paused: ${name(item.contractId)}`,
-        body: `${esc(capital(PAUSE_REASON_TEXT[p.reason as PauseReason]))}. ${stripTags(
-          pauseFixHtml(p, item.contractId, payer),
-        )}`,
+        body: `${esc(capital(PAUSE_REASON_TEXT[p.reason as PauseReason]))}. ${pauseFixText(p, item.contractId, payer)}`,
         href: contractHref(item.contractId),
       });
     }
