@@ -30,7 +30,7 @@
     "prepack": "pnpm build && pnpm bundle"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "17.0.1"
+    "@stellar/stellar-sdk": "17.4.0"
   },
   "publishConfig": {
     "access": "public"
