@@ -10,6 +10,7 @@ Source of truth for the triggers is [`.github/workflows/api-deploy.yml`](../../.
 | **API Worker, production** | `push` to `main` that touches `apps/api/**` or the workflow file; or `workflow_dispatch` on `main`. Runs only after the preview job succeeds (`needs: preview`) | `evergreen-api` | **required: Fatih, in the GitHub Environment `production`** |
 | **Scheduler Worker, preview and production** | **Manual only**: `workflow_dispatch` of [`scheduler-deploy.yml`](../../.github/workflows/scheduler-deploy.yml) with `target=preview` or `target=production`. It never runs on a push. The Worker's 15-minute cron lives on the **production** Worker (`apps/scheduler/wrangler.jsonc`), so a production deploy starts the cron at once. | `evergreen-scheduler-preview`, `evergreen-scheduler` | preview none; **production behind the same `production` Environment approval** |
 | **Dashboard (Pages)** | Cloudflare's Git integration, not a GitHub workflow. Push to `main` = a production deployment. A push to **any other branch** = a preview deployment | project `evergreen-stellar` | none |
+| **Development (all three)** | [`dev-deploy.yml`](../../.github/workflows/dev-deploy.yml): manual on any ref, or a PR labelled `deploy-dev` | `evergreen-api-dev`, `evergreen-scheduler-dev`, Pages `evergreen-dev` ([`environments.md`](environments.md)) | none |
 | **Pages Function proxy** | Part of the Pages build (`functions/` at the repo root) | with the dashboard | none |
 | Router Rust CI, engine cron, flake hunt | Other workflows; they test or run, they do not deploy | n/a | n/a |
 

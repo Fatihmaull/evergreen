@@ -3,15 +3,17 @@
  * production domain useevergreen.dev (Fatih, 2026-11-30).
  *
  * - `www.useevergreen.dev` and `evergreen-stellar.pages.dev` -> `https://useevergreen.dev`
- * - `preview.evergreen-stellar.pages.dev` -> `https://preview.useevergreen.dev`
+ * - `preview.useevergreen.dev` and `preview.evergreen-stellar.pages.dev` ->
+ *   `https://staging.useevergreen.dev` (preview became staging, 2026-12-08,
+ *   docs/ops/environments.md)
  *
  * Path and query are kept. Only GET and HEAD page requests redirect (301);
  * `/api/*` and other methods pass through untouched, so a request to the old
  * hostname's API still reaches the Worker. The browser origin after a page
  * load is the new host, so production does not list the old host in
- * `DASHBOARD_EXTRA_ORIGINS`. Preview still lists
- * `https://preview.evergreen-stellar.pages.dev` for a document that was
- * already open there. Other branch aliases
+ * `DASHBOARD_EXTRA_ORIGINS`. Staging still lists
+ * `https://preview.useevergreen.dev` and `https://preview.evergreen-stellar.pages.dev`
+ * for a document that was already open there. Other branch aliases
  * (`<branch>.evergreen-stellar.pages.dev`) are not redirected.
  */
 
@@ -83,7 +85,8 @@ export async function signedInRedirect(
 const REDIRECT_HOSTS: Readonly<Record<string, string>> = {
   'www.useevergreen.dev': 'useevergreen.dev',
   'evergreen-stellar.pages.dev': 'useevergreen.dev',
-  'preview.evergreen-stellar.pages.dev': 'preview.useevergreen.dev',
+  'preview.useevergreen.dev': 'staging.useevergreen.dev',
+  'preview.evergreen-stellar.pages.dev': 'staging.useevergreen.dev',
 };
 
 /**

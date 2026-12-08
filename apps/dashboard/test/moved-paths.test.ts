@@ -12,8 +12,8 @@ describe('moved dashboard paths', () => {
     expect(redirectTarget(req('https://useevergreen.dev/allowance/?for=CABC'))).toBe(
       'https://useevergreen.dev/dashboard/allowance/?for=CABC',
     );
-    expect(redirectTarget(req('https://preview.useevergreen.dev/account'))).toBe(
-      'https://preview.useevergreen.dev/dashboard/account/',
+    expect(redirectTarget(req('https://staging.useevergreen.dev/account'))).toBe(
+      'https://staging.useevergreen.dev/dashboard/account/',
     );
   });
   it('🔴 an old host and an old path redirect in one hop', () => {

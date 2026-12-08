@@ -1,0 +1,204 @@
+# Deploys one ref to DEVELOPMENT (docs/ops/environments.md, Fatih 2026-12-08):
+#   evergreen-api-dev        (apps/api, wrangler --env dev)
+#   evergreen-scheduler-dev  (apps/scheduler, wrangler --env dev, dry-run, hourly cron)
+#   Pages project evergreen-dev, served at https://dev.useevergreen.dev
+# Testnet only. Development may break; staging and production never read from it.
+#
+# Triggers:
+#   workflow_dispatch on ANY ref   deploys that ref. Last writer wins, and
+#                                  /api/v1/health on dev.useevergreen.dev says which commit runs.
+#   pull_request labelled deploy-dev  (same repo, not a draft) deploys the PR head.
+#
+# setup=true (manual run only) also, once:
+#   - creates the Pages project evergreen-dev with its API service binding, if missing;
+#   - generates the secrets nobody needs to know, if missing: SIGNIN_CODE_PEPPER and
+#     CHALLENGE_SIGNING_KEY (an unfunded key) on the API, TICK_TOKEN on the scheduler.
+#     Values are piped straight into `wrangler secret put` and never printed.
+# DATABASE_URL (both Workers) and EMAIL_API_KEY (API) are Fatih's to set by hand; until they
+# are, sign-in answers 503 and the scheduler ticks fail. See docs/ops/environments.md.
+name: Dev deploy
+
+on:
+  pull_request:
+    types: [labeled, synchronize]
+  workflow_dispatch:
+    inputs:
+      setup:
+        description: 'Also create the Pages project and generate missing secrets (first run)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: dev-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_VERSION: '4.156.0'
+  PAGES_PROJECT: evergreen-dev
+
+jobs:
+  gate:
+    name: should this run deploy to development
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.g.outputs.go }}
+      sha: ${{ steps.g.outputs.sha }}
+    steps:
+      - id: g
+        env:
+          EVENT: ${{ github.event_name }}
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'deploy-dev') }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          go=false
+          if [ "$EVENT" = workflow_dispatch ]; then
+            go=true
+          elif [ "$SAME_REPO" = true ] && [ "$DRAFT" != true ] && [ "$HAS_LABEL" = true ]; then
+            # a label other than deploy-dev being added does not redeploy
+            if [ "$ACTION" != labeled ] || [ "$LABEL" = deploy-dev ]; then go=true; fi
+          fi
+          echo "go=$go" >> "$GITHUB_OUTPUT"
+          echo "sha=$HEAD_SHA" >> "$GITHUB_OUTPUT"
+          echo "deploy to development: $go ($HEAD_SHA)"
+
+  pages-project:
+    name: create Pages project evergreen-dev if missing
+    needs: gate
+    if: needs.gate.outputs.go == 'true' && github.event_name == 'workflow_dispatch' && inputs.setup
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACCOUNT: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          api() { # method path [json]
+            if [ $# -ge 3 ]; then
+              curl -sS -X "$1" "https://api.cloudflare.com/client/v4$2" \
+                -H "Authorization: Bearer $CF_TOKEN" -H 'Content-Type: application/json' --data "$3"
+            else
+              curl -sS -X "$1" "https://api.cloudflare.com/client/v4$2" -H "Authorization: Bearer $CF_TOKEN"
+            fi
+          }
+          if api GET "/accounts/$ACCOUNT/pages/projects/$PAGES_PROJECT" | jq -e '.success == true' >/dev/null; then
+            echo "Pages project $PAGES_PROJECT exists"
+          else
+            # Same runtime settings as the production/staging project, a different API binding.
+            src="$(api GET "/accounts/$ACCOUNT/pages/projects/evergreen-stellar")"
+            date="$(printf '%s' "$src" | jq -r '.result.deployment_configs.production.compatibility_date // "2026-10-22"')"
+            flags="$(printf '%s' "$src" | jq -c '.result.deployment_configs.production.compatibility_flags // []')"
+            body="$(jq -nc --arg n "$PAGES_PROJECT" --arg d "$date" --argjson f "$flags" '
+              {name:$n, production_branch:"main",
+               deployment_configs:{
+                 production:{compatibility_date:$d, compatibility_flags:$f, services:{API:{service:"evergreen-api-dev"}}},
+                 preview:{compatibility_date:$d, compatibility_flags:$f, services:{API:{service:"evergreen-api-dev"}}}}}')"
+            res="$(api POST "/accounts/$ACCOUNT/pages/projects" "$body")"
+            printf '%s' "$res" | jq -e '.success == true' >/dev/null \
+              || { echo "::error::create failed: $(printf '%s' "$res" | jq -c '[.errors[]? | {code, message}]')"; exit 1; }
+            echo "Pages project $PAGES_PROJECT created (compatibility_date $date)"
+          fi
+
+  workers:
+    name: deploy evergreen-api-dev and evergreen-scheduler-dev
+    needs: gate
+    if: needs.gate.outputs.go == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: build workspace deps of api and scheduler
+        run: |
+          pnpm --filter "@evergreen-stellar/core..." run build
+          pnpm --filter "@evergreen/scheduler^..." run build
+      - name: wrangler deploy --env dev (api, scheduler)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOY_COMMIT: ${{ needs.gate.outputs.sha }}
+          DEPLOY_RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          for app in api scheduler; do
+            (cd "apps/$app" && npx --yes "wrangler@${WRANGLER_VERSION}" deploy --env dev \
+              --var "DEPLOY_COMMIT:${DEPLOY_COMMIT}" --tag "${DEPLOY_COMMIT:0:7}" \
+              --message "dev ${DEPLOY_COMMIT} ${DEPLOY_RUN_ID}")
+          done
+      - name: generate missing secrets (setup only, values never printed)
+        if: github.event_name == 'workflow_dispatch' && inputs.setup
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          has() { # app name
+            (cd "apps/$1" && npx --yes "wrangler@${WRANGLER_VERSION}" secret list --env dev --format json) \
+              | jq -e --arg n "$2" 'any(.[]; .name == $n)' >/dev/null
+          }
+          put() { # app name  (value on stdin)
+            (cd "apps/$1" && npx --yes "wrangler@${WRANGLER_VERSION}" secret put "$2" --env dev >/dev/null)
+            echo "$1: $2 set"
+          }
+          has api SIGNIN_CODE_PEPPER || openssl rand -hex 32 | tr -d '\n' | put api SIGNIN_CODE_PEPPER
+          has api CHALLENGE_SIGNING_KEY || (cd apps/api && node -e "process.stdout.write(require('@stellar/stellar-sdk').Keypair.random().secret())") | put api CHALLENGE_SIGNING_KEY
+          has scheduler TICK_TOKEN || openssl rand -hex 32 | tr -d '\n' | put scheduler TICK_TOKEN
+          for app in api scheduler; do
+            echo "--- $app secret names"
+            (cd "apps/$app" && npx --yes "wrangler@${WRANGLER_VERSION}" secret list --env dev --format json) | jq -r '.[].name'
+          done
+
+  pages:
+    name: deploy the dashboard to Pages evergreen-dev
+    needs: [gate, workers, pages-project]
+    if: always() && needs.gate.outputs.go == 'true' && needs.workers.result == 'success' && needs.pages-project.result != 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.sha }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: build (same command as the Pages project)
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          node apps/web/build.mjs
+      - name: wrangler pages deploy (production deployment of evergreen-dev)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          SHA: ${{ needs.gate.outputs.sha }}
+        run: |
+          npx --yes "wrangler@${WRANGLER_VERSION}" pages deploy apps/dashboard/public \
+            --project-name "$PAGES_PROJECT" --branch main \
+            --commit-hash "$SHA" --commit-message "dev ${SHA:0:7} (run ${GITHUB_RUN_ID})"
+      - name: smoke /api/v1/health through the dev Pages proxy (the commit just deployed)
+        env:
+          WANT: ${{ needs.gate.outputs.sha }}
+        run: |
+          body=$(mktemp)
+          for i in 1 2 3 4 5 6; do
+            out=$(curl -sS -o "$body" -w '%{http_code}' "https://${PAGES_PROJECT}.pages.dev/api/v1/health" || true)
+            got=$(jq -r '.commit // "absent"' "$body" 2>/dev/null || echo unreadable)
+            echo "attempt $i: $out commit=$got"
+            if [ "$out" = 200 ] && [ "$got" = "$WANT" ]; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::dev health did not report $WANT"; exit 1

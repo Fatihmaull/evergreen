@@ -48,5 +48,25 @@
         "SWEEP_BUFFER_STROOPS": "20000000",
       },
     },
+    // Development (Fatih, 2026-12-08, docs/ops/environments.md): testnet, deployed by
+    // dev-deploy.yml. Hourly cron so the Neon `dev` branch mostly sleeps; POST /tick (TICK_TOKEN)
+    // for a manual tick. No HOSTED_MODE: dry-run. The dashboard build names one engine spender
+    // (apps/web/src/lib/allowance.ts) that staging's scheduler uses, and the `dev` database is a
+    // copy of staging's, so a live dev engine would act on the same allowances. Going live here
+    // needs a per-environment spender first.
+    "dev": {
+      "name": "evergreen-scheduler-dev",
+      "workers_dev": true,
+      "triggers": { "crons": ["0 * * * *"] },
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "logs": { "invocation_logs": false },
+      },
+      "vars": {
+        "ENVIRONMENT": "development",
+        "ALLOWANCE_RETRY_MARGIN_STROOPS": "100000",
+      },
+    },
   },
 }

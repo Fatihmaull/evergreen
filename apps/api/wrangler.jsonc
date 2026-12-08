@@ -1,5 +1,10 @@
-// The API Worker (docs/API.md §1). No secrets here. Worker secrets, set with
-// `wrangler secret put <NAME> [--env preview]` per environment:
+// The API Worker (docs/API.md §1). No secrets here.
+// Three environments (docs/ops/environments.md, Fatih 2026-12-08):
+//   top level    = production  evergreen-api          useevergreen.dev
+//   env.preview  = staging     evergreen-api-preview  staging.useevergreen.dev (the Worker keeps its
+//                              old name so its secrets stay; only the hostname moved)
+//   env.dev      = development evergreen-api-dev      dev.useevergreen.dev
+// Worker secrets, set with `wrangler secret put <NAME> [--env preview|dev]` per environment:
 //   DATABASE_URL           Neon Postgres connection string
 //   SIGNIN_CODE_PEPPER     HMAC key sign-in codes are stored under
 //   EMAIL_API_KEY          Resend API key (same name as the engine's)
@@ -81,13 +86,13 @@
         // Watchlist floor (src/watchlist/mount.ts): the same as production (4329, see above), so
         // preview accepts and refuses what production will.
         "THRESHOLD_FLOOR_LEDGERS": "4329",
-        "DASHBOARD_ORIGIN": "https://preview.useevergreen.dev",
+        "DASHBOARD_ORIGIN": "https://staging.useevergreen.dev",
         // Extra exact origins the origin check accepts besides DASHBOARD_ORIGIN (comma-separated, no
-        // wildcard, no path). Preview only: the old preview hostname, for a document still open
-        // there after the move to useevergreen.dev (2026-11-30). The revamp branch previews
+        // wildcard, no path): the old staging hostnames, for a document still open there. Both
+        // 301 to staging.useevergreen.dev (functions/_middleware.ts, 2026-12-08). The revamp branch previews
         // (revamp-dashboard, webr-preview, revamp-all) were retired 2026-12-08 after #750
         // shipped them to main (Fatih: "pensiunkan yang lama").
-        "DASHBOARD_EXTRA_ORIGINS": "https://preview.evergreen-stellar.pages.dev",
+        "DASHBOARD_EXTRA_ORIGINS": "https://preview.useevergreen.dev, https://preview.evergreen-stellar.pages.dev",
         "EMAIL_FROM": "Evergreen <alerts@mail.useevergreen.dev>",
         // User alerts on preview (Fatih, 2026-12-03, DoD-2 option A: autopilot-refusal emails
         // must reach the user). A plain var, so a deploy cannot drop it. Recipients are still
@@ -100,6 +105,35 @@
         "EXTEND_NOW_PER_USER_CONTRACT_PER_DAY": "1",
         // The preview scheduler's retry margin, for the budget refusal email's "raise Per job to X"
         // line (src/alerts/refusal-alert.ts). Must match the scheduler's value.
+        "ALLOWANCE_RETRY_MARGIN_STROOPS": "100000",
+      },
+    },
+    // Development (Fatih, 2026-12-08): testnet, for experiments, may break. Deployed only by
+    // dev-deploy.yml (a manual run on any ref, or a PR labelled `deploy-dev`). Database: Neon
+    // branch `dev` (a copy of staging, reset from it at will). Secrets: docs/ops/environments.md.
+    "dev": {
+      "name": "evergreen-api-dev",
+      "workers_dev": false,
+      // No cron: development runs no alert checks, so its database sleeps between uses.
+      "triggers": { "crons": [] },
+      "observability": {
+        "enabled": true,
+        "head_sampling_rate": 1,
+        "logs": {
+          "invocation_logs": false,
+        },
+      },
+      "vars": {
+        "ENVIRONMENT": "development",
+        "HEARTBEAT_STALE_SECONDS": "900",
+        "TESTNET_RESET_LOOKBACK_TICKS": "12",
+        "THRESHOLD_FLOOR_LEDGERS": "4329",
+        "DASHBOARD_ORIGIN": "https://dev.useevergreen.dev",
+        // The Pages project's own hostname, usable before and besides the custom domain.
+        "DASHBOARD_EXTRA_ORIGINS": "https://evergreen-dev.pages.dev",
+        "EMAIL_FROM": "Evergreen <alerts@mail.useevergreen.dev>",
+        "EXTEND_NOW_ENABLED": "true",
+        "EXTEND_NOW_PER_USER_CONTRACT_PER_DAY": "1",
         "ALLOWANCE_RETRY_MARGIN_STROOPS": "100000",
       },
     },

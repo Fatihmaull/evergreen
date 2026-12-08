@@ -1,0 +1,37 @@
+# Environments
+
+**Decided by Fatih on 2026-12-08:** three environments. Development is for experiments, staging tests a release, and production serves users. Plan: [Rencana environment Evergreen](https://claude.ai/artifact/McidvWUjHQTiQWfCB4kdJC). Fase A (this page) is infra only, on testnet. Mainnet needs code work first (fase B), because the wallet challenge, the scheduler and the `watch_items` CHECK are testnet-only today.
+
+| | Development | Staging | Production |
+|---|---|---|---|
+| For | experiments, may break | testing a release, same build as production | users |
+| Dashboard | `https://dev.useevergreen.dev` (Pages project `evergreen-dev`, also `evergreen-dev.pages.dev`) | `https://staging.useevergreen.dev` (Pages `evergreen-stellar`, git branch `preview`) | `https://useevergreen.dev` (Pages `evergreen-stellar`, `main`) |
+| Old hostnames | none | `preview.useevergreen.dev` and `preview.evergreen-stellar.pages.dev` 301 here (`functions/_middleware.ts`) | `www.useevergreen.dev`, `evergreen-stellar.pages.dev` 301 here |
+| API Worker | `evergreen-api-dev` (`--env dev`) | `evergreen-api-preview` (`--env preview`) | `evergreen-api` (top level) |
+| Scheduler Worker | `evergreen-scheduler-dev`, hourly, **dry-run** | `evergreen-scheduler-preview`, every 15 min, live on testnet | `evergreen-scheduler`, every 15 min, **dry-run** |
+| `ENVIRONMENT` var | `development` | `preview` | `production` |
+| Neon branch (project `icy-sun-89705623`) | `dev` (`br-old-tooth-aotmfpgz`, child of staging, created 2026-12-08) | `staging` (`br-billowing-waterfall-aoa9ok0v`, named `preview` until 2026-12-08) | `production` (`br-proud-mountain-aon0gpyl`) |
+| Deploy | [`dev-deploy.yml`](../../.github/workflows/dev-deploy.yml): a manual run on any ref, or a PR labelled `deploy-dev` | push to `main` (API; Pages via `preview-branch-sync.yml`), scheduler by `scheduler-deploy.yml` target `preview` | push to `main` behind the `production` Environment approval |
+| Extend now | on | on | off |
+
+Staging keeps the Worker names `*-preview` and `ENVIRONMENT=preview` on purpose: a renamed Worker is a new Worker with none of the old one's secrets, including the testnet engine key.
+
+## Order a change travels
+
+Development (optional) → staging (every merge to `main`) → production (approval). A database migration goes the same way: `dev`, then `staging`, then a snapshot and `production` ([`neon-migrations.md`](neon-migrations.md)).
+
+## Development setup (once)
+
+1. Run **Dev deploy** on `main` with `setup` ticked. It creates the Pages project `evergreen-dev` with its `API` binding to `evergreen-api-dev`, deploys both Workers and the dashboard, and generates `SIGNIN_CODE_PEPPER`, `CHALLENGE_SIGNING_KEY` and `TICK_TOKEN` (values never printed).
+2. Run **Domain setup** `attach`, project `evergreen-dev`, name `dev.useevergreen.dev`, content `evergreen-dev.pages.dev`.
+3. **Fatih** sets the three values nobody else can see, from a laptop with wrangler logged in:
+   ```
+   cd apps/api       && npx wrangler secret put DATABASE_URL  --env dev   # Neon branch dev, role eg_api
+   cd apps/api       && npx wrangler secret put EMAIL_API_KEY --env dev   # a Resend API key
+   cd apps/scheduler && npx wrangler secret put DATABASE_URL  --env dev   # Neon branch dev, role eg_scheduler
+   ```
+   The connection strings are on the Neon console, branch `dev`, Connect, with the role chosen. Until these are set, sign-in on development answers 503.
+
+Development's scheduler stays dry-run. The dashboard build names one engine spender (`apps/web/src/lib/allowance.ts`), the one staging uses, and the `dev` database started as a copy of staging's, so a live development engine would act on staging's allowances. Going live there needs a per-environment spender first.
+
+Reset development's data: Neon, branch `dev`, Reset from parent. That copies staging again.

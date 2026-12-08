@@ -12,13 +12,18 @@ describe('Pages middleware host redirect', () => {
       'https://useevergreen.dev/docs/cli/',
     );
     expect(redirectTarget(req('https://preview.evergreen-stellar.pages.dev/', 'HEAD'))).toBe(
-      'https://preview.useevergreen.dev/',
+      'https://staging.useevergreen.dev/',
+    );
+    expect(redirectTarget(req('https://preview.useevergreen.dev/docs/?a=1'))).toBe(
+      'https://staging.useevergreen.dev/docs/?a=1',
     );
   });
 
   it('leaves the new domains, branch aliases, /api and non-GET requests alone', () => {
     expect(redirectTarget(req('https://useevergreen.dev/'))).toBeUndefined();
-    expect(redirectTarget(req('https://preview.useevergreen.dev/'))).toBeUndefined();
+    expect(redirectTarget(req('https://staging.useevergreen.dev/'))).toBeUndefined();
+    expect(redirectTarget(req('https://dev.useevergreen.dev/'))).toBeUndefined();
+    expect(redirectTarget(req('https://evergreen-dev.pages.dev/'))).toBeUndefined();
     expect(
       redirectTarget(req('https://revamp-dashboard.evergreen-stellar.pages.dev/')),
     ).toBeUndefined();
