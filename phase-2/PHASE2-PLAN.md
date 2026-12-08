@@ -48,6 +48,16 @@ Met when:
 
 **Window start, decided by Fatih on 2026-11-24:** the window started at **2026-11-23 13:30 UTC (20:30 WIB)**, the first real autopilot extend on preview testnet (job `15f87fd6-2860-42cd-89ae-427d2bf68962`, autopilot window 32685: one allowance pull, `extendTTL` landed, margin refunded, fee ledger balanced). It ends around **2026-12-07**, later by one day for each day excluded by a testnet reset.
 
+**Window result, read 2026-12-08 (CEF):** every clause measurable from the preview database is **met** over 2026-11-23 13:30 to 2026-12-07 13:30 UTC, with no reset days:
+- 23 of 23 counted jobs extended, none failed or refunded.
+- Zero subsidy: smallest per-job margin 14,536 stroops.
+- Float peak 506,995 stroops, against a cap of 20,000,000.
+- No missed protection.
+- Worst scheduler gap 360 ledgers, against a lowest threshold of 3,100,000.
+- 38 user-side refusals in 3 episodes, excluded per the 2026-12-02 decision. The refusal email was proven on 2026-12-03.
+
+The clauses outside the database (failure-mode alerts beyond F1/F2, restore drill, key separation, cold reader, DoD-1, P0/P1) are reported by their owners. Evidence and queries: [`docs/evidence/2026-12-07-dod2-window/`](../docs/evidence/2026-12-07-dod2-window/README.md).
+
 **Where it is measured: preview.** DoD-2's metrics are read from the preview environment (testnet, `HOSTED_MODE=live`), not production, which stays dry-run until DoD-2. From the window start, **every preview job counts**: each job that fails, is refunded, is subsidised (`fee_ledger_job_subsidy`), or leaves the float above its cap counts against the window. There is no allow-list of test or guinea-pig jobs.
 
 Measured over the window:
