@@ -57,7 +57,11 @@ const USER_SIDE: ReadonlySet<string> = new Set(['budget', 'allowance-short', 'ba
 
 const contractHref = (id: string): string => `/dashboard/contract/?c=${encodeURIComponent(id)}`;
 const jobHref = (id: string): string => `/dashboard/activity/?j=${encodeURIComponent(id)}`;
-const stripTags = (html: string): string => html.replace(/<[^>]+>/g, '');
+/**
+ * The fix line without its links. The input is our own escaped HTML, so any
+ * `<` left after the tags are gone is escaped too: nothing can rebuild a tag.
+ */
+const stripTags = (html: string): string => html.replace(/<[^>]*>/g, '').replace(/</g, '&lt;');
 
 /**
  * The episode the latest refusal belongs to, keyed as the refusal email is
