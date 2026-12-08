@@ -39,6 +39,8 @@ export default tseslint.config(
       // about code nobody wrote. Their sources under `apps/web/src/` are linted.
       // Build output, gitignored since PH2-BL-08 (Pages builds it).
       'apps/dashboard/public/**',
+      // `wrangler pages dev` writes a local worker bundle here. It is not source.
+      '.wrangler/**',
     ],
   },
   js.configs.recommended,

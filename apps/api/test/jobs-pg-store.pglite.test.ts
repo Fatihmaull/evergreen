@@ -264,24 +264,36 @@ describe('createExtendNow as eg_api (0018)', () => {
   });
 
   it('🔴 a second key inside 24 hours is refused by the limit, with when it resets', async () => {
-    const r = await store.createExtendNow(A, req({ idempotencyKey: KEY2, now: NOW + 60 }));
+    // The API clock is two days ahead of the row's created_at. The window is the
+    // database clock, so the fresh row still counts.
+    const r = await store.createExtendNow(
+      A,
+      req({
+        idempotencyKey: KEY2,
+        now: Math.floor(Date.now() / 1000) + 48 * 3600,
+      }),
+    );
     expect(r.kind).toBe('daily-limit');
     if (r.kind === 'daily-limit') {
       expect(r.used).toBe(1);
-      expect(r.resetsAt).toBeGreaterThan(NOW + 60);
+      expect(r.resetsAt).toBeGreaterThan(Math.floor(Date.now() / 1000) + 23 * 3600);
     }
   });
 
   it('🔴 a job that pulled late counts from its pull, the same window the engine uses', async () => {
-    // Created 30 h before NOW but pulled 2 h before: the engine still counts it, so the API does.
-    await pg.exec(`UPDATE jobs SET status = 'pulled', created_at = to_timestamp(${NOW - 30 * 3600}),
-      pull_tx_hash = '${'e'.repeat(64)}', pulled_at = to_timestamp(${NOW - 2 * 3600}), pull_amount = 1
+    // Created 30 h ago but pulled 2 h ago: the engine still counts it, so the API does.
+    await pg.exec(`UPDATE jobs SET status = 'pulled', created_at = now() - interval '30 hours',
+      pull_tx_hash = '${'e'.repeat(64)}', pulled_at = now() - interval '2 hours', pull_amount = 1
       WHERE user_id = '${A}' AND idempotency_key = '${KEY}'`);
     const limited = await store.createExtendNow(A, req({ idempotencyKey: KEY2 }));
     expect(limited.kind).toBe('daily-limit');
-    if (limited.kind === 'daily-limit') expect(limited.resetsAt).toBe(NOW - 2 * 3600 + 86_400);
-    // Pulled 25 h before NOW: outside the window, so a new key is accepted.
-    await pg.exec(`UPDATE jobs SET pulled_at = to_timestamp(${NOW - 25 * 3600})
+    if (limited.kind === 'daily-limit') {
+      const soon = Math.floor(Date.now() / 1000) + 22 * 3600;
+      expect(limited.resetsAt).toBeGreaterThan(soon - 120);
+      expect(limited.resetsAt).toBeLessThan(soon + 3 * 3600);
+    }
+    // Pulled 25 h ago: outside the window, so a new key is accepted.
+    await pg.exec(`UPDATE jobs SET pulled_at = now() - interval '25 hours'
       WHERE user_id = '${A}' AND idempotency_key = '${KEY}'`);
     expect((await store.createExtendNow(A, req({ idempotencyKey: KEY2 }))).kind).toBe('created');
   });

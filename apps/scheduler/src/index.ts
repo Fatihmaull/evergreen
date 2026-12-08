@@ -106,6 +106,7 @@ export function productionRuntime(env: Env): Runtime {
       return runHostedStage(input, {
         config,
         query,
+        log: (entry) => console.log(JSON.stringify(entry)),
         transaction: async (statements) => {
           await sql.transaction(statements.map((s) => sql.query(s.text, [...s.params])));
         },

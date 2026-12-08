@@ -23,11 +23,12 @@ function memoryStore(): SubmittedStore & { data: Map<SubmitStep, SubmittedTx> } 
     data,
     read: (step) => Promise.resolve(data.get(step) ?? null),
     record: (step, tx) => {
+      if (data.has(step)) return Promise.resolve(false);
       data.set(step, tx);
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
-    clear: (step) => {
-      data.delete(step);
+    clear: (step, hash) => {
+      if (data.get(step)?.hash === hash) data.delete(step);
       return Promise.resolve();
     },
   };

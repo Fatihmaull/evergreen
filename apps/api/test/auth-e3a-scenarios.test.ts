@@ -75,10 +75,13 @@ interface Opts {
 }
 
 function call(method: string, path: string, o: Opts = {}): Promise<Response> {
-  const headers = new Headers({ 'content-type': 'application/json', origin: ORIGIN });
+  const headers = new Headers({
+    'content-type': 'application/json',
+    origin: ORIGIN,
+    'cf-connecting-ip': o.ip ?? '203.0.113.4',
+  });
   if (o.cookie !== undefined) headers.set('cookie', o.cookie);
   if (o.csrf !== undefined) headers.set(CSRF_HEADER, o.csrf);
-  if (o.ip !== undefined) headers.set('cf-connecting-ip', o.ip);
   return handle(
     new Request(`${ORIGIN}${API_BASE}${path}`, {
       method,
@@ -134,11 +137,15 @@ describe('A1 · request a code', () => {
     expect(store.codes.size).toBe(0);
   });
 
-  it('a new code replaces the old one: only the latest works', async () => {
+  it('a live code is kept until it expires: a second start does not replace it', async () => {
     await start('a@example.test');
     const first = lastCode();
     clock += 1;
-    await start('a@example.test');
+    expect((await start('a@example.test')).status).toBe(202);
+    expect(mails).toHaveLength(1);
+    expect((await verify('a@example.test', first)).status).toBe(200);
+    clock += AUTH_DEFAULTS.SIGNIN_CODE_TTL;
+    expect((await start('a@example.test')).status).toBe(202);
     const second = lastCode();
     expect(second).not.toBe(first);
     expect((await verify('a@example.test', first)).status).toBe(401);
@@ -366,7 +373,7 @@ describe('A6 · rate limits on requesting a code', () => {
     expect(res.headers.get('retry-after')).toBe(
       String(AUTH_DEFAULTS.EMAIL_SENDS_PER_ADDRESS_WINDOW),
     );
-    expect(mails).toHaveLength(3);
+    expect(mails).toHaveLength(1);
 
     clock = START + 5 * MINUTE;
     const later = await start('a@example.test');
@@ -380,7 +387,7 @@ describe('A6 · rate limits on requesting a code', () => {
     expect((await start('a@example.test')).status).toBe(429); // hammering inside the window
     clock = START + 900;
     expect((await start('a@example.test')).status).toBe(202);
-    expect(mails).toHaveLength(4);
+    expect(mails).toHaveLength(2);
   });
 
   it('counts per address, case and spaces ignored, and leaves other addresses alone', async () => {
@@ -440,7 +447,11 @@ describe('A7 · wrong, expired and reused codes', () => {
     }
     expect((await verify('a@example.test', code)).status).toBe(401);
     expect(store.sessions.size).toBe(0);
+    // A start while the code is live does not replace it, so the attempt cap stays.
     clock += 1;
+    await start('a@example.test');
+    expect((await verify('a@example.test', code)).status).toBe(401);
+    clock += AUTH_DEFAULTS.SIGNIN_CODE_TTL;
     await start('a@example.test');
     expect((await verify('a@example.test', lastCode())).status).toBe(200);
   });

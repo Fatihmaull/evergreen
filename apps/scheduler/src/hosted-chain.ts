@@ -210,21 +210,23 @@ export function createHostedChain(options: HostedChainOptions): HostedChain {
         throw new ChainStepError('STEP_UNCERTAIN');
       if (response.status !== 'NOT_FOUND' && response.status !== 'FAILED')
         throw new ChainStepError('BAD_RESULT');
-      await submitted.clear(name);
+      await submitted.clear(name, prior.hash);
     }
     const tx = await build();
     tx.sign(engine);
     const hash = hex(tx.hash());
     const maxTime = Number(tx.timeBounds?.maxTime ?? '0');
     if (!Number.isSafeInteger(maxTime) || maxTime <= 0) throw new ChainStepError('BAD_RESULT');
-    await submitted.record(name, {
+    const recorded = await submitted.record(name, {
       hash,
       expiresAt: maxTime,
       ...(amountStroops === undefined ? {} : { amountStroops }),
     });
+    // Another runner recorded a hash first. Sending this envelope would be a second pull.
+    if (!recorded) throw new ChainStepError('STEP_UNCERTAIN');
     const sent = await server.sendTransaction(tx);
     if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
-      await submitted.clear(name);
+      await submitted.clear(name, hash);
       throw new ChainStepError('STEP_REJECTED');
     }
     if (sent.hash !== hash) throw new ChainStepError('BAD_RESULT');
@@ -317,7 +319,7 @@ export function createHostedChain(options: HostedChainOptions): HostedChain {
           throw new ChainStepError('STEP_UNCERTAIN');
         if (response.status !== 'NOT_FOUND' && response.status !== 'FAILED')
           throw new ChainStepError('BAD_RESULT');
-        await submitted.clear('pull');
+        await submitted.clear('pull', prior.hash);
         // Nothing moved. `amount <= 0` means "resolve only": the caller preflights
         // before building a replacement.
         if (amount <= 0n) throw new ChainStepError('STEP_FAILED');

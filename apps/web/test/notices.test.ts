@@ -145,6 +145,9 @@ describe('the bell and its panel', () => {
   });
   test('🔴 every dashboard page loads the bell after chrome.js', () => {
     const src = readFileSync(new URL('../src/chrome.mjs', import.meta.url), 'utf8');
-    expect(src).toMatch(/chrome\.js"><\/script>\s*<script src="\/assets\/notices\.js">/);
+    // Both are deferred classic scripts (head.mjs `scriptTag`), so they run in this order.
+    expect(src).toMatch(
+      /scriptTag\('\/assets\/chrome\.js'\)\}\s*\$\{scriptTag\('\/assets\/notices\.js'\)\}/,
+    );
   });
 });

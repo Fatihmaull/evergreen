@@ -1,3 +1,5 @@
+import { scriptTag } from './head.mjs';
+
 /**
  * The marketing shell: `/`, `/docs/…`, `/about/` and `/login/`.
  *
@@ -248,7 +250,12 @@ export function siteShell({
   lead,
   body,
   script,
+  scriptModule = false,
+  path,
 }) {
+  if (typeof path !== 'string' || !path.startsWith('/')) {
+    throw new Error('siteShell: every page needs a canonical path');
+  }
   const intro = heading
     ? `<section class="phero" data-tone="dark"><div class="c">${eyebrow(label)}
         <h1>${heading}</h1>
@@ -259,6 +266,7 @@ export function siteShell({
 <html lang="en">
   <head>
     ${head(title, description)}
+    <link rel="canonical" href="${path}" />
   </head>
   <body class="v2">
     <a class="skip" href="#main">Skip to content</a>
@@ -268,7 +276,7 @@ export function siteShell({
 ${body}
     </main>
     ${footer()}
-    ${SHELL_SCRIPT}${script ? `\n    <script src="${script}"></script>` : ''}
+    ${SHELL_SCRIPT}${script ? `\n    ${scriptTag(script, { module: scriptModule })}` : ''}
   </body>
 </html>
 `;
@@ -278,11 +286,11 @@ ${body}
  * The sign-in shell: the form on the left, the hero's gradient on the right.
  * No navbar — the brand goes home, and the page is a single task.
  */
-export function authShell({ title, description, body, script }) {
+export function authShell({ title, description, body, script, scriptModule = false, path }) {
   return `<!doctype html>
 <html lang="en">
   <head>
-    ${head(title, description)}
+    ${head(title, description)}${path ? `\n    <link rel="canonical" href="${path}" />` : ''}
   </head>
   <body class="v2 auth">
     <div class="split">
@@ -299,7 +307,7 @@ ${body}
         </div>
         <div class="glass"><img src="/assets/site/hero-overview.jpg" alt="" /></div>
       </aside>
-    </div>${script ? `\n    <script src="${script}"></script>` : ''}
+    </div>${script ? `\n    ${scriptTag(script, { module: scriptModule })}` : ''}
   </body>
 </html>
 `;

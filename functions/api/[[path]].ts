@@ -49,5 +49,8 @@ export function bindingMissing(): Response {
 export async function onRequest(context: ProxyContext): Promise<Response> {
   const api = context.env.API;
   if (!api) return bindingMissing();
+  // The same Request, including cf-connecting-ip when the edge set it.
+  // This file does not add the header. A service-binding hop is outside this
+  // function, so a missing header is the API's to handle, not a 403 here.
   return api.fetch(context.request);
 }

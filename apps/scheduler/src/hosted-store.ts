@@ -83,10 +83,45 @@ const JOB_COLUMNS = `id, user_id, network, contract_id, kind, payer_account, sta
   pull_tx_hash, pull_amount, pull_submitted_hash, extend_tx_hash, extend_rent_charged,
   refund_tx_hash, shortfall_stroops`;
 
+/**
+ * How long a claim holds a job, in seconds. Cron and `POST /tick` can overlap;
+ * the design's queue consumer (`max_concurrency = 1`) is not what runs. A claim
+ * is `jobs.attempts` (0 = free, 1 = held) plus `updated_at` as the lease.
+ * `attempts` was never written by the money path; it is the claim flag, not a
+ * retry count. A save refreshes `updated_at`, so work in progress keeps the
+ * lease, and a runner that stops releases it when this many seconds pass.
+ */
+export const JOB_CLAIM_LEASE_SECONDS = 600;
+
 export const OPEN_JOBS_SQL = `SELECT ${JOB_COLUMNS} FROM jobs
 WHERE network = 'testnet' AND kind IN ('autopilot', 'extend-now') AND status IN ('queued', 'pulled')
+  AND (attempts = 0 OR updated_at < now() - make_interval(secs => ${JOB_CLAIM_LEASE_SECONDS}))
 ORDER BY created_at, id
 LIMIT $1`;
+
+/**
+ * Take one open job, or take nothing. Two runners that both read the row
+ * serialize on the update: the second sees `attempts = 1` and a fresh
+ * `updated_at`, matches zero rows, and must not submit.
+ */
+export const CLAIM_JOB_SQL = `UPDATE jobs
+SET attempts = 1, updated_at = now()
+WHERE id = $1::uuid
+  AND status IN ('queued', 'pulled')
+  AND (attempts = 0 OR updated_at < now() - make_interval(secs => $2::int))
+RETURNING id::text AS id`;
+
+export async function claimJob(
+  query: Query,
+  id: string,
+  leaseSeconds = JOB_CLAIM_LEASE_SECONDS,
+): Promise<boolean> {
+  if (!Number.isSafeInteger(leaseSeconds) || leaseSeconds < 1 || leaseSeconds > 3600) {
+    throw new RangeError('invalid claim lease');
+  }
+  const rows = await query(CLAIM_JOB_SQL, [id, leaseSeconds]);
+  return rows.length === 1;
+}
 
 /**
  * Other extend-now jobs of this user on this contract that pulled in the rolling 24 hours
@@ -192,7 +227,7 @@ export function saveStatements(next: HostedJobSnapshot, rows: readonly LedgerWri
   preflight = CASE WHEN $9::jsonb IS NULL THEN preflight
                    ELSE $9::jsonb || jsonb_build_object('at', now()) END,
   refund_amount = coalesce($10::numeric, refund_amount)
-WHERE id = $1::uuid`,
+WHERE id = $1::uuid AND status IN ('queued', 'pulled')`,
     params: [
       next.id,
       next.status,
@@ -208,7 +243,8 @@ WHERE id = $1::uuid`,
   };
   const inserts = rows.map((row): Statement => ({
     text: `INSERT INTO fee_ledger (job_id, network, wallet, contract_id, kind, amount, tx_hash)
-VALUES ($1::uuid, $2, $3, $4, $5::ledger_kind, $6::numeric, $7)`,
+SELECT $1::uuid, $2, $3, $4, $5::ledger_kind, $6::numeric, $7
+WHERE EXISTS (SELECT 1 FROM jobs WHERE id = $1::uuid AND status = $8::job_status)`,
     params: [
       row.jobId,
       row.network,
@@ -217,6 +253,7 @@ VALUES ($1::uuid, $2, $3, $4, $5::ledger_kind, $6::numeric, $7)`,
       row.kind,
       row.amountStroops.toString(10),
       row.txHash,
+      next.status,
     ],
   }));
   return [update, ...inserts];
@@ -235,8 +272,13 @@ export interface SubmittedTx {
 /** Where the chain port keeps a step's submitted hash (0006 columns). */
 export interface SubmittedStore {
   read(step: SubmitStep): Promise<SubmittedTx | null>;
-  record(step: SubmitStep, tx: SubmittedTx): Promise<void>;
-  clear(step: SubmitStep): Promise<void>;
+  /**
+   * Writes the hash only while the column is still null. `false` means another
+   * runner already recorded one: the caller must not send.
+   */
+  record(step: SubmitStep, tx: SubmittedTx): Promise<boolean>;
+  /** Clears the hash only when it is still `hash`, so one runner cannot drop another's. */
+  clear(step: SubmitStep, hash: string): Promise<void>;
 }
 
 const STEP_COLUMNS: Record<SubmitStep, readonly [string, string]> = {
@@ -267,23 +309,28 @@ export function pgSubmittedStore(query: Query, jobId: string): SubmittedStore {
     },
     async record(step, tx) {
       const [hash, expires] = STEP_COLUMNS[step];
-      if (step === 'pull' && tx.amountStroops !== undefined) {
-        await query(
-          `UPDATE jobs SET ${hash} = $2, ${expires} = to_timestamp($3), pull_amount = $4::numeric, updated_at = now() WHERE id = $1::uuid`,
-          [jobId, tx.hash, tx.expiresAt, tx.amountStroops.toString(10)],
-        );
-        return;
-      }
-      await query(
-        `UPDATE jobs SET ${hash} = $2, ${expires} = to_timestamp($3), updated_at = now() WHERE id = $1::uuid`,
-        [jobId, tx.hash, tx.expiresAt],
-      );
+      const rows =
+        step === 'pull' && tx.amountStroops !== undefined
+          ? await query(
+              `UPDATE jobs SET ${hash} = $2, ${expires} = to_timestamp($3), pull_amount = $4::numeric, updated_at = now()
+WHERE id = $1::uuid AND ${hash} IS NULL AND status IN ('queued', 'pulled')
+RETURNING id`,
+              [jobId, tx.hash, tx.expiresAt, tx.amountStroops.toString(10)],
+            )
+          : await query(
+              `UPDATE jobs SET ${hash} = $2, ${expires} = to_timestamp($3), updated_at = now()
+WHERE id = $1::uuid AND ${hash} IS NULL AND status IN ('queued', 'pulled')
+RETURNING id`,
+              [jobId, tx.hash, tx.expiresAt],
+            );
+      return rows.length === 1;
     },
-    async clear(step) {
-      const [hash, expires] = STEP_COLUMNS[step];
+    async clear(step, hash) {
+      const [column, expires] = STEP_COLUMNS[step];
       await query(
-        `UPDATE jobs SET ${hash} = NULL, ${expires} = NULL, updated_at = now() WHERE id = $1::uuid`,
-        [jobId],
+        `UPDATE jobs SET ${column} = NULL, ${expires} = NULL, updated_at = now()
+WHERE id = $1::uuid AND ${column} = $2`,
+        [jobId, hash],
       );
     },
   };

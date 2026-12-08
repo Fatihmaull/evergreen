@@ -106,7 +106,11 @@ async function signIn(): Promise<{ userId: string; cookie: string; csrf: string 
 }
 
 function jsonReq(method: string, path: string, body?: unknown, cookie?: string): Request {
-  const headers = new Headers({ origin: ORIGIN, 'content-type': 'application/json' });
+  const headers = new Headers({
+    origin: ORIGIN,
+    'content-type': 'application/json',
+    'cf-connecting-ip': '203.0.113.4',
+  });
   if (cookie !== undefined) headers.set('cookie', cookie);
   return new Request(`${ORIGIN}${API_BASE}${path}`, {
     method,
