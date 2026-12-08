@@ -3,6 +3,8 @@
   "compilerOptions": {
     "target": "ES2023",
     "lib": ["ES2023"],
+    // TypeScript 6 no longer loads every @types package by default.
+    "types": ["node"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
 

@@ -30,7 +30,7 @@
     "prepack": "pnpm build && pnpm bundle"
   },
   "dependencies": {
-    "@stellar/stellar-sdk": "17.0.1"
+    "@stellar/stellar-sdk": "17.4.0"
   },
   "publishConfig": {
     "access": "public"
@@ -38,6 +38,6 @@
   "devDependencies": {
     "@evergreen-stellar/core": "workspace:*",
     "@evergreen-stellar/shared-types": "workspace:*",
-    "esbuild": "0.25.0"
+    "esbuild": "0.28.2"
   }
 }

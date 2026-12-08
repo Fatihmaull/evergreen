@@ -26,12 +26,12 @@
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.1",
-    "@stellar/stellar-sdk": "17.0.1",
+    "@stellar/stellar-sdk": "17.4.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@evergreen-stellar/core": "workspace:*",
     "@evergreen-stellar/shared-types": "workspace:*",
-    "esbuild": "0.25.0"
+    "esbuild": "0.28.2"
   }
 }
