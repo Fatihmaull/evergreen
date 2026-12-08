@@ -96,7 +96,7 @@ export function createCountdown(
 
 /** The code form's visibility: shown while a code is awaited, hidden once signed in. */
 export function setCodeFormVisible(
-  form: { hidden: boolean; style: { display: string } },
+  form: { hidden: boolean | string; style: { display: string } },
   visible: boolean,
 ): void {
   form.hidden = !visible;

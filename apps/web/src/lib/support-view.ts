@@ -18,7 +18,7 @@ export const TREASURY_UNSET_TEXT =
 export function hideUnsetTreasury(doc: {
   getElementById(
     id: string,
-  ): { hidden: boolean; textContent: string | null; remove(): void } | null;
+  ): { hidden: boolean | string; textContent: string | null; remove(): void } | null;
 }): void {
   for (const id of ['wallet-step', 'amount-step'] as const) {
     const el = doc.getElementById(id);
