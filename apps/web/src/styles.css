@@ -353,6 +353,20 @@ details[open] summary {
   border: 2px solid var(--und);
 }
 
+/* Network tag: only mainnet rows carry one (testnet is the default). */
+.net-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border: 1px solid var(--ink-3);
+  border-radius: 4px;
+  font: 500 10.5px/1.4 var(--mono);
+  color: var(--ink-2);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  vertical-align: 1px;
+}
+
 /* Verdict ----------------------------------------------------------------- */
 .verdict {
   display: grid;

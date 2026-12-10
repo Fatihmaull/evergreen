@@ -31,6 +31,15 @@ export function stateChip(r: Row): string {
   return `<span class="chip ${r.conclusion}"><span class="shape"></span>${WORD[r.conclusion]}</span>`;
 }
 
+/**
+ * A small tag for a mainnet row. Testnet is the default and gets none, so a
+ * testnet-only list looks as it did. Mainnet rows are read-only: the engine
+ * observes them, and nothing here scans, extends or pays for them.
+ */
+export function networkTag(item: Row['item']): string {
+  return item.network === 'testnet' ? '' : `<span class="net-tag">${esc(item.network)}</span>`;
+}
+
 const nameOf = (r: Row): string => r.item.label ?? short(r.item.contractId);
 
 /** Ledgers left after the read, only for a live binding with a determined state. */
@@ -310,7 +319,7 @@ export function listHtml(rows: readonly Row[], openId?: string, opts: ListOption
           : NONE;
       const id = esc(r.item.contractId);
       return `<tr data-open="${id}" tabindex="0"${r.item.contractId === openId ? ' class="open" aria-current="true"' : ''}>
-        <td><div class="name"><span>${esc(r.item.label ?? 'Unlabelled')}</span><span class="id">${esc(short(r.item.contractId, 4, 4))}</span></div></td>
+        <td><div class="name"><span>${esc(r.item.label ?? 'Unlabelled')}</span><span class="id">${esc(short(r.item.contractId, 4, 4))}${networkTag(r.item)}</span></div></td>
         <td>${stateChip(r)}</td>${opts.wide ? `\n        <td class="hide-m">${binds}</td>` : ''}
         <td class="num${left === undefined ? '' : ' mono'}">${left === undefined ? NONE : esc(formatCount(left))}</td>
         <td class="hide-m">${ends}</td>
@@ -547,7 +556,7 @@ export function panelHtml(
   const top = `<div class="panel-top"><div data-name-box>${panelNameHtml(item)}<p class="mono note addr">${esc(
     item.contractId,
   )}</p></div><button class="close" type="button" data-panel-close>Close</button></div>
-    <p class="panel-state">${stateChip(r)}<a class="pill secondary small-pill" href="${esc(
+    <p class="panel-state">${stateChip(r)}${networkTag(item)}<a class="pill secondary small-pill" href="${esc(
       contractPageHref(item.contractId),
     )}">Open page →</a></p>
     ${pausedBannerHtml(item, jobs)}`;

@@ -513,6 +513,15 @@ describe('GET /watchlist', () => {
     expect(item!.extendNow.resetsAt).toBe(new Date((START + 600) * 1000).toISOString());
   });
 
+  it('says which networks this environment accepts (watchNetworks)', async () => {
+    const nets = async () =>
+      ((await (await get('/watchlist', await signIn())).json()) as { watchNetworks: string[] })
+        .watchNetworks;
+    expect(await nets()).toEqual(['testnet']);
+    env = { ...env, WATCH_NETWORKS: 'mainnet, testnet' };
+    expect(await nets()).toEqual(['testnet', 'mainnet']);
+  });
+
   it('reads the limit from EXTEND_NOW_PER_USER_CONTRACT_PER_DAY', async () => {
     env = { ...env, EXTEND_NOW_PER_USER_CONTRACT_PER_DAY: '5' };
     const s = await signIn();

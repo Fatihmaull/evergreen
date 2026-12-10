@@ -190,7 +190,7 @@ export type RemoveOutcome =
  * an unexpected success status is `UNRECOGNISED`, not removed.
  */
 export async function removeFromWatchlist(
-  network: 'testnet',
+  network: NetworkName,
   contractId: string,
   fetchImpl?: FetchLike,
 ): Promise<RemoveOutcome> {
@@ -219,7 +219,7 @@ export type AutopilotOffOutcome =
  * Only a 2xx reads as off.
  */
 export async function turnAutopilotOff(
-  network: 'testnet',
+  network: NetworkName,
   contractId: string,
   fetchImpl?: FetchLike,
 ): Promise<AutopilotOffOutcome> {
@@ -262,7 +262,7 @@ export function labelProblem(text: string): string | undefined {
  * Only the name changes; scope and autopilot are left alone.
  */
 export async function renameWatchItem(
-  network: 'testnet',
+  network: NetworkName,
   contractId: string,
   label: string,
   fetchImpl?: FetchLike,
