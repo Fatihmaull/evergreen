@@ -80,7 +80,7 @@ describe('mainnet observations', () => {
     const s = await observeAll(db.query, testnetReader(rpc.fetch), {}, rpc.fetch, () => {});
     expect(s.written).toBe(1);
     expect(db.inserts.map((i) => i.sql)).toEqual([insertObservationSql('testnet')]);
-    expect(rpc.calls.some((c) => c.startsWith(MAINNET_RPC))).toBe(false);
+    expect(rpc.calls.some((c) => c.split(' ')[0] === MAINNET_RPC)).toBe(false);
   });
 
   it('🔴 with a proven mainnet RPC, mainnet rows are appended as mainnet', async () => {
@@ -116,7 +116,7 @@ describe('mainnet observations', () => {
     );
     expect(s.written).toBe(1);
     expect(db.inserts.map((i) => i.sql)).toEqual([insertObservationSql('testnet')]);
-    expect(rpc.calls.filter((c) => c.startsWith(MAINNET_RPC))).toEqual([
+    expect(rpc.calls.filter((c) => c.split(' ')[0] === MAINNET_RPC)).toEqual([
       `${MAINNET_RPC} getNetwork`,
     ]);
     expect(logs).toEqual([
