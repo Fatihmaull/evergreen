@@ -18,7 +18,7 @@ import { parseHostedConfig, runHostedStage } from './hosted-run.js';
 import { parseSweepConfig, runSweepTick } from './sweep.js';
 import { pgSubmittedStore, type Query } from './hosted-store.js';
 import { evaluate } from './evaluate.js';
-import { recordObservations } from './observe.js';
+import { observeAll } from './observe.js';
 import { dryRunTenantPlans } from './tenant-dry-run.js';
 import { DEFAULT_RPC_TIMEOUT_MS, TickError, runTick } from './tick.js';
 
@@ -84,11 +84,9 @@ export function productionRuntime(env: Env): Runtime {
         fetch: (url, init) => fetch(url, init),
         timeoutMs: DEFAULT_RPC_TIMEOUT_MS,
       });
-      return recordObservations(
-        async (text, params) =>
-          (await sql.query(text, [...params])) as readonly Record<string, unknown>[],
-        reader,
-      );
+      const query: Query = async (text, params) =>
+        (await sql.query(text, [...params])) as readonly Record<string, unknown>[];
+      return observeAll(query, reader, env);
     },
     // Stage 2: the money step. Dry-run unless HOSTED_MODE=live with ENGINE_SECRET (hosted-run.ts).
     hostedJobs: (input) => {
@@ -196,12 +194,15 @@ export {
 export {
   INSERT_OBSERVATION_SQL,
   WATCHED_SQL,
+  insertObservationSql,
   observationOf,
+  observeAll,
   observeWatched,
   recordObservations,
+  watchedSql,
   sliceScan,
 } from './observe.js';
-export type { Observation, ObserveSummary, ObservedHealth } from './observe.js';
+export type { Observation, ObserveSummary, ObservedHealth, ObservedNetwork } from './observe.js';
 export {
   dryRunSubmitter,
   planExtendRequests,

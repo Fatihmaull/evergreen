@@ -35,3 +35,12 @@ Development (optional) → staging (every merge to `main`) → production (appro
 Development's scheduler stays dry-run. The dashboard build names one engine spender (`apps/web/src/lib/allowance.ts`), the one staging uses, and the `dev` database started as a copy of staging's, so a live development engine would act on staging's allowances. Going live there needs a per-environment spender first.
 
 Reset development's data: Neon, branch `dev`, Reset from parent. That copies staging again.
+
+## Mainnet, step by step (fase B)
+
+| Step | What | Switch | State |
+|---|---|---|---|
+| B1 | Watch mainnet contracts, read-only: add them to the watchlist, the scheduler records their TTL | API `WATCH_NETWORKS=testnet,mainnet`, scheduler `MAINNET_RPC_URL` | built, **off in every environment** |
+| B2 | Dashboard: choose the network when adding a contract | web | not started |
+| B3 | Mainnet wallets, allowance and autopilot, per-network engine key | API, scheduler, web, migration | not started; money, Fatih decides when it turns on |
+

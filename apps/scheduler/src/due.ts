@@ -44,17 +44,45 @@ export interface FetchReaderOptions {
   readonly fetch: FetchLike;
   /** Per read. */
   readonly timeoutMs: number;
+  /** The network the RPC serves; testnet when left out. Verify it first with `rpcPassphraseIs`. */
+  readonly network?: 'testnet' | 'mainnet';
+}
+
+/**
+ * True when the RPC's `getNetwork` passphrase is exactly `passphrase`. Any failure is false: a
+ * reader is never pointed at an RPC whose network was not proven (core's rule, PH2-E1-03).
+ */
+export async function rpcPassphraseIs(
+  rpcUrl: string,
+  passphrase: string,
+  doFetch: FetchLike,
+  timeoutMs: number,
+): Promise<boolean> {
+  try {
+    const response = await doFetch(rpcUrl, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'getNetwork' }),
+      signal: AbortSignal.timeout(timeoutMs),
+      redirect: 'manual',
+    });
+    if (response.status < 200 || response.status >= 300) return false;
+    const body: unknown = await response.json();
+    return isObj(body) && isObj(body['result']) && body['result']['passphrase'] === passphrase;
+  } catch {
+    return false;
+  }
 }
 
 function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
-/** A testnet `LedgerEntryReader` over JSON-RPC. Any failure throws; core records it as `rpc-error`. */
+/** A `LedgerEntryReader` over JSON-RPC (testnet unless `network` says mainnet). Any failure throws; core records it as `rpc-error`. */
 export function createFetchReader(options: FetchReaderOptions): LedgerEntryReader {
   const doFetch = options.fetch;
   return {
-    network: 'testnet',
+    network: options.network ?? 'testnet',
     async read(keys) {
       const response = await doFetch(options.rpcUrl, {
         method: 'POST',
