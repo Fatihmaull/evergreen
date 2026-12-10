@@ -168,24 +168,62 @@ export async function recordObservations(
 }
 
 /**
- * Testnet observations, then mainnet ones when `MAINNET_RPC_URL` is set (environments fase B1,
- * 2026-12-10). Mainnet is read-only: only `observations` rows. Its RPC must prove the mainnet
- * passphrase first, or mainnet is skipped this tick and logged. The summary counts both.
+ * The mainnet RPCs to try, in order: `MAINNET_RPC_URL` (a secret, may carry a provider key) first,
+ * then the comma-separated `MAINNET_RPC_URLS` (plain vars, public keyless endpoints). Only
+ * `https:` URLs; anything else is dropped. Duplicates are dropped.
+ */
+export function mainnetRpcCandidates(env: {
+  readonly MAINNET_RPC_URL?: string | undefined;
+  readonly MAINNET_RPC_URLS?: string | undefined;
+}): readonly string[] {
+  const raw = [env.MAINNET_RPC_URL ?? '', ...(env.MAINNET_RPC_URLS ?? '').split(',')];
+  const out: string[] = [];
+  for (const r of raw) {
+    const u = r.trim();
+    if (u === '' || out.includes(u)) continue;
+    try {
+      if (new URL(u).protocol === 'https:') out.push(u);
+    } catch {
+      // not a URL: dropped
+    }
+  }
+  return out;
+}
+
+/**
+ * Testnet observations, then mainnet ones when a mainnet RPC is configured (environments fase B1,
+ * 2026-12-10). Mainnet is read-only: only `observations` rows. The first candidate whose
+ * `getNetwork` proves the mainnet passphrase is used; if none does, mainnet is skipped this tick
+ * and logged. Logs name the candidate by its position, never its URL (a URL can carry a key).
  */
 export async function observeAll(
   query: Query,
   testnetReader: LedgerEntryReader,
-  env: { readonly MAINNET_RPC_URL?: string | undefined },
+  env: {
+    readonly MAINNET_RPC_URL?: string | undefined;
+    readonly MAINNET_RPC_URLS?: string | undefined;
+  },
   doFetch: FetchLike = (url, init) => fetch(url, init),
   log: (entry: Record<string, unknown>) => void = (e) => console.log(JSON.stringify(e)),
 ): Promise<ObserveSummary> {
   const testnet = await recordObservations(query, testnetReader, 'testnet');
-  const rpcUrl = env.MAINNET_RPC_URL;
-  if (rpcUrl === undefined || rpcUrl === '') return testnet;
-  if (
-    !(await rpcPassphraseIs(rpcUrl, NETWORKS.mainnet.passphrase, doFetch, DEFAULT_RPC_TIMEOUT_MS))
-  ) {
-    log({ event: 'scheduler.observe_mainnet_skipped', reason: 'NETWORK_MISMATCH' });
+  const candidates = mainnetRpcCandidates(env);
+  if (candidates.length === 0) return testnet;
+  let rpcUrl: string | undefined;
+  let rpcIndex = -1;
+  for (const [i, url] of candidates.entries()) {
+    if (await rpcPassphraseIs(url, NETWORKS.mainnet.passphrase, doFetch, DEFAULT_RPC_TIMEOUT_MS)) {
+      rpcUrl = url;
+      rpcIndex = i;
+      break;
+    }
+  }
+  if (rpcUrl === undefined) {
+    log({
+      event: 'scheduler.observe_mainnet_skipped',
+      reason: 'NETWORK_MISMATCH',
+      candidates: candidates.length,
+    });
     return testnet;
   }
   const mainnet = await recordObservations(
@@ -198,7 +236,7 @@ export async function observeAll(
     }),
     'mainnet',
   );
-  log({ event: 'scheduler.observe_mainnet', ...mainnet });
+  log({ event: 'scheduler.observe_mainnet', rpc: rpcIndex, ...mainnet });
   return {
     contracts: testnet.contracts + mainnet.contracts,
     written: testnet.written + mainnet.written,

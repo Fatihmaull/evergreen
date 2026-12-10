@@ -87,6 +87,9 @@
         // preview accepts and refuses what production will.
         "THRESHOLD_FLOOR_LEDGERS": "4329",
         "DASHBOARD_ORIGIN": "https://staging.useevergreen.dev",
+        // Fase B1 (2026-12-10): staging may watch mainnet contracts, read-only. Autopilot and
+        // Extend now stay testnet-only whatever this says.
+        "WATCH_NETWORKS": "testnet,mainnet",
         // Extra exact origins the origin check accepts besides DASHBOARD_ORIGIN (comma-separated, no
         // wildcard, no path): the old staging hostnames, for a document still open there. Both
         // 301 to staging.useevergreen.dev (functions/_middleware.ts, 2026-12-08). The revamp branch previews
@@ -129,6 +132,7 @@
         "TESTNET_RESET_LOOKBACK_TICKS": "12",
         "THRESHOLD_FLOOR_LEDGERS": "4329",
         "DASHBOARD_ORIGIN": "https://dev.useevergreen.dev",
+        "WATCH_NETWORKS": "testnet,mainnet",
         // The Pages project's own hostname, usable before and besides the custom domain.
         "DASHBOARD_EXTRA_ORIGINS": "https://evergreen-dev.pages.dev",
         "EMAIL_FROM": "Evergreen <alerts@mail.useevergreen.dev>",

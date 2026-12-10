@@ -46,6 +46,10 @@
         // about 2026-12-07): 1 XLM account reserve + 1 XLM operating fees. SWEEP_MODE is not set,
         // so the sweep stays dry-run. Production has no buffer.
         "SWEEP_BUFFER_STROOPS": "20000000",
+        // Fase B1 (2026-12-10, docs/ops/environments.md): read-only mainnet observations through
+        // public keyless RPCs (Lightsail Quasar, then Nodies; developers.stellar.org RPC providers
+        // list). Rate-limited, no SLA: fine for reads, not for the money path.
+        "MAINNET_RPC_URLS": "https://rpc.lightsail.network/, https://stellar-soroban-public.nodies.app",
       },
     },
     // Development (Fatih, 2026-12-08, docs/ops/environments.md): testnet, deployed by
@@ -66,6 +70,7 @@
       "vars": {
         "ENVIRONMENT": "development",
         "ALLOWANCE_RETRY_MARGIN_STROOPS": "100000",
+        "MAINNET_RPC_URLS": "https://rpc.lightsail.network/, https://stellar-soroban-public.nodies.app",
       },
     },
   },

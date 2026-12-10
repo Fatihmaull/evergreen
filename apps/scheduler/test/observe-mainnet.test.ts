@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { createFetchReader } from '../src/due.js';
 import {
   INSERT_OBSERVATION_SQL,
+  mainnetRpcCandidates,
   WATCHED_SQL,
   insertObservationSql,
   observeAll,
@@ -31,14 +32,14 @@ const TESTNET_RPC = 'https://testnet.example.invalid';
 const MAINNET_RPC = 'https://mainnet.example.invalid';
 
 /** Answers getNetwork with `passphrase` and getLedgerEntries from the fixture. Records URLs. */
-function fakeRpc(passphrase: string) {
+function fakeRpc(passphrase: string, perUrl: Record<string, string> = {}) {
   const calls: string[] = [];
   const fetch: FetchLike = (url, init) => {
     const body = JSON.parse(String(init.body)) as { method: string; params?: { keys: string[] } };
     calls.push(`${url} ${body.method}`);
     const result =
       body.method === 'getNetwork'
-        ? { passphrase }
+        ? { passphrase: perUrl[url] ?? passphrase }
         : {
             latestLedger: fixture.result.latestLedger,
             entries: fixture.result.entries.filter((e) => body.params!.keys.includes(e.key)),
@@ -120,7 +121,40 @@ describe('mainnet observations', () => {
       `${MAINNET_RPC} getNetwork`,
     ]);
     expect(logs).toEqual([
-      { event: 'scheduler.observe_mainnet_skipped', reason: 'NETWORK_MISMATCH' },
+      { event: 'scheduler.observe_mainnet_skipped', reason: 'NETWORK_MISMATCH', candidates: 1 },
     ]);
+  });
+
+  it('🔴 falls back to the next candidate when the first is not mainnet', async () => {
+    const PUBLIC = 'https://public.example.invalid';
+    const db = fakeDb();
+    const rpc = fakeRpc(NETWORKS.mainnet.passphrase, {
+      [MAINNET_RPC]: NETWORKS.testnet.passphrase,
+    });
+    const logs: Record<string, unknown>[] = [];
+    const s = await observeAll(
+      db.query,
+      testnetReader(rpc.fetch),
+      { MAINNET_RPC_URL: MAINNET_RPC, MAINNET_RPC_URLS: ` ${PUBLIC} ` },
+      rpc.fetch,
+      (e) => logs.push(e),
+    );
+    expect(s.written).toBe(2);
+    expect(rpc.calls.filter((c) => c.split(' ')[0] === MAINNET_RPC)).toEqual([
+      `${MAINNET_RPC} getNetwork`,
+    ]);
+    expect(rpc.calls).toContain(`${PUBLIC} getLedgerEntries`);
+    expect(logs[0]).toMatchObject({ event: 'scheduler.observe_mainnet', rpc: 1 });
+  });
+
+  it('keeps only https candidates, secret first, without duplicates', () => {
+    expect(
+      mainnetRpcCandidates({
+        MAINNET_RPC_URL: 'https://a.example.invalid',
+        MAINNET_RPC_URLS:
+          'https://b.example.invalid, http://c.example.invalid,not a url,,https://a.example.invalid',
+      }),
+    ).toEqual(['https://a.example.invalid', 'https://b.example.invalid']);
+    expect(mainnetRpcCandidates({})).toEqual([]);
   });
 });
