@@ -56,6 +56,11 @@ export function render() {
         <input id="add-id" class="search wide mono" type="text" placeholder="Contract ID, C…" spellcheck="false" autocomplete="off" required />
         <label class="skip" for="add-label">Label</label>
         <input id="add-label" class="search" type="text" placeholder="Label (optional)" maxlength="64" autocomplete="off" />
+        <span id="add-network-box" hidden><label class="skip" for="add-network">Network</label>
+        <select id="add-network" class="search">
+          <option value="testnet" selected>Testnet</option>
+          <option value="mainnet">Mainnet (watch only)</option>
+        </select></span>
         <button type="submit" id="add-button">Add</button>
       </form>
       <div id="add-result" aria-live="polite"></div>

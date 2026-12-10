@@ -16,6 +16,7 @@ import {
   renameWatchItem,
   turnAutopilotOff,
 } from './watchlist';
+import type { NetworkName } from '../../../../packages/shared-types/src/index';
 import { autopilotOffOutcomeText, removeOutcomeText, type Row } from './watchlist-view';
 
 export interface PanelHost {
@@ -50,6 +51,14 @@ export function mountPanel(
   const asPanel = opts.asPanel ?? true;
   const panel = document.getElementById(elementId);
   if (panel === null) throw new Error(`mountPanel: the page has no #${elementId}`);
+
+  /**
+   * The row's own network, for the API path. A contract id is derived from the
+   * network's passphrase, so one id names one network; an unknown row (already
+   * gone from the list) falls back to testnet, which only reaches a 404.
+   */
+  const networkOf = (id: string): NetworkName =>
+    host.rows().find((r) => r.item.contractId === id)?.item.network ?? 'testnet';
 
   const render = (): void => {
     const open = openIdFromUrl();
@@ -97,7 +106,7 @@ export function mountPanel(
       const out = panel.querySelector<HTMLElement>('[data-panel-status]');
       remove.disabled = true;
       if (out) out.textContent = 'Asking the Evergreen API…';
-      void removeFromWatchlist('testnet', id)
+      void removeFromWatchlist(networkOf(id), id)
         .catch(() => ({ kind: 'unavailable', reason: 'network' }) as const)
         .then((o) => {
           const text = removeOutcomeText(o);
@@ -134,7 +143,7 @@ export function mountPanel(
       const out = panel.querySelector<HTMLElement>('[data-panel-status]');
       off.disabled = true;
       if (out) out.textContent = 'Asking the Evergreen API…';
-      void turnAutopilotOff('testnet', id)
+      void turnAutopilotOff(networkOf(id), id)
         .catch(() => ({ kind: 'unavailable', reason: 'network' }) as const)
         .then((o) => {
           const text = autopilotOffOutcomeText(o);
@@ -164,7 +173,7 @@ export function mountPanel(
     }
     if (save) save.disabled = true;
     if (out) out.textContent = 'Saving…';
-    void renameWatchItem('testnet', id, text)
+    void renameWatchItem(networkOf(id), id, text)
       .catch(() => ({ kind: 'unavailable', reason: 'network' }) as const)
       .then((o) => {
         const why = renameOutcomeText(o);

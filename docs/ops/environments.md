@@ -41,6 +41,6 @@ Reset development's data: Neon, branch `dev`, Reset from parent. That copies sta
 | Step | What | Switch | State |
 |---|---|---|---|
 | B1 | Watch mainnet contracts, read-only: add them to the watchlist, the scheduler records their TTL | API `WATCH_NETWORKS=testnet,mainnet`; scheduler `MAINNET_RPC_URL` (secret, keyed) and/or `MAINNET_RPC_URLS` (plain, public keyless: Lightsail Quasar, then Nodies) | **on in development and staging** (2026-12-10), off in production |
-| B2 | Dashboard: choose the network when adding a contract | web | not started |
+| B2 | Dashboard: choose the network when adding a contract | web | built 2026-12-10: Overview "Add a contract" shows a network choice only where `GET /watchlist` lists mainnet in `watchNetworks`; mainnet rows carry a MAINNET tag, are read by the scheduler only (no browser scan, autopilot, Extend now) |
 | B3 | Mainnet wallets, allowance and autopilot, per-network engine key | API, scheduler, web, migration | not started; money, Fatih decides when it turns on |
 

@@ -109,3 +109,17 @@ test('the scanner leads with the binding expiry and offers the CLI command and A
   expect(html).toContain('Copy CLI command');
   expect(html).toContain('id="watch-button"');
 });
+
+describe('mainnet rows (fase B2): a tag, and nothing that pays or scans', () => {
+  const main = rowFor(item(A, { label: 'payments-v2', network: 'mainnet' }), NOW);
+  test('a mainnet row carries a mainnet tag; a testnet row carries none', () => {
+    expect(listHtml([main])).toContain('<span class="net-tag">mainnet</span>');
+    expect(listHtml([healthy])).not.toContain('net-tag');
+    expect(panelHtml(main, 'contracts')).toContain('net-tag');
+  });
+  test('the panel of a mainnet row offers no autopilot and no Extend now', () => {
+    const html = panelHtml(main, 'contracts');
+    expect(html).not.toContain('Extend now');
+    expect(html).not.toContain('data-autopilot-off');
+  });
+});

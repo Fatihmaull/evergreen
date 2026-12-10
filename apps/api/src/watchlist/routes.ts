@@ -192,6 +192,11 @@ async function list(request: Request, deps: WatchlistDeps): Promise<Response> {
     items: items.map((r) =>
       itemJson(r, deps.extendNowLimitPerDay, now, deps.extendNowEnabled === true),
     ),
+    // The networks POST /watchlist accepts here (WATCH_NETWORKS), so the
+    // dashboard offers only those. Sorted, testnet first.
+    watchNetworks: [...(deps.watchNetworks ?? DEFAULT_WATCH_NETWORKS)].sort((a, b) =>
+      a === b ? 0 : a === 'testnet' ? -1 : b === 'testnet' ? 1 : a < b ? -1 : 1,
+    ),
   });
 }
 

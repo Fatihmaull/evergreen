@@ -7,6 +7,7 @@
  */
 import { chainTimeoutNoteHtml, scanPending, showChainNote } from '../lib/chain-timeout-view';
 import { SECONDS_PER_LEDGER } from '../../../../packages/core/src/index';
+import type { NetworkName } from '../../../../packages/shared-types/src/index';
 import { readAllowance, type ReadResult } from '../lib/allowance';
 import { apiRequest } from '../lib/api';
 import { sessionProbe, watchlistAllowed } from '../lib/session-probe';
@@ -134,9 +135,9 @@ async function load(): Promise<void> {
   const session = await sessionProbe();
   const outcome = !watchlistAllowed(session)
     ? ({ kind: 'error', status: 401, code: 'UNAUTHENTICATED' } as const)
-    : await apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(
-        () => ({ kind: 'unavailable', reason: 'network' }) as const,
-      );
+    : await apiRequest<{ items?: unknown; watchNetworks?: unknown }>('/watchlist', {
+        method: 'GET',
+      }).catch(() => ({ kind: 'unavailable', reason: 'network' }) as const);
   const status = $('ov-status');
   if (outcome.kind === 'error' && outcome.code === 'UNAUTHENTICATED') {
     status.hidden = true;
@@ -152,6 +153,9 @@ async function load(): Promise<void> {
     return;
   }
   status.hidden = true;
+  // Offer mainnet only where this environment's API says it watches it.
+  const nets = outcome.data.watchNetworks;
+  $('add-network-box').hidden = !(Array.isArray(nets) && nets.includes('mainnet'));
   items = outcome.data.items as WatchItem[];
   if (items.length === 0) {
     showEmpty();
@@ -221,6 +225,10 @@ $('add-form').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const id = $<HTMLInputElement>('add-id').value.trim();
   const label = $<HTMLInputElement>('add-label').value.trim();
+  const network: NetworkName =
+    !$('add-network-box').hidden && $<HTMLSelectElement>('add-network').value === 'mainnet'
+      ? 'mainnet'
+      : 'testnet';
   const out = $('add-result');
   if (!isValidContractId(id)) {
     out.innerHTML = `<p class="note">That is not a contract ID. A contract ID starts with C and is 56 characters.</p>`;
@@ -230,7 +238,7 @@ $('add-form').addEventListener('submit', (ev) => {
   button.disabled = true;
   out.innerHTML = '<p class="note">Asking the Evergreen API…</p>';
   void addToWatchlist({
-    network: 'testnet',
+    network,
     contractId: id,
     scope: { noDataKeys: true },
     ...(label === '' ? {} : { label }),
