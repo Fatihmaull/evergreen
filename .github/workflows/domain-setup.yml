@@ -1,8 +1,8 @@
 # Custom domain setup for the production domain useevergreen.dev (Fatih, 2026-11-30).
 # Manual only (workflow_dispatch). Uses repo secret CLOUDFLARE_API_TOKEN (Pages Edit on the
 # account; Zone Read, DNS Edit, Workers Routes Edit on useevergreen.dev) and repo variable
-# CLOUDFLARE_ACCOUNT_ID. Only the zone useevergreen.dev and the Pages project
-# evergreen-stellar are touched.
+# CLOUDFLARE_ACCOUNT_ID. Only the zone useevergreen.dev and the Pages projects
+# evergreen-stellar (production and staging) and evergreen-dev (development) are touched.
 #
 # action:
 #   status      list the Pages project's custom domains and the zone's DNS records
@@ -47,6 +47,11 @@ on:
         description: 'Git branch whose Pages preview deployments to delete (prune-branch)'
         type: string
         required: false
+      project:
+        description: 'Pages project (attach, detach, prune-branch): evergreen-dev is development'
+        type: choice
+        options: [evergreen-stellar, evergreen-dev]
+        default: evergreen-stellar
 
 concurrency:
   group: domain-setup
@@ -57,7 +62,7 @@ permissions:
 
 env:
   ZONE_NAME: useevergreen.dev
-  PAGES_PROJECT: evergreen-stellar
+  PAGES_PROJECT: ${{ inputs.project || 'evergreen-stellar' }}
 
 jobs:
   run:
@@ -98,8 +103,8 @@ jobs:
           fi
           [ -n "$CONTENT" ] || { echo "::error::content is required"; exit 1; }
           if [ "$ACTION" = attach ]; then
-            printf '%s' "$CONTENT" | grep -qxE '([a-z0-9-]+\.)?evergreen-stellar\.pages\.dev' \
-              || { echo "::error::attach content must be a evergreen-stellar.pages.dev host"; exit 1; }
+            printf '%s' "$CONTENT" | grep -qxE "([a-z0-9-]+\.)?${PAGES_PROJECT}\.pages\.dev" \
+              || { echo "::error::attach content must be a ${PAGES_PROJECT}.pages.dev host"; exit 1; }
           fi
           if [ -n "$PRIORITY" ] && ! printf '%s' "$PRIORITY" | grep -qxE '[0-9]{1,5}'; then
             echo "::error::priority must be a number"; exit 1

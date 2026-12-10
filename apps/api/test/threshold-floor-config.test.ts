@@ -19,8 +19,8 @@ const floors = [...wrangler.matchAll(/"THRESHOLD_FLOOR_LEDGERS":\s*"(\d+)"/g)].m
 );
 
 describe('the configured THRESHOLD_FLOOR_LEDGERS', () => {
-  it('is set for production and preview, and nowhere else', () => {
-    expect(floors).toHaveLength(2);
+  it('is set for production, staging (env.preview) and development, and nowhere else', () => {
+    expect(floors).toHaveLength(3);
   });
 
   it.each([0, 1])(

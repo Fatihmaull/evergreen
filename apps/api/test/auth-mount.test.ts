@@ -525,12 +525,14 @@ describe('Worker mount: each route requires only its own settings', () => {
     ]);
     const wrangler = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
     const configured = [...wrangler.matchAll(/"DASHBOARD_EXTRA_ORIGINS":\s*"([^"]+)"/g)];
-    // Production leaves the var unset. Preview keeps the previous preview
-    // hostname only; the revamp branch previews were retired 2026-12-08.
-    expect(configured).toHaveLength(1);
+    // Production leaves the var unset. Staging (env.preview) keeps its old
+    // hostnames; development lists its Pages hostname (docs/ops/environments.md).
+    expect(configured).toHaveLength(2);
     expect(parseExtraOrigins(configured[0]?.[1])).toEqual([
+      'https://preview.useevergreen.dev',
       'https://preview.evergreen-stellar.pages.dev',
     ]);
+    expect(parseExtraOrigins(configured[1]?.[1])).toEqual(['https://evergreen-dev.pages.dev']);
     for (const bad of [
       'https://*.pages.dev',
       'https://a.pages.dev/',
