@@ -195,6 +195,7 @@ export {
   INSERT_OBSERVATION_SQL,
   WATCHED_SQL,
   insertObservationSql,
+  mainnetRpcCandidates,
   observationOf,
   observeAll,
   observeWatched,
