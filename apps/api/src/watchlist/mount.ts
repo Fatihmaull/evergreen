@@ -14,7 +14,7 @@
 import { authDepsFor, type AuthFeature, type MountOptions } from '../auth/mount.js';
 import { neonSqlClient } from '../auth/pg-store.js';
 import { PgWatchlistStore } from './pg-store.js';
-import type { WatchlistDeps } from './routes.js';
+import { parseWatchNetworks, type WatchlistDeps } from './routes.js';
 import type { WatchlistStore } from './store.js';
 
 export const WATCHLIST_DEFAULTS = { EXTEND_NOW_PER_USER_CONTRACT_PER_DAY: 1 } as const;
@@ -47,8 +47,13 @@ export function watchlistDepsFor(
       : wholeNumber(limitRaw);
   const floorRaw = env['THRESHOLD_FLOOR_LEDGERS'];
   const floor = floorRaw === undefined || floorRaw === '' ? undefined : wholeNumber(floorRaw);
+  const watchNetworks = parseWatchNetworks(env['WATCH_NETWORKS']);
   // Set but malformed is a misconfigured Worker, not "unset".
-  if (limit === undefined || (floorRaw !== undefined && floorRaw !== '' && floor === undefined)) {
+  if (
+    limit === undefined ||
+    watchNetworks === undefined ||
+    (floorRaw !== undefined && floorRaw !== '' && floor === undefined)
+  ) {
     return undefined;
   }
 
@@ -62,6 +67,7 @@ export function watchlistDepsFor(
     extendNowLimitPerDay: limit,
     extendNowEnabled: env['EXTEND_NOW_ENABLED'] === 'true',
     thresholdFloorLedgers: floor,
+    watchNetworks,
     now: auth.now,
   };
 }

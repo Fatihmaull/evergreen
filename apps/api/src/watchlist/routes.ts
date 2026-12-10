@@ -34,8 +34,29 @@ export interface WatchlistDeps {
    * it is configured, and autopilot cannot be turned on without it.
    */
   readonly thresholdFloorLedgers: number | undefined;
+  /**
+   * Networks a user may add to their watchlist (`WATCH_NETWORKS`, default
+   * testnet only; docs/ops/environments.md). Watching is read-only: autopilot
+   * and Extend now stay testnet-only whatever this says.
+   */
+  readonly watchNetworks?: ReadonlySet<string>;
   /** Unix seconds. */
   readonly now: () => number;
+}
+
+/** Without `WATCH_NETWORKS`, only testnet can be added. */
+export const DEFAULT_WATCH_NETWORKS: ReadonlySet<string> = new Set(['testnet']);
+
+/**
+ * Parses `WATCH_NETWORKS`: comma-separated, each `testnet` or `mainnet`.
+ * Unset or empty is the default (testnet). Anything else is a misconfigured
+ * Worker and answers `undefined`, so the routes stay unmounted.
+ */
+export function parseWatchNetworks(raw: string | undefined): ReadonlySet<string> | undefined {
+  if (raw === undefined || raw.trim() === '') return DEFAULT_WATCH_NETWORKS;
+  const parts = raw.split(',').map((s) => s.trim());
+  if (parts.some((p) => p !== 'testnet' && p !== 'mainnet')) return undefined;
+  return new Set(parts);
 }
 
 /** The state-changing watchlist routes, listed so tests can prove each one is guarded. */
@@ -179,8 +200,12 @@ async function add(request: Request, deps: WatchlistDeps): Promise<Response> {
   if (authed instanceof Response) return authed;
   const parsed = parseNewItem(await readJson(request));
   if (!parsed.ok) return invalid(parsed);
-  if (parsed.value.network !== 'testnet') {
-    return apiError('NETWORK_NOT_WRITABLE', 'Only testnet can be written until DoD-2.', 422);
+  if (!(deps.watchNetworks ?? DEFAULT_WATCH_NETWORKS).has(parsed.value.network)) {
+    return apiError(
+      'NETWORK_NOT_WRITABLE',
+      `This environment does not watch ${parsed.value.network} contracts.`,
+      422,
+    );
   }
   const now = deps.now();
   const outcome = await deps.store.add(authed.user.id, parsed.value, now);

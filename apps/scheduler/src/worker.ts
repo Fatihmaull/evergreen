@@ -28,6 +28,8 @@ export interface Env extends HostedEnv, SweepEnv {
   DATABASE_URL?: string;
   /** Optional override; the RPC must still report the testnet passphrase. */
   SOROBAN_RPC_URL?: string;
+  /** Mainnet RPC for read-only observations (fase B1). Unset: testnet only. */
+  MAINNET_RPC_URL?: string;
   /** Secret. Turns the manual `POST /tick` on; unset, that route does not exist. */
   TICK_TOKEN?: string;
   ENVIRONMENT?: string;

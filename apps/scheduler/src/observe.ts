@@ -20,6 +20,7 @@
  */
 import {
   DEFAULT_CRITICAL_LEDGERS,
+  NETWORKS,
   assessEntryWithThresholds,
   resolveHealthThresholds,
   scanContracts,
@@ -28,7 +29,8 @@ import {
   type LedgerEntryReader,
 } from '@evergreen-stellar/core';
 import type { LedgerEntryTTL, ScanResult } from '@evergreen-stellar/shared-types';
-import { scopeRequest } from './due.js';
+import { createFetchReader, rpcPassphraseIs, scopeRequest } from './due.js';
+import { DEFAULT_RPC_TIMEOUT_MS, type FetchLike } from './tick.js';
 import { readOnlyQuery } from './evaluate.js';
 import type { Query } from './hosted-store.js';
 
@@ -57,6 +59,20 @@ export const WATCHED_SQL =
 
 export const INSERT_OBSERVATION_SQL =
   "INSERT INTO observations (network, contract_id, observed_at_ledger, observed_at, scan, health) VALUES ('testnet', $1, $2, now(), $3::jsonb, $4)";
+
+/**
+ * The networks the scheduler can observe. Mainnet is read-only here: observing writes only
+ * `observations`, never a transaction (environments fase B1, 2026-12-10).
+ */
+export type ObservedNetwork = 'testnet' | 'mainnet';
+
+/** WATCHED_SQL for `network`. The network is a closed literal, never user input. */
+export const watchedSql = (network: ObservedNetwork): string =>
+  WATCHED_SQL.replace("network = 'testnet'", `network = '${network}'`);
+
+/** INSERT_OBSERVATION_SQL for `network`. */
+export const insertObservationSql = (network: ObservedNetwork): string =>
+  INSERT_OBSERVATION_SQL.replace("VALUES ('testnet'", `VALUES ('${network}'`);
 
 /** Issue kinds that bound what a read proves without being a failed read (as in due.ts). */
 const NON_FAILURE_ISSUES = new Set(['coverage-limited', 'sharing-undetermined', 'entry-expired']);
@@ -112,8 +128,9 @@ export function observationOf(slice: ScanResult, contractId: string): Observatio
 export async function observeWatched(
   query: Query,
   reader: LedgerEntryReader,
+  network: ObservedNetwork = 'testnet',
 ): Promise<{ readonly contracts: number; readonly observations: readonly Observation[] }> {
-  const rows = await readOnlyQuery(query)(WATCHED_SQL, []);
+  const rows = await readOnlyQuery(query)(watchedSql(network), []);
   const requests: ContractScanRequest[] = [];
   const ids = new Set<string>();
   for (const row of rows) {
@@ -137,14 +154,54 @@ export async function observeWatched(
 export async function recordObservations(
   query: Query,
   reader: LedgerEntryReader,
+  network: ObservedNetwork = 'testnet',
 ): Promise<ObserveSummary> {
-  const { contracts, observations } = await observeWatched(query, reader);
+  const { contracts, observations } = await observeWatched(query, reader, network);
   for (const o of observations)
-    await query(INSERT_OBSERVATION_SQL, [
+    await query(insertObservationSql(network), [
       o.contractId,
       o.observedAtLedger,
       JSON.stringify(o.scan),
       o.health,
     ]);
   return { contracts, written: observations.length, skipped: contracts - observations.length };
+}
+
+/**
+ * Testnet observations, then mainnet ones when `MAINNET_RPC_URL` is set (environments fase B1,
+ * 2026-12-10). Mainnet is read-only: only `observations` rows. Its RPC must prove the mainnet
+ * passphrase first, or mainnet is skipped this tick and logged. The summary counts both.
+ */
+export async function observeAll(
+  query: Query,
+  testnetReader: LedgerEntryReader,
+  env: { readonly MAINNET_RPC_URL?: string | undefined },
+  doFetch: FetchLike = (url, init) => fetch(url, init),
+  log: (entry: Record<string, unknown>) => void = (e) => console.log(JSON.stringify(e)),
+): Promise<ObserveSummary> {
+  const testnet = await recordObservations(query, testnetReader, 'testnet');
+  const rpcUrl = env.MAINNET_RPC_URL;
+  if (rpcUrl === undefined || rpcUrl === '') return testnet;
+  if (
+    !(await rpcPassphraseIs(rpcUrl, NETWORKS.mainnet.passphrase, doFetch, DEFAULT_RPC_TIMEOUT_MS))
+  ) {
+    log({ event: 'scheduler.observe_mainnet_skipped', reason: 'NETWORK_MISMATCH' });
+    return testnet;
+  }
+  const mainnet = await recordObservations(
+    query,
+    createFetchReader({
+      rpcUrl,
+      fetch: doFetch,
+      timeoutMs: DEFAULT_RPC_TIMEOUT_MS,
+      network: 'mainnet',
+    }),
+    'mainnet',
+  );
+  log({ event: 'scheduler.observe_mainnet', ...mainnet });
+  return {
+    contracts: testnet.contracts + mainnet.contracts,
+    written: testnet.written + mainnet.written,
+    skipped: testnet.skipped + mainnet.skipped,
+  };
 }

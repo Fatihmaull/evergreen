@@ -379,6 +379,40 @@ describe('POST /watchlist', () => {
     expect(watch.rows).toHaveLength(0);
   });
 
+  it('adds mainnet when WATCH_NETWORKS lists it, and autopilot on it stays refused', async () => {
+    env = { ...env, WATCH_NETWORKS: 'testnet, mainnet' };
+    const s = await signIn();
+    const res = await write('POST', '/watchlist', s, {
+      network: 'mainnet',
+      contractId: C1,
+      scope: NO_KEYS,
+    });
+    expect(res.status).toBe(201);
+    expect(watch.rows).toHaveLength(1);
+    expect(watch.rows[0]!.network).toBe('mainnet');
+    const payer = linkWallet(s);
+    const on = await write('PATCH', itemPath(C1, 'mainnet'), s, { autopilot: autopilot(payer) });
+    expect(on.status).toBe(422);
+    expect((await errorOf(on)).code).toBe('NETWORK_NOT_WRITABLE');
+  });
+
+  it('WATCH_NETWORKS=mainnet alone refuses testnet', async () => {
+    env = { ...env, WATCH_NETWORKS: 'mainnet' };
+    const s = await signIn();
+    const res = await add(s, C1);
+    expect(res.status).toBe(422);
+    expect((await errorOf(res)).code).toBe('NETWORK_NOT_WRITABLE');
+  });
+
+  it('a malformed WATCH_NETWORKS leaves the routes unmounted', async () => {
+    const { parseWatchNetworks } = await import('../src/watchlist/routes.js');
+    expect([...parseWatchNetworks(undefined)!]).toEqual(['testnet']);
+    expect([...parseWatchNetworks(' ')!]).toEqual(['testnet']);
+    expect([...parseWatchNetworks('testnet,mainnet')!]).toEqual(['testnet', 'mainnet']);
+    expect(parseWatchNetworks('futurenet')).toBeUndefined();
+    expect(parseWatchNetworks('testnet,')).toBeUndefined();
+  });
+
   it.each([
     ['an unknown network', { network: 'futurenet', contractId: C1, scope: NO_KEYS }],
     ['a malformed contract id', { network: 'testnet', contractId: 'CABC', scope: NO_KEYS }],
