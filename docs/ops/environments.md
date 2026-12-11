@@ -32,9 +32,32 @@ Development (optional) → staging (every merge to `main`) → production (appro
    ```
    The connection strings are on the Neon console, branch `dev`, Connect, with the role chosen. Until these are set, sign-in on development answers 503.
 
-Development's scheduler stays dry-run. The dashboard build names one engine spender (`apps/web/src/lib/allowance.ts`), the one staging uses, and the `dev` database started as a copy of staging's, so a live development engine would act on staging's allowances. Going live there needs a per-environment spender first.
+Development's scheduler stays dry-run. It shares staging's engine spender, and the `dev` database started as a copy of staging's, so a live development engine would act on staging's allowances. Going live there needs its own key in the table below first.
 
 Reset development's data: Neon, branch `dev`, Reset from parent. That copies staging again.
+
+## Engine spender per environment
+
+The allowance screen asks the wallet to approve one engine account, and that environment's scheduler signs with the matching `ENGINE_SECRET`. Each environment has its own, so an allowance approved on one site can only be pulled by that environment's scheduler.
+
+| | Development | Staging | Production |
+|---|---|---|---|
+| Testnet spender (`TESTNET_ENGINE_SPENDERS`, `apps/web/src/lib/allowance.ts`) | staging's (scheduler dry-run) | `GBNCEF5F…J6AM` (2026-11-23) | none yet: Fatih creates it; until then the screen says autopilot is not set up |
+| How the build knows | `EVERGREEN_DEPLOY_ENV=development` (`dev-deploy.yml`) | Pages `CF_PAGES_BRANCH=preview` | Pages `CF_PAGES_BRANCH=main` |
+
+A build that names no environment (CI, local) uses staging's spender. Production's key, once Fatih creates it:
+
+```
+stellar keys generate evergreen-engine-production --network testnet --fund
+stellar keys address evergreen-engine-production          # the public key: put it in TESTNET_ENGINE_SPENDERS.production
+stellar keys show evergreen-engine-production | (cd apps/scheduler && npx wrangler secret put ENGINE_SECRET)   # top level = evergreen-scheduler
+```
+
+The secret is piped, never pasted into a chat or a shell argument.
+
+## User alert emails (Stage C)
+
+Per-user alerts (refusals, Extend now, refunds) send only when the API's `ALERTS_SEND` is exactly `send`. Recipients are then limited to the `ALERTS_ALLOWLIST` secret, unless `ALERTS_USER_RECIPIENTS` is exactly `all`, which lets every user's own alerts reach them. Operator alerts always go to the allowlist only. Production needs both `ALERTS_SEND=send` and `ALERTS_USER_RECIPIENTS=all` before Extend now turns on there (the "email on every Extend now" safeguard).
 
 ## Mainnet, step by step (fase B)
 

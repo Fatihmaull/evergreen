@@ -41,13 +41,45 @@ import { NETWORK } from './network';
  */
 export const TESTNET_ENGINE_SPENDER = 'GBNCEF5FV44CFHVFGJKRG7SK3QPJYFI34J7PPRHBCHWZYCU5VCOCJ6AM';
 
+declare const __EVERGREEN_DEPLOY_ENV__: string | undefined;
+
+/** The deployment this build is for (`build.mjs`), or `undefined` for a local or CI build. */
+export const DEPLOY_ENV: string | undefined =
+  typeof __EVERGREEN_DEPLOY_ENV__ === 'undefined' ? undefined : __EVERGREEN_DEPLOY_ENV__;
+
 /**
- * The allowance's spender for this build. Testnet only until DoD-2: any other
- * network has no published engine account, so it is unset there. This is the
- * single configuration point; nothing else in `apps/web` names a spender.
+ * Each environment's testnet engine account (docs/ops/environments.md). One
+ * spender per environment, so an allowance approved on one site can only be
+ * pulled by that environment's scheduler. Staging is the 2026-11-23 account;
+ * development shares it (its scheduler is dry-run). Production has none until
+ * Fatih publishes its own key: the screen then says autopilot is not set up.
  */
-export const ENGINE_SPENDER: string | undefined =
-  NETWORK.name === 'testnet' ? TESTNET_ENGINE_SPENDER : undefined;
+export const TESTNET_ENGINE_SPENDERS: Readonly<Record<string, string | undefined>> = {
+  staging: TESTNET_ENGINE_SPENDER,
+  development: TESTNET_ENGINE_SPENDER,
+  production: undefined,
+};
+
+/**
+ * The spender for a network and deployment. Only testnet has engine accounts.
+ * A build that names no deployment (local, CI) gets staging's, as before.
+ */
+export function engineSpenderFor(
+  network: string,
+  deployEnv: string | undefined,
+): string | undefined {
+  if (network !== 'testnet') return undefined;
+  if (deployEnv === undefined) return TESTNET_ENGINE_SPENDER;
+  return Object.hasOwn(TESTNET_ENGINE_SPENDERS, deployEnv)
+    ? TESTNET_ENGINE_SPENDERS[deployEnv]
+    : undefined;
+}
+
+/**
+ * The allowance's spender for this build. This is the single configuration
+ * point; nothing else in `apps/web` names a spender.
+ */
+export const ENGINE_SPENDER: string | undefined = engineSpenderFor(NETWORK.name, DEPLOY_ENV);
 
 /**
  * The spender a caller asked for. A caller that passes `spender` at all, even

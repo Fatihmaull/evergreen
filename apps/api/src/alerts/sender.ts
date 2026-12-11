@@ -35,6 +35,13 @@ export interface AlertTransport {
 export interface AlertEnv {
   readonly ALERTS_SEND?: string;
   readonly ALERTS_ALLOWLIST?: string;
+  /**
+   * Stage C (docs/PH2-E2-06-ALERTS-DESIGN.md §6): exactly `all` lets per-user
+   * alerts reach every user, not only `ALERTS_ALLOWLIST`. Byte for byte, like
+   * `ALERTS_SEND`; any other value keeps the allowlist. Sending still needs
+   * `ALERTS_SEND=send`. Operator alerts never read this: they go to the allowlist.
+   */
+  readonly ALERTS_USER_RECIPIENTS?: string;
 }
 
 export interface AlertRequest {
@@ -62,7 +69,10 @@ export function decideAlert(
     return { action: 'skip', reason: 'rate_limited' };
   if (alertsMode(env.ALERTS_SEND) !== 'send')
     return { action: 'dry-run', reason: 'alerts_send_off' };
-  if (!isAllowlisted(parseAllowlist(env.ALERTS_ALLOWLIST), req.recipient)) {
+  if (
+    env.ALERTS_USER_RECIPIENTS !== 'all' &&
+    !isAllowlisted(parseAllowlist(env.ALERTS_ALLOWLIST), req.recipient)
+  ) {
     return { action: 'dry-run', reason: 'not_allowlisted' };
   }
   return { action: 'send' };

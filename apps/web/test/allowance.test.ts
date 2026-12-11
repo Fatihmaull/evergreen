@@ -18,6 +18,7 @@ vi.mock('../src/lib/evergreen', () => ({
 import {
   ENGINE_SPENDER,
   TESTNET_ENGINE_SPENDER,
+  engineSpenderFor,
   allowanceValue,
   readAllowance,
   type AllowanceChain,
@@ -98,7 +99,10 @@ describe('the spender', () => {
     );
     // One address in the file, and the export is gated on the network.
     expect(src.match(/\bG[A-Z2-7]{55}\b/g)).toEqual([TESTNET_ENGINE_SPENDER]);
-    expect(src).toMatch(/NETWORK\.name === 'testnet' \? TESTNET_ENGINE_SPENDER : undefined/);
+    expect(src).toMatch(/if \(network !== 'testnet'\) return undefined;/);
+    expect(src).toMatch(
+      /ENGINE_SPENDER: string \| undefined = engineSpenderFor\(NETWORK\.name, DEPLOY_ENV\)/,
+    );
   });
 });
 
@@ -348,5 +352,21 @@ describe('the stored allowance value', () => {
 
   test('an entry with no expiry field is undetermined, never "no entry"', () => {
     expect(() => allowanceValue(entry([['amount', amount]]))).toThrow(/unexpected shape.*amount/);
+  });
+});
+
+describe('engine spender per environment (docs/ops/environments.md)', () => {
+  test('staging and development use the staging account; production has none yet', () => {
+    expect(engineSpenderFor('testnet', 'staging')).toBe(TESTNET_ENGINE_SPENDER);
+    expect(engineSpenderFor('testnet', 'development')).toBe(TESTNET_ENGINE_SPENDER);
+    expect(engineSpenderFor('testnet', 'production')).toBeUndefined();
+  });
+  test('a build naming no environment keeps the staging account', () => {
+    expect(engineSpenderFor('testnet', undefined)).toBe(TESTNET_ENGINE_SPENDER);
+  });
+  test('no other network has an engine account, and an unknown environment has none', () => {
+    expect(engineSpenderFor('mainnet', 'staging')).toBeUndefined();
+    expect(engineSpenderFor('testnet', 'toString')).toBeUndefined();
+    expect(engineSpenderFor('testnet', 'qa')).toBeUndefined();
   });
 });

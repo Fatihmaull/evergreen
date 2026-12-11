@@ -191,6 +191,7 @@ export function refusalDetail(r: Refusal, retryMarginStroops: bigint | undefined
 export interface RefusalAlertEnv {
   readonly ALERTS_SEND?: string;
   readonly ALERTS_ALLOWLIST?: string;
+  readonly ALERTS_USER_RECIPIENTS?: string;
   readonly DASHBOARD_ORIGIN?: string;
   /** The scheduler's margin, for the budget fix line. Unset: the line names no amount. */
   readonly ALLOWANCE_RETRY_MARGIN_STROOPS?: string;
@@ -236,6 +237,9 @@ export async function runRefusalAlerts(
         {
           ...(env.ALERTS_SEND === undefined ? {} : { ALERTS_SEND: env.ALERTS_SEND }),
           ...(env.ALERTS_ALLOWLIST === undefined ? {} : { ALERTS_ALLOWLIST: env.ALERTS_ALLOWLIST }),
+          ...(env.ALERTS_USER_RECIPIENTS === undefined
+            ? {}
+            : { ALERTS_USER_RECIPIENTS: env.ALERTS_USER_RECIPIENTS }),
         },
         {
           kind: refusalKind(r.reason),
