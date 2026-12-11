@@ -45,7 +45,7 @@ The allowance screen asks the wallet to approve one engine account, and that env
 | Testnet spender (`TESTNET_ENGINE_SPENDERS`, `apps/web/src/lib/allowance.ts`) | staging's (scheduler dry-run) | `GBNCEF5F…J6AM` (2026-11-23) | none yet: Fatih creates it; until then the screen says autopilot is not set up |
 | How the build knows | `EVERGREEN_DEPLOY_ENV=development` (`dev-deploy.yml`) | Pages `CF_PAGES_BRANCH=preview` | Pages `CF_PAGES_BRANCH=main` |
 
-A build that names no environment (CI, local) uses staging's spender. Production's key, once Fatih creates it:
+A build that names no environment (CI, local) uses staging's spender. Production's key is made by the **Engine key (testnet)** workflow ([`engine-key.yml`](../../.github/workflows/engine-key.yml), Fatih asked for it to be run for him on 2026-12-11): it refuses to overwrite an existing `ENGINE_SECRET`, pipes the new secret into the Worker without printing it, funds the account with friendbot and prints only the public key. By hand, the same thing is:
 
 ```
 stellar keys generate evergreen-engine-production --network testnet --fund
