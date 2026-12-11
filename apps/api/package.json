@@ -17,6 +17,6 @@
     "@stellar/stellar-sdk": "17.4.0"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.6.1"
+    "@electric-sql/pglite": "0.6.2"
   }
 }
