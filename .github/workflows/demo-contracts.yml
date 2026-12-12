@@ -1,0 +1,76 @@
+# Deploys fresh guinea-pig contracts to Stellar TESTNET for a demo or a test that starts from zero
+# (Fatih, 2026-12-11: "contract yang sepenuhnya baru dan bisa kumulai dari 0 testingnya").
+#
+# Same code and seed as scripts/deploy-guinea-pig.sh (contracts/guinea-pig): every contract gets
+# instance, persistent and temporary entries. The deployer is a throwaway key generated on the
+# runner and funded by friendbot; it holds nothing and no repository secret is used.
+#
+# Runs on a manual dispatch, or on a same-repo pull request when the label `demo-contracts` is
+# added. Testnet only: the RPC's network passphrase is checked before anything is sent.
+name: Demo contracts (testnet)
+
+on:
+  workflow_dispatch:
+    inputs:
+      count:
+        description: 'How many contracts (1-5)'
+        default: '3'
+        required: true
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: demo-contracts
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.label.name == 'demo-contracts' &&
+       github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COUNT: ${{ inputs.count || '3' }}
+      STELLAR_CLI_VERSION: '28.0.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install toolchain (pinned by rust-toolchain.toml)
+        run: rustup toolchain install
+      - name: Build the guinea-pig wasm
+        run: cargo build --locked --release --target wasm32v1-none -p guinea-pig
+      - name: Install stellar CLI
+        run: |
+          set -euo pipefail
+          url="https://github.com/stellar/stellar-cli/releases/download/v${STELLAR_CLI_VERSION}/stellar-cli-${STELLAR_CLI_VERSION}-x86_64-unknown-linux-gnu.tar.gz"
+          if curl -fsSL "$url" -o /tmp/stellar.tgz; then
+            tar -xzf /tmp/stellar.tgz -C /tmp && sudo install /tmp/stellar /usr/local/bin/stellar
+          else
+            cargo install --locked "stellar-cli@${STELLAR_CLI_VERSION}"
+          fi
+          stellar --version
+      - name: Deploy and seed (testnet only)
+        run: |
+          set -euo pipefail
+          case "$COUNT" in 1|2|3|4|5) ;; *) echo "count must be 1-5"; exit 1 ;; esac
+          id="$(stellar network info --network testnet --output json | jq -r '.id // empty')"
+          want="$(printf '%s' 'Test SDF Network ; September 2015' | sha256sum | cut -d' ' -f1)"
+          if [ "$id" != "$want" ]; then echo "::error::RPC is not Stellar testnet ($id)"; exit 1; fi
+          stellar keys generate demo-deployer --network testnet --fund
+          wasm=target/wasm32v1-none/release/guinea_pig.wasm
+          {
+            echo "### Fresh testnet contracts ($(date -u +%Y-%m-%dT%H:%MZ))"
+            echo ""
+            echo "| # | Contract ID |"
+            echo "|---|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+          for i in $(seq 1 "$COUNT"); do
+            cid="$(stellar contract deploy --wasm "$wasm" --source demo-deployer --network testnet)"
+            stellar contract invoke --id "$cid" --source demo-deployer --network testnet -- seed --value 1 >/dev/null
+            echo "contract $i: $cid"
+            echo "| $i | \`$cid\` |" >> "$GITHUB_STEP_SUMMARY"
+          done

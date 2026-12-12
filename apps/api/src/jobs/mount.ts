@@ -62,6 +62,9 @@ export function jobsDepsFor(
           ...(env['ALERTS_ALLOWLIST'] === undefined
             ? {}
             : { ALERTS_ALLOWLIST: env['ALERTS_ALLOWLIST'] }),
+          ...(env['ALERTS_USER_RECIPIENTS'] === undefined
+            ? {}
+            : { ALERTS_USER_RECIPIENTS: env['ALERTS_USER_RECIPIENTS'] }),
         },
         {
           kind: 'extend_now_requested',

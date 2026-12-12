@@ -1,0 +1,88 @@
+# Creates an environment's TESTNET engine key (docs/ops/environments.md, "Engine spender per
+# environment"). Fatih, 2026-12-11: "jalanin saja dari terminal session mu, aku izinkan".
+#
+# One manual run per environment, once:
+#   1. refuses if the scheduler Worker already has ENGINE_SECRET (never overwrites a key that may
+#      hold allowances);
+#   2. generates a keypair on the runner; the secret goes to a 0600 file, is masked, and is piped
+#      into `wrangler secret put ENGINE_SECRET`; it is never printed and the file is shredded;
+#   3. funds the account with testnet friendbot and reads it back from Horizon;
+#   4. prints the PUBLIC key, which goes into TESTNET_ENGINE_SPENDERS in apps/web/src/lib/allowance.ts.
+#
+# Testnet only. A mainnet engine key is Fatih's own step (docs/ops/mainnet-b3.md).
+# Setting the secret changes no mode: the scheduler stays dry-run until HOSTED_MODE=live.
+name: Engine key (testnet)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Whose scheduler gets the key'
+        type: choice
+        options: [production]
+        required: true
+
+concurrency:
+  group: engine-key
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_VERSION: '4.156.0'
+
+jobs:
+  key:
+    name: create the testnet engine key for ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: create, fund and install the key (secret never printed)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET: ${{ inputs.environment }}
+        run: |
+          set -euo pipefail
+          case "$TARGET" in
+            production) ENV_FLAG=() ;;  # top level of apps/scheduler/wrangler.jsonc = evergreen-scheduler
+            *) echo "unknown environment $TARGET"; exit 1 ;;
+          esac
+          cd apps/scheduler
+          if npx --yes "wrangler@${WRANGLER_VERSION}" secret list "${ENV_FLAG[@]}" --format json \
+              | jq -e 'any(.[]; .name == "ENGINE_SECRET")' >/dev/null; then
+            echo "::error::$TARGET scheduler already has ENGINE_SECRET. Not overwritten."
+            exit 1
+          fi
+          umask 077
+          KEYFILE="$(mktemp)"
+          trap 'shred -u "$KEYFILE" 2>/dev/null || rm -f "$KEYFILE"' EXIT
+          PUB="$(node -e "
+            const { Keypair } = require('@stellar/stellar-sdk');
+            const k = Keypair.random();
+            require('fs').writeFileSync(process.argv[1], k.secret());
+            process.stdout.write(k.publicKey());
+          " "$KEYFILE")"
+          echo "::add-mask::$(cat "$KEYFILE")"
+          curl -fsS --max-time 60 "https://friendbot.stellar.org/?addr=${PUB}" >/dev/null
+          BAL="$(curl -fsS --max-time 30 "https://horizon-testnet.stellar.org/accounts/${PUB}" \
+            | jq -r '.balances[] | select(.asset_type == "native") | .balance')"
+          tr -d '\n' < "$KEYFILE" | npx --yes "wrangler@${WRANGLER_VERSION}" secret put ENGINE_SECRET "${ENV_FLAG[@]}" >/dev/null
+          npx --yes "wrangler@${WRANGLER_VERSION}" secret list "${ENV_FLAG[@]}" --format json \
+            | jq -e 'any(.[]; .name == "ENGINE_SECRET")' >/dev/null
+          {
+            echo "### Testnet engine key for $TARGET"
+            echo ""
+            echo "- Public key (ENGINE_SPENDER): \`$PUB\`"
+            echo "- Funded on testnet: $BAL XLM"
+            echo "- ENGINE_SECRET installed on the $TARGET scheduler; the secret was never printed."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "public key: $PUB"
+          echo "testnet balance: $BAL XLM"

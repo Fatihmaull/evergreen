@@ -110,7 +110,31 @@ function readTestnetNetwork() {
 const TESTNET = readTestnetNetwork();
 
 const WEB_RPC_URL = process.env.EVERGREEN_WEB_RPC_URL;
+
+/**
+ * Which deployment this build is for (docs/ops/environments.md), so the
+ * allowance screen names that environment's engine spender
+ * (`apps/web/src/lib/allowance.ts`). `EVERGREEN_DEPLOY_ENV` wins (dev-deploy.yml
+ * sets `development`); else Cloudflare Pages' own `CF_PAGES_BRANCH`: `main` is
+ * production, `preview` is staging. Anything else (CI, a local build) is unset.
+ */
+const DEPLOY_ENVS = ['production', 'staging', 'development'];
+const DEPLOY_ENV =
+  process.env.EVERGREEN_DEPLOY_ENV ||
+  (process.env.CF_PAGES_BRANCH === 'main'
+    ? 'production'
+    : process.env.CF_PAGES_BRANCH === 'preview'
+      ? 'staging'
+      : undefined);
+if (DEPLOY_ENV !== undefined && !DEPLOY_ENVS.includes(DEPLOY_ENV)) {
+  throw new Error(
+    `EVERGREEN_DEPLOY_ENV is "${DEPLOY_ENV}". Use one of ${DEPLOY_ENVS.join(', ')}, or leave it unset.`,
+  );
+}
+console.log(`deploy environment: ${DEPLOY_ENV ?? 'unset (local or CI build)'}`);
+
 const NETWORK_DEFINE = {
+  __EVERGREEN_DEPLOY_ENV__: DEPLOY_ENV ? JSON.stringify(DEPLOY_ENV) : 'undefined',
   __EVERGREEN_NETWORK__: JSON.stringify(NETWORK_NAME),
   __EVERGREEN_WEB_RPC_URL__: WEB_RPC_URL ? JSON.stringify(WEB_RPC_URL) : 'undefined',
   // For the shell only, so it carries no core. Same resolution rule as

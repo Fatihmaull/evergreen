@@ -92,6 +92,32 @@ describe('ALERTS_ALLOWLIST (tests 2c, 8)', () => {
   );
 });
 
+describe('ALERTS_USER_RECIPIENTS (Stage C)', () => {
+  it('exactly "all" reaches a recipient outside the allowlist', async () => {
+    const t = fakeTransport();
+    const out = await sendAlert({ ALERTS_SEND: 'send', ALERTS_USER_RECIPIENTS: 'all' }, req(), t);
+    expect(out.action).toBe('sent');
+    expect(t.calls).toHaveLength(1);
+  });
+
+  it.each([['ALL'], [' all'], ['all '], ['allowlist'], ['']])(
+    '%j keeps the allowlist',
+    async (v) => {
+      const t = fakeTransport();
+      const out = await sendAlert({ ALERTS_SEND: 'send', ALERTS_USER_RECIPIENTS: v }, req(), t);
+      expect(out).toEqual({ action: 'dry-run', reason: 'not_allowlisted' });
+      expect(t.calls).toHaveLength(0);
+    },
+  );
+
+  it('"all" without ALERTS_SEND=send still sends nothing', async () => {
+    const t = fakeTransport();
+    const out = await sendAlert({ ALERTS_USER_RECIPIENTS: 'all' }, req(), t);
+    expect(out).toEqual({ action: 'dry-run', reason: 'alerts_send_off' });
+    expect(t.calls).toHaveLength(0);
+  });
+});
+
 describe('classification (§3, §6)', () => {
   const required: AlertKind[] = [
     'preflight_failed',

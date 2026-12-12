@@ -176,6 +176,8 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - name: build (same command as the Pages project)
+        env:
+          EVERGREEN_DEPLOY_ENV: development
         run: |
           pnpm install --frozen-lockfile
           pnpm build
