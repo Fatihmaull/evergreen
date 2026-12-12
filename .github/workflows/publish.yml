@@ -1,0 +1,122 @@
+name: Publish CLI to npm
+
+# Issue #741. Publishes @evergreen-stellar/cli with npm Trusted Publishing
+# (OIDC): no NPM_TOKEN / NODE_AUTH_TOKEN anywhere, and provenance is attached
+# automatically because both the repo and the package are public.
+#
+# npm's Trusted Publisher config matches this FILENAME (`publish.yml`, case
+# sensitive) and the job's environment (none). Renaming the file, or adding an
+# `environment:` to the job, breaks publishing until the npm config is deleted
+# and recreated to match.
+#
+# Trigger: pushing a `cli-v<version>` tag, the shape every release so far has
+# used (cli-v0.1.0 … cli-v0.2.1). The tag must name the version already on main
+# in packages/cli/package.json, and must point at a commit on main.
+#
+# Exactly one package publishes (docs/CONVENTIONS.md § publish exactly one
+# package): never `pnpm publish -r`.
+
+on:
+  push:
+    tags:
+      - 'cli-v*'
+
+# Never cancel a publish half-way. A second tag waits for the first.
+concurrency:
+  group: publish-cli
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: publish @evergreen-stellar/cli
+    # GitHub-hosted only: Trusted Publishing does not accept self-hosted runners.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      # The OIDC token npm exchanges for a short-lived publish credential.
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history, so the next step can prove the tag is on main.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the tag is on main and matches the CLI version
+        shell: bash
+        run: |
+          version="$(node -p "require('./packages/cli/package.json').version")"
+          if [ "${GITHUB_REF_NAME}" != "cli-v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match packages/cli/package.json (${version}). Expected cli-v${version}."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+            echo "::error::Tag ${GITHUB_REF_NAME} points at ${GITHUB_SHA}, which is not on main. Publish only from a merge commit on main."
+            exit 1
+          fi
+          echo "Publishing @evergreen-stellar/cli@${version} from ${GITHUB_SHA}"
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          # No dependency cache in a release job: build from a clean store.
+          package-manager-cache: false
+          # No `registry-url` on purpose. It writes an .npmrc that expects
+          # NODE_AUTH_TOKEN, and this workflow must authenticate by OIDC only.
+
+      - name: Check npm can use Trusted Publishing (11.5.1 or newer)
+        run: |
+          node -e '
+            const [a, b, c] = process.argv[1].split(".").map(Number);
+            const ok = a > 11 || (a === 11 && (b > 5 || (b === 5 && c >= 1)));
+            if (!ok) { console.error(`::error::npm ${process.argv[1]} is too old for Trusted Publishing; need 11.5.1+`); process.exit(1); }
+            console.log(`npm ${process.argv[1]} ok`);
+          ' "$(npm --version)"
+
+      - run: pnpm install --frozen-lockfile
+
+      # The same gates a stranger's install depends on: workspace packages stay
+      # bundled and private, and the built binary runs (artifact.test.ts).
+      - run: pnpm build
+      - run: pnpm check:publish
+      - run: pnpm exec vitest run packages/cli --coverage.enabled=false
+
+      # `pnpm pack` runs the CLI's prepack (build + bundle) and rewrites the
+      # `workspace:*` devDependencies, as the manual 0.1.x/0.2.x `pnpm publish`
+      # releases did.
+      # `npm publish` then uploads that exact tarball, because only the npm CLI
+      # does the OIDC exchange.
+      - name: Pack
+        id: pack
+        working-directory: packages/cli
+        shell: bash
+        run: |
+          mkdir -p "${RUNNER_TEMP}/cli-pack"
+          pnpm pack --pack-destination "${RUNNER_TEMP}/cli-pack"
+          tarball="$(ls "${RUNNER_TEMP}"/cli-pack/*.tgz)"
+          echo "tarball=${tarball}" >> "${GITHUB_OUTPUT}"
+          tar -tzf "${tarball}"
+          # npm pack/publish would leave `workspace:*` literal (EUNSUPPORTEDPROTOCOL
+          # on install, BACKLOG W4-D27-02). pnpm rewrites it; prove that it did.
+          if tar -xOzf "${tarball}" package/package.json | grep -q '"workspace:'; then
+            echo "::error::The packed package.json still contains a workspace: specifier."
+            exit 1
+          fi
+          sha="$(sha256sum "${tarball}" | cut -d' ' -f1)"
+          echo "### @evergreen-stellar/cli ${GITHUB_REF_NAME}" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- commit: \`${GITHUB_SHA}\`" >> "${GITHUB_STEP_SUMMARY}"
+          echo "- tarball SHA-256: \`${sha}\`" >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: Publish (Trusted Publishing, provenance automatic)
+        shell: bash
+        env:
+          TARBALL: ${{ steps.pack.outputs.tarball }}
+        run: |
+          version="$(node -p "require('./packages/cli/package.json').version")"
+          # A prerelease (e.g. 0.3.0-rc.1) must not become `latest`.
+          tag_args=()
+          case "${version}" in *-*) tag_args=(--tag next) ;; esac
+          npm publish "${TARBALL}" --access public "${tag_args[@]}"
