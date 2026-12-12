@@ -51,13 +51,15 @@ export const DEPLOY_ENV: string | undefined =
  * Each environment's testnet engine account (docs/ops/environments.md). One
  * spender per environment, so an allowance approved on one site can only be
  * pulled by that environment's scheduler. Staging is the 2026-11-23 account;
- * development shares it (its scheduler is dry-run). Production has none until
- * Fatih publishes its own key: the screen then says autopilot is not set up.
+ * development shares it (its scheduler is dry-run). Production has its own
+ * (2026-12-12), so staging's engine can never pull a production allowance.
  */
 export const TESTNET_ENGINE_SPENDERS: Readonly<Record<string, string | undefined>> = {
   staging: TESTNET_ENGINE_SPENDER,
   development: TESTNET_ENGINE_SPENDER,
-  production: undefined,
+  // Created 2026-12-12 by engine-key.yml (run 48913594272) at Fatih's request; the secret is
+  // ENGINE_SECRET on evergreen-scheduler and was never printed.
+  production: 'GAC65IQMDWKWLYPC7YW2MYHEDJJLD6K3UYGJLVHCY6YEYKENL3RKIWDC',
 };
 
 /**

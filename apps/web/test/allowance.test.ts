@@ -18,6 +18,7 @@ vi.mock('../src/lib/evergreen', () => ({
 import {
   ENGINE_SPENDER,
   TESTNET_ENGINE_SPENDER,
+  TESTNET_ENGINE_SPENDERS,
   engineSpenderFor,
   allowanceValue,
   readAllowance,
@@ -97,8 +98,11 @@ describe('the spender', () => {
       fileURLToPath(new URL('../src/lib/allowance.ts', import.meta.url)),
       'utf8',
     );
-    // One address in the file, and the export is gated on the network.
-    expect(src.match(/\bG[A-Z2-7]{55}\b/g)).toEqual([TESTNET_ENGINE_SPENDER]);
+    // The two engine accounts (staging, production), and the export is gated on the network.
+    expect(src.match(/\bG[A-Z2-7]{55}\b/g)).toEqual([
+      TESTNET_ENGINE_SPENDER,
+      TESTNET_ENGINE_SPENDERS.production,
+    ]);
     expect(src).toMatch(/if \(network !== 'testnet'\) return undefined;/);
     expect(src).toMatch(
       /ENGINE_SPENDER: string \| undefined = engineSpenderFor\(NETWORK\.name, DEPLOY_ENV\)/,
@@ -356,10 +360,13 @@ describe('the stored allowance value', () => {
 });
 
 describe('engine spender per environment (docs/ops/environments.md)', () => {
-  test('staging and development use the staging account; production has none yet', () => {
+  test('staging and development use the staging account; production has its own', () => {
     expect(engineSpenderFor('testnet', 'staging')).toBe(TESTNET_ENGINE_SPENDER);
     expect(engineSpenderFor('testnet', 'development')).toBe(TESTNET_ENGINE_SPENDER);
-    expect(engineSpenderFor('testnet', 'production')).toBeUndefined();
+    const prod = engineSpenderFor('testnet', 'production');
+    expect(prod).toBe('GAC65IQMDWKWLYPC7YW2MYHEDJJLD6K3UYGJLVHCY6YEYKENL3RKIWDC');
+    expect(StrKey.isValidEd25519PublicKey(prod!)).toBe(true);
+    expect(prod).not.toBe(TESTNET_ENGINE_SPENDER);
   });
   test('a build naming no environment keeps the staging account', () => {
     expect(engineSpenderFor('testnet', undefined)).toBe(TESTNET_ENGINE_SPENDER);
