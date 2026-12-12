@@ -19,7 +19,17 @@
     "head_sampling_rate": 1,
     "logs": { "invocation_logs": false },
   },
-  "vars": { "ENVIRONMENT": "production" },
+  // Production live on TESTNET (Fatih, 2026-12-11: "berdasarkan hasil testnet saja, kalau sudah
+  // aman maka boleh lanjut ke production"; DoD-2 passed 23/23 on staging). ENGINE_SECRET is
+  // production's own testnet key (spender GAC65IQM...IWDC, engine-key.yml, 2026-12-12). The
+  // margin and the sweep buffer are staging's values; SWEEP_MODE is unset, so the sweep stays
+  // dry-run. No MAINNET_RPC_URLS: production watches testnet only.
+  "vars": {
+    "ENVIRONMENT": "production",
+    "HOSTED_MODE": "live",
+    "ALLOWANCE_RETRY_MARGIN_STROOPS": "100000",
+    "SWEEP_BUFFER_STROOPS": "20000000",
+  },
   "env": {
     "preview": {
       "name": "evergreen-scheduler-preview",

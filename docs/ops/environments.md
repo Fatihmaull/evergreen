@@ -8,11 +8,11 @@
 | Dashboard | `https://dev.useevergreen.dev` (Pages project `evergreen-dev`, also `evergreen-dev.pages.dev`) | `https://staging.useevergreen.dev` (Pages `evergreen-stellar`, git branch `preview`) | `https://useevergreen.dev` (Pages `evergreen-stellar`, `main`) |
 | Old hostnames | none | `preview.useevergreen.dev` and `preview.evergreen-stellar.pages.dev` 301 here (`functions/_middleware.ts`) | `www.useevergreen.dev`, `evergreen-stellar.pages.dev` 301 here |
 | API Worker | `evergreen-api-dev` (`--env dev`) | `evergreen-api-preview` (`--env preview`) | `evergreen-api` (top level) |
-| Scheduler Worker | `evergreen-scheduler-dev`, hourly, **dry-run** | `evergreen-scheduler-preview`, every 15 min, live on testnet | `evergreen-scheduler`, every 15 min, **dry-run** |
+| Scheduler Worker | `evergreen-scheduler-dev`, hourly, **dry-run** | `evergreen-scheduler-preview`, every 15 min, live on testnet | `evergreen-scheduler`, every 15 min, **live on testnet** (2026-12-12, own engine key) |
 | `ENVIRONMENT` var | `development` | `preview` | `production` |
 | Neon branch (project `icy-sun-89705623`) | `dev` (`br-old-tooth-aotmfpgz`, child of staging, created 2026-12-08) | `staging` (`br-billowing-waterfall-aoa9ok0v`, named `preview` until 2026-12-08) | `production` (`br-proud-mountain-aon0gpyl`) |
 | Deploy | [`dev-deploy.yml`](../../.github/workflows/dev-deploy.yml): a manual run on any ref, or a PR labelled `deploy-dev` | push to `main` (API; Pages via `preview-branch-sync.yml`), scheduler by `scheduler-deploy.yml` target `preview` | push to `main` behind the `production` Environment approval |
-| Extend now | on | on | off |
+| Extend now | on | on | on (2026-12-12) |
 
 Staging keeps the Worker names `*-preview` and `ENVIRONMENT=preview` on purpose: a renamed Worker is a new Worker with none of the old one's secrets, including the testnet engine key.
 
@@ -42,7 +42,7 @@ The allowance screen asks the wallet to approve one engine account, and that env
 
 | | Development | Staging | Production |
 |---|---|---|---|
-| Testnet spender (`TESTNET_ENGINE_SPENDERS`, `apps/web/src/lib/allowance.ts`) | staging's (scheduler dry-run) | `GBNCEF5F…J6AM` (2026-11-23) | none yet: Fatih creates it; until then the screen says autopilot is not set up |
+| Testnet spender (`TESTNET_ENGINE_SPENDERS`, `apps/web/src/lib/allowance.ts`) | staging's (scheduler dry-run) | `GBNCEF5F…J6AM` (2026-11-23) | `GAC65IQM…IWDC` (2026-12-12, `engine-key.yml` run 48913594272) |
 | How the build knows | `EVERGREEN_DEPLOY_ENV=development` (`dev-deploy.yml`) | Pages `CF_PAGES_BRANCH=preview` | Pages `CF_PAGES_BRANCH=main` |
 
 A build that names no environment (CI, local) uses staging's spender. Production's key is made by the **Engine key (testnet)** workflow ([`engine-key.yml`](../../.github/workflows/engine-key.yml), Fatih asked for it to be run for him on 2026-12-11): it refuses to overwrite an existing `ENGINE_SECRET`, pipes the new secret into the Worker without printing it, funds the account with friendbot and prints only the public key. By hand, the same thing is:
@@ -57,7 +57,7 @@ The secret is piped, never pasted into a chat or a shell argument.
 
 ## User alert emails (Stage C)
 
-Per-user alerts (refusals, Extend now, refunds) send only when the API's `ALERTS_SEND` is exactly `send`. Recipients are then limited to the `ALERTS_ALLOWLIST` secret, unless `ALERTS_USER_RECIPIENTS` is exactly `all`, which lets every user's own alerts reach them. Operator alerts always go to the allowlist only. Production needs both `ALERTS_SEND=send` and `ALERTS_USER_RECIPIENTS=all` before Extend now turns on there (the "email on every Extend now" safeguard).
+Per-user alerts (refusals, Extend now, refunds) send only when the API's `ALERTS_SEND` is exactly `send`. Recipients are then limited to the `ALERTS_ALLOWLIST` secret, unless `ALERTS_USER_RECIPIENTS` is exactly `all`, which lets every user's own alerts reach them. Operator alerts always go to the allowlist only. Production has both since 2026-12-12 (`ALERTS_SEND` a secret, `ALERTS_USER_RECIPIENTS` a plain var), which is what the "email on every Extend now" safeguard needs.
 
 ## Mainnet, step by step (fase B)
 

@@ -59,10 +59,15 @@
     // Session cookies are host-only, so a reload lands on the new host.
     "DASHBOARD_ORIGIN": "https://useevergreen.dev",
     "EMAIL_FROM": "Evergreen <alerts@mail.useevergreen.dev>",
-    // Extend now (POST /jobs): OFF in production until DoD-2 ends (Fatih, 2026-11-24).
-    // Only the exact string "true" turns it on.
-    "EXTEND_NOW_ENABLED": "false",
+    // Extend now (POST /jobs): on in production from the testnet go-live (Fatih, 2026-12-11;
+    // DoD-2 passed). Its email safeguard needs ALERTS_SEND=send (a production secret, set) and
+    // ALERTS_USER_RECIPIENTS=all below. Only the exact string "true" turns it on.
+    "EXTEND_NOW_ENABLED": "true",
     "EXTEND_NOW_PER_USER_CONTRACT_PER_DAY": "1",
+    // Stage C: per-user alerts reach every user, not only ALERTS_ALLOWLIST (operators).
+    "ALERTS_USER_RECIPIENTS": "all",
+    // The production scheduler's retry margin, for the budget refusal email. Must match it.
+    "ALLOWANCE_RETRY_MARGIN_STROOPS": "100000",
   },
   "env": {
     "preview": {
