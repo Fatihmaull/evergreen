@@ -429,6 +429,26 @@ describe('POST /jobs (Extend now, option A)', () => {
     expect((await body<ListBody<Job>>(await call('GET', '/jobs', a.cookie))).items).toEqual([]);
   });
 
+  it('mainnet Extend now only where AUTOPILOT_NETWORKS lists mainnet (fase B3)', async () => {
+    const a = await signIn('a@example.test');
+    jobs.setItem(a.userId, C1, G, 'mainnet');
+    const refused = await post(a, { body: { ...extendBody, network: 'mainnet' } });
+    expect(refused.status).toBe(422);
+    expect(await code(refused)).toBe('NETWORK_NOT_WRITABLE');
+    env = { ...env, AUTOPILOT_NETWORKS: 'testnet,mainnet' } as Env;
+    const ok = await post(a, { body: { ...extendBody, network: 'mainnet' } });
+    expect(ok.status).toBe(202);
+    expect((await body<{ job: Job }>(ok)).job.network).toBe('mainnet');
+    // A testnet item of the same contract is a different item: none exists here.
+    expect((await post(a, { key: crypto.randomUUID() })).status).toBe(404);
+  });
+
+  it('a malformed AUTOPILOT_NETWORKS leaves the jobs routes unmounted', async () => {
+    const a = await signIn('a@example.test');
+    env = { ...env, AUTOPILOT_NETWORKS: 'futurenet' } as Env;
+    expect((await call('GET', '/jobs', a.cookie)).status).toBe(503);
+  });
+
   it('a failed email never changes the answer', async () => {
     const a = await signIn('a@example.test');
     jobs.setItem(a.userId, C1, G);

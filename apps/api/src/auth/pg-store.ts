@@ -292,18 +292,23 @@ SELECT EXISTS (SELECT 1 FROM ins) AS created,
     return r?.['owner'] === userId ? 'already-linked' : 'linked-elsewhere';
   }
 
+  /**
+   * The link is the testnet row (the signed challenge); a mainnet row is a copy made when
+   * mainnet autopilot names the wallet (fase B3). Unlinking removes both, so a wallet the
+   * user unlinked can pay on no network.
+   */
   async unlinkWallet(userId: string, account: string): Promise<boolean> {
     const rows = await this.sql.query(
-      `DELETE FROM wallets WHERE network = 'testnet' AND account = $2 AND user_id = $1::uuid RETURNING account`,
+      `DELETE FROM wallets WHERE account = $2 AND user_id = $1::uuid RETURNING network::text AS network`,
       [userId, account],
     );
-    return rows.length > 0;
+    return rows.some((r) => r['network'] === 'testnet');
   }
 
   /** Matches the schema's ON DELETE RESTRICT: any item naming the wallet as payer, removed or not. */
   async walletPaysForWatchedContract(userId: string, account: string): Promise<boolean> {
     const rows = await this.sql.query(
-      `SELECT EXISTS (SELECT 1 FROM watch_items WHERE user_id = $1::uuid AND payer_network = 'testnet' AND payer_account = $2) AS found`,
+      `SELECT EXISTS (SELECT 1 FROM watch_items WHERE user_id = $1::uuid AND payer_account = $2) AS found`,
       [userId, account],
     );
     return rows[0]?.['found'] === true;

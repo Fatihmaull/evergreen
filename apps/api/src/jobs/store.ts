@@ -48,10 +48,13 @@ export interface JobSteps {
   };
 }
 
+/** A job's network. Mainnet jobs exist only where `AUTOPILOT_NETWORKS` lists mainnet (fase B3). */
+export type JobNetwork = 'testnet' | 'mainnet';
+
 /** The §7 `Job`, plus `payerWallet` and `updatedAt` (additive). */
 export interface Job {
   readonly id: string;
-  readonly network: 'testnet';
+  readonly network: JobNetwork;
   readonly contractId: string;
   readonly kind: 'extend-now' | 'autopilot';
   readonly payerWallet: string;
@@ -65,7 +68,7 @@ export interface Job {
 export interface LedgerRow {
   readonly id: string;
   readonly jobId: string;
-  readonly network: 'testnet';
+  readonly network: JobNetwork;
   readonly wallet: string;
   readonly contractId: string;
   readonly kind: LedgerKind;
@@ -107,6 +110,8 @@ export interface LedgerQuery {
 
 /** A request to queue one "Extend now" (§7). The caller has validated every field. */
 export interface ExtendNowRequest {
+  /** The item's network; the route only passes one `AUTOPILOT_NETWORKS` allows. */
+  readonly network: JobNetwork;
   readonly contractId: string;
   /** The client's `Idempotency-Key`, a lowercase UUID v4. */
   readonly idempotencyKey: string;

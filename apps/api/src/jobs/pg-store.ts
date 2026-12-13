@@ -73,10 +73,10 @@ export const JOB_BY_KEY_SQL = `${SELECT_JOBS.replace(
   "SELECT encode(j.request_hash, 'hex') AS request_hash, j.id::text AS id,",
 )} AND j.idempotency_key = $2::uuid`;
 
-/** The live item and its payer. `$1` user, `$2` contract. */
+/** The live item and its payer. `$1` user, `$2` contract, `$3` network. */
 export const EXTEND_NOW_ITEM_SQL = `SELECT w.autopilot_enabled, w.payer_account::text AS payer_account
 FROM watch_items w
-WHERE w.user_id = $1::uuid AND w.network = 'testnet' AND w.contract_id = $2::text
+WHERE w.user_id = $1::uuid AND w.network = $3::text AND w.contract_id = $2::text
   AND w.removed_at IS NULL`;
 
 /**
@@ -87,25 +87,26 @@ WHERE w.user_id = $1::uuid AND w.network = 'testnet' AND w.contract_id = $2::tex
  * (`to_timestamp` of a caller-supplied unix time) counted a fresh row as
  * outside the window whenever the two clocks disagreed.
  */
-const COUNTED = `FROM jobs c
-  WHERE c.user_id = $1::uuid AND c.network = 'testnet' AND c.contract_id = $2::text
+const COUNTED = (network: string): string => `FROM jobs c
+  WHERE c.user_id = $1::uuid AND c.network = ${network}::text AND c.contract_id = $2::text
     AND c.kind = 'extend-now' AND c.status NOT IN ('preflight-failed', 'cancelled')
     AND coalesce(c.pulled_at, c.created_at) > now() - interval '24 hours'`;
 
+/** `$1` user, `$2` contract, `$3` network. */
 export const EXTEND_NOW_USED_SQL = `SELECT count(*)::int AS used,
-  extract(epoch from min(coalesce(c.pulled_at, c.created_at)))::int8::text AS oldest ${COUNTED}`;
+  extract(epoch from min(coalesce(c.pulled_at, c.created_at)))::int8::text AS oldest ${COUNTED('$3')}`;
 
 /**
  * One row, only while the limit allows it. The limit is re-checked inside the
  * INSERT, so two different keys sent together cannot both pass a count taken
  * before either was written (one may still race; the engine's pre-flight
  * checks the limit again before any pull). `$3` payer, `$4` key, `$5` hash hex,
- * `$6` limit.
+ * `$6` limit, `$7` network.
  */
 export const INSERT_EXTEND_NOW_SQL = `INSERT INTO jobs
   (user_id, network, contract_id, kind, payer_account, idempotency_key, request_hash)
-SELECT $1::uuid, 'testnet', $2::text, 'extend-now', $3::text, $4::uuid, decode($5::text, 'hex')
-WHERE (SELECT count(*) ${COUNTED}) < $6::int
+SELECT $1::uuid, $7::text, $2::text, 'extend-now', $3::text, $4::uuid, decode($5::text, 'hex')
+WHERE (SELECT count(*) ${COUNTED('$7')}) < $6::int
 ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING
 RETURNING id::text AS id`;
 
@@ -223,7 +224,7 @@ export function jobFromRow(r: SqlRow): Job {
   }
   return {
     id: String(r['id']),
-    network: 'testnet',
+    network: r['network'] === 'mainnet' ? 'mainnet' : 'testnet',
     contractId: String(r['contract_id']),
     kind: r['kind'] === 'autopilot' ? 'autopilot' : 'extend-now',
     payerWallet: String(r['payer_account']),
@@ -239,7 +240,7 @@ function ledgerFromRow(r: SqlRow): LedgerRow {
   return {
     id: String(r['id']),
     jobId: String(r['job_id']),
-    network: 'testnet',
+    network: r['network'] === 'mainnet' ? 'mainnet' : 'testnet',
     wallet: String(r['wallet']),
     contractId: String(r['contract_id']),
     kind: String(r['kind']) as LedgerKind,
@@ -297,7 +298,9 @@ export class PgJobsStore implements JobsStore {
     const prior = await byKey();
     if (prior !== undefined) return prior;
 
-    const item = (await this.sql.query(EXTEND_NOW_ITEM_SQL, [userId, req.contractId]))[0];
+    const item = (
+      await this.sql.query(EXTEND_NOW_ITEM_SQL, [userId, req.contractId, req.network])
+    )[0];
     if (item === undefined) return { kind: 'not-found' };
     const payer = text(item['payer_account']);
     if (item['autopilot_enabled'] !== true || payer === undefined) return { kind: 'autopilot-off' };
@@ -309,6 +312,7 @@ export class PgJobsStore implements JobsStore {
       req.idempotencyKey,
       req.requestHash,
       req.limitPerDay,
+      req.network,
     ]);
     const id = inserted[0]?.['id'];
     if (typeof id === 'string') {
@@ -319,7 +323,9 @@ export class PgJobsStore implements JobsStore {
     // Either the same key landed first (a double click), or the limit held.
     const raced = await byKey();
     if (raced !== undefined) return raced;
-    const used = (await this.sql.query(EXTEND_NOW_USED_SQL, [userId, req.contractId]))[0];
+    const used = (
+      await this.sql.query(EXTEND_NOW_USED_SQL, [userId, req.contractId, req.network])
+    )[0];
     const oldest = Number(used?.['oldest'] ?? req.now);
     return {
       kind: 'daily-limit',

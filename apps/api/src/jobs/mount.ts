@@ -12,6 +12,7 @@ import type { AlertOutboxStore } from '../alerts/dispatch.js';
 import { WATCHLIST_DEFAULTS, WATCHLIST_NEEDS, wholeNumber } from '../watchlist/mount.js';
 import { PgJobsStore } from './pg-store.js';
 import type { JobsDeps } from './routes.js';
+import { parseWatchNetworks } from '../watchlist/routes.js';
 import type { JobsStore } from './store.js';
 
 /** Builds the store from `DATABASE_URL`. Defaults to `PgJobsStore` over Neon; tests inject one. */
@@ -42,6 +43,8 @@ export function jobsDepsFor(
       ? WATCHLIST_DEFAULTS.EXTEND_NOW_PER_USER_CONTRACT_PER_DAY
       : wholeNumber(limitRaw);
   if (limit === undefined) return undefined; // set but malformed: a misconfigured Worker
+  const autopilotNetworks = parseWatchNetworks(env['AUTOPILOT_NETWORKS']);
+  if (autopilotNetworks === undefined) return undefined; // same: malformed, not unset
 
   const fetcher = options.fetch ?? ((u: string, i?: RequestInit) => fetch(u, i));
   const outbox = (
@@ -53,6 +56,7 @@ export function jobsDepsFor(
     // Exactly "true": anything else, unset included, is off.
     extendNowEnabled: env['EXTEND_NOW_ENABLED'] === 'true',
     extendNowLimitPerDay: limit,
+    autopilotNetworks,
     now: auth.now,
     ...(options.waitUntil === undefined ? {} : { waitUntil: options.waitUntil }),
     announce: (user, job) =>
@@ -74,7 +78,7 @@ export function jobsDepsFor(
           recipient: user.email,
           context: {
             entry: job.contractId,
-            network: 'testnet',
+            network: job.network,
             detail: `Paid by ${job.payerWallet}, from the allowance you approved. Job ${job.id}.`,
             ...(env['DASHBOARD_ORIGIN'] === undefined
               ? {}

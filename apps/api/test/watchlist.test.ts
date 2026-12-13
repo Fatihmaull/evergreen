@@ -396,6 +396,25 @@ describe('POST /watchlist', () => {
     expect((await errorOf(on)).code).toBe('NETWORK_NOT_WRITABLE');
   });
 
+  it('mainnet autopilot turns on only where AUTOPILOT_NETWORKS lists mainnet (fase B3)', async () => {
+    env = { ...env, WATCH_NETWORKS: 'testnet,mainnet', AUTOPILOT_NETWORKS: 'testnet,mainnet' };
+    const s = await signIn();
+    expect(
+      (await write('POST', '/watchlist', s, { network: 'mainnet', contractId: C1, scope: NO_KEYS }))
+        .status,
+    ).toBe(201);
+    const payer = linkWallet(s);
+    const on = await write('PATCH', itemPath(C1, 'mainnet'), s, { autopilot: autopilot(payer) });
+    expect(on.status).toBe(200);
+    expect(watch.rows[0]!.autopilot?.payerWallet).toBe(payer);
+  });
+
+  it('a malformed AUTOPILOT_NETWORKS leaves the routes unmounted', async () => {
+    env = { ...env, AUTOPILOT_NETWORKS: 'testnet;mainnet' };
+    const s = await signIn();
+    expect((await get('/watchlist', s)).status).toBe(503);
+  });
+
   it('WATCH_NETWORKS=mainnet alone refuses testnet', async () => {
     env = { ...env, WATCH_NETWORKS: 'mainnet' };
     const s = await signIn();

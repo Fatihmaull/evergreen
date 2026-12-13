@@ -21,6 +21,7 @@ import { requireSession, withRotatedCookie, type AuthDeps } from '../auth/routes
 import { parseContractId } from '../watchlist/validate.js';
 import type { User } from '../auth/store.js';
 import type { Job, JobsStore, PageKey } from './store.js';
+import { DEFAULT_AUTOPILOT_NETWORKS } from '../watchlist/routes.js';
 
 export interface JobsDeps {
   readonly auth: AuthDeps;
@@ -31,6 +32,11 @@ export interface JobsDeps {
    * preview testnet, off in production until DoD-2).
    */
   readonly extendNowEnabled: boolean;
+  /**
+   * Networks that may queue an Extend now (`AUTOPILOT_NETWORKS`, fase B3). Default testnet
+   * only; mainnet needs the scheduler's mainnet money path too.
+   */
+  readonly autopilotNetworks?: ReadonlySet<string>;
   /** `EXTEND_NOW_PER_USER_CONTRACT_PER_DAY` (§3). */
   readonly extendNowLimitPerDay: number;
   /** Unix seconds. */
@@ -114,15 +120,24 @@ async function createJob(request: Request, deps: JobsDeps): Promise<Response> {
   if (b['kind'] !== 'extend-now') return invalid('kind', "kind must be 'extend-now'.");
   const contract = parseContractId(b['contractId'], 'contractId');
   if (!contract.ok) return invalid(contract.field, contract.message);
-  if (b['network'] !== 'testnet') {
-    return apiError('NETWORK_NOT_WRITABLE', 'Only testnet can be written until DoD-2.', 422);
+  const network = b['network'];
+  if (
+    (network !== 'testnet' && network !== 'mainnet') ||
+    !(deps.autopilotNetworks ?? DEFAULT_AUTOPILOT_NETWORKS).has(network)
+  ) {
+    return apiError(
+      'NETWORK_NOT_WRITABLE',
+      'Extend now is not available on that network here.',
+      422,
+    );
   }
   // Canonical body: fixed key order, so the same intent hashes the same.
   const requestHash = await sha256Hex(
-    JSON.stringify({ network: 'testnet', contractId: contract.value, kind: 'extend-now' }),
+    JSON.stringify({ network, contractId: contract.value, kind: 'extend-now' }),
   );
 
   const result = await deps.store.createExtendNow(authed.user.id, {
+    network,
     contractId: contract.value,
     idempotencyKey: key,
     requestHash,

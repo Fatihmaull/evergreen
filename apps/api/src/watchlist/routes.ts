@@ -40,9 +40,17 @@ export interface WatchlistDeps {
    * and Extend now stay testnet-only whatever this says.
    */
   readonly watchNetworks?: ReadonlySet<string>;
+  /** `AUTOPILOT_NETWORKS`; default testnet only. */
+  readonly autopilotNetworks?: ReadonlySet<string>;
   /** Unix seconds. */
   readonly now: () => number;
 }
+
+/**
+ * Networks where autopilot and Extend now may be turned on (`AUTOPILOT_NETWORKS`, fase B3,
+ * docs/ops/mainnet-b3.md). Without it, testnet only. Same grammar as `WATCH_NETWORKS`.
+ */
+export const DEFAULT_AUTOPILOT_NETWORKS: ReadonlySet<string> = new Set(['testnet']);
 
 /** Without `WATCH_NETWORKS`, only testnet can be added. */
 export const DEFAULT_WATCH_NETWORKS: ReadonlySet<string> = new Set(['testnet']);
@@ -245,8 +253,12 @@ async function patch(
 
   const autopilot = parsed.value.autopilot;
   if (autopilot?.enabled === true) {
-    if (current.network !== 'testnet') {
-      return apiError('NETWORK_NOT_WRITABLE', 'Autopilot is testnet only until DoD-2.', 422);
+    if (!(deps.autopilotNetworks ?? DEFAULT_AUTOPILOT_NETWORKS).has(current.network)) {
+      return apiError(
+        'NETWORK_NOT_WRITABLE',
+        'Autopilot is not available on that network here.',
+        422,
+      );
     }
     const floor = deps.thresholdFloorLedgers;
     if (floor === undefined) {
