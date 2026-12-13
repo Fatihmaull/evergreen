@@ -220,6 +220,7 @@ describe('createExtendNow as eg_api (0018)', () => {
   const HASH = 'ab'.repeat(32);
   const NOW = Date.parse('2026-11-24T16:00:00Z') / 1000;
   const req = (o: Partial<Parameters<typeof store.createExtendNow>[1]> = {}) => ({
+    network: 'testnet' as const,
     contractId: CB,
     idempotencyKey: KEY,
     requestHash: HASH,

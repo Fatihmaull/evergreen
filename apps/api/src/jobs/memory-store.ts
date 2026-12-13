@@ -7,6 +7,7 @@ import type {
   ExtendNowRequest,
   ExtendNowResult,
   Job,
+  JobNetwork,
   JobQuery,
   JobsStore,
   LedgerQuery,
@@ -65,8 +66,13 @@ export class MemoryJobsStore implements JobsStore {
   private seq = 0;
 
   /** Seeds a live watch item, as `watch_items` would hold it. */
-  setItem(userId: string, contractId: string, payer: string | null): void {
-    this.items.set(`${userId} ${contractId}`, payer);
+  setItem(
+    userId: string,
+    contractId: string,
+    payer: string | null,
+    network: JobNetwork = 'testnet',
+  ): void {
+    this.items.set(`${userId} ${network} ${contractId}`, payer);
   }
 
   createExtendNow(userId: string, req: ExtendNowRequest): Promise<ExtendNowResult> {
@@ -78,7 +84,7 @@ export class MemoryJobsStore implements JobsStore {
         key.hash === req.requestHash ? { kind: 'existing', job } : { kind: 'key-reused' },
       );
     }
-    const itemKey = `${userId} ${req.contractId}`;
+    const itemKey = `${userId} ${req.network} ${req.contractId}`;
     if (!this.items.has(itemKey)) return Promise.resolve({ kind: 'not-found' });
     const payer = this.items.get(itemKey);
     if (payer === null || payer === undefined) return Promise.resolve({ kind: 'autopilot-off' });
@@ -86,6 +92,7 @@ export class MemoryJobsStore implements JobsStore {
     const counted = this.jobs.filter(
       (h) =>
         h.userId === userId &&
+        h.item.network === req.network &&
         h.item.contractId === req.contractId &&
         h.item.kind === 'extend-now' &&
         h.item.status !== 'preflight-failed' &&
@@ -104,7 +111,7 @@ export class MemoryJobsStore implements JobsStore {
     const at = new Date(req.now * 1000 + this.seq).toISOString();
     const job: Job = {
       id: `00000000-0000-4000-9000-${String(this.seq).padStart(12, '0')}`,
-      network: 'testnet',
+      network: req.network,
       contractId: req.contractId,
       kind: 'extend-now',
       payerWallet: payer,

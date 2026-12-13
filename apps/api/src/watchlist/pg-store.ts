@@ -216,11 +216,25 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM prior WHERE NOT was_removed) THEN 'existi
     if (patch.label !== undefined) set.push(`label = ${p(patch.label)}`);
     if (patch.scope !== undefined) set.push(`scope = ${p(JSON.stringify(patch.scope))}::jsonb`);
     const autopilot = patch.autopilot;
+    if (autopilot?.enabled === true && network !== 'testnet') {
+      // Fase B3: the signed link is the testnet row; a G-account is the same account on
+      // mainnet. Copy this user's link to the item's network so the payer foreign key
+      // (payer_network = network) has a row. Only when the testnet link counts (same rule
+      // as below); a row another user holds is left alone and the UPDATE then refuses.
+      await this.sql.query(
+        `INSERT INTO wallets (network, account, user_id, linked_at)
+         SELECT $2::text, x.account, x.user_id, x.linked_at FROM wallets x JOIN users u ON u.id = x.user_id
+          WHERE x.network = 'testnet' AND x.account = $3 AND x.user_id = $1::uuid
+            AND (u.reactivated_at IS NULL OR x.linked_at > u.reactivated_at)
+         ON CONFLICT (network, account) DO NOTHING`,
+        [userId, network, autopilot.payerWallet],
+      );
+    }
     if (autopilot?.enabled === true) {
       const payer = p(autopilot.payerWallet);
       set.push(
         'autopilot_enabled = true',
-        `payer_network = 'testnet'`,
+        'payer_network = network',
         `payer_account = ${payer}`,
         `threshold_ledgers = ${p(autopilot.thresholdLedgers)}`,
         `extend_to_ledgers = ${p(autopilot.extendToLedgers)}`,
@@ -228,6 +242,10 @@ SELECT CASE WHEN EXISTS (SELECT 1 FROM prior WHERE NOT was_removed) THEN 'existi
         `budget_per_30d_max = ${p(autopilot.per30DaysMaxStroops)}::stroops`,
       );
       where.push(`EXISTS (${PAYER_COUNTS_AS_LINKED_SQL(payer)})`);
+      // The row the foreign key will point at must be this user's own, on the item's network.
+      where.push(
+        `EXISTS (SELECT 1 FROM wallets y WHERE y.network = $2 AND y.account = ${payer} AND y.user_id = $1::uuid)`,
+      );
     } else if (autopilot?.enabled === false) {
       set.push('autopilot_enabled = false', 'payer_network = NULL', 'payer_account = NULL');
     }

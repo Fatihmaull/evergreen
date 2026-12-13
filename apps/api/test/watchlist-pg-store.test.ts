@@ -216,7 +216,9 @@ describe('update', () => {
     // (#385 option 2). The rule's behaviour is proven on Postgres in reactivation.pglite.test.ts.
     expect(q.text).toContain("x.network = 'testnet' AND x.account = $4 AND x.user_id = $1::uuid");
     expect(q.text).toContain('(u.reactivated_at IS NULL OR x.linked_at > u.reactivated_at)');
-    expect(q.text).toContain("payer_network = 'testnet', payer_account = $4");
+    expect(q.text).toContain('payer_network = network, payer_account = $4');
+    // The foreign key's target is this user's own row on the item's network.
+    expect(q.text).toContain('y.network = $2 AND y.account = $4 AND y.user_id = $1::uuid');
     expect(q.params).toEqual([UID, 'testnet', C, G, 15_888, 63_552, '50000000', '200000000']);
   });
 

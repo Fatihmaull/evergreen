@@ -48,10 +48,12 @@ export function watchlistDepsFor(
   const floorRaw = env['THRESHOLD_FLOOR_LEDGERS'];
   const floor = floorRaw === undefined || floorRaw === '' ? undefined : wholeNumber(floorRaw);
   const watchNetworks = parseWatchNetworks(env['WATCH_NETWORKS']);
+  const autopilotNetworks = parseWatchNetworks(env['AUTOPILOT_NETWORKS']);
   // Set but malformed is a misconfigured Worker, not "unset".
   if (
     limit === undefined ||
     watchNetworks === undefined ||
+    autopilotNetworks === undefined ||
     (floorRaw !== undefined && floorRaw !== '' && floor === undefined)
   ) {
     return undefined;
@@ -68,6 +70,7 @@ export function watchlistDepsFor(
     extendNowEnabled: env['EXTEND_NOW_ENABLED'] === 'true',
     thresholdFloorLedgers: floor,
     watchNetworks,
+    autopilotNetworks,
     now: auth.now,
   };
 }
