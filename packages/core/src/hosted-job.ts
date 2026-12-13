@@ -36,6 +36,12 @@ export type PreflightReason =
 
 export interface PreflightHostedInput {
   readonly network: string;
+  /**
+   * The network this run's engine, RPC and key serve (fase B3c). Testnet when left out. A job on
+   * any other network is refused `not-testnet` (the name predates mainnet; it means "not the
+   * network this run serves").
+   */
+  readonly expectedNetwork?: 'testnet' | 'mainnet';
   readonly kind: HostedKind;
   /** Undefined when the extend simulation failed. Never the charged rent. */
   readonly simulatedRentStroops: bigint | undefined;
@@ -57,7 +63,8 @@ export function preflightHostedJob(
   input: PreflightHostedInput,
   fee: HostedFeeConfig = PROVISIONAL_HOSTED_FEE,
 ): PreflightHosted {
-  if (input.network !== 'testnet') return { ok: false, reason: 'not-testnet' };
+  if (input.network !== (input.expectedNetwork ?? 'testnet'))
+    return { ok: false, reason: 'not-testnet' };
   if (input.simulatedRentStroops === undefined) return { ok: false, reason: 'simulation-failed' };
   const pull = pullAmountStroops(
     {

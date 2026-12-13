@@ -10,8 +10,12 @@
 import { isValidBumpWindow } from '@evergreen-stellar/core';
 import type { Stroops } from '@evergreen-stellar/shared-types';
 
-/** Writes stay testnet-only until DoD-2 (PH2-E5-02). */
-export type TenantNetwork = 'testnet';
+/**
+ * Networks the hosted engine can plan for. Mainnet (fase B3c) only runs when the scheduler has a
+ * separate mainnet engine key, a mainnet RPC and `HOSTED_MODE_MAINNET=live`; see
+ * `apps/scheduler/src/hosted-run.ts`.
+ */
+export type TenantNetwork = 'testnet' | 'mainnet';
 
 export interface AutopilotItemRow {
   readonly userId: string;
@@ -69,14 +73,13 @@ function isSafeLedgerCount(v: bigint): boolean {
 }
 
 /**
- * Whether a row may run autopilot on this network: testnet, autopilot on, not removed, a payer on
+ * Whether a row may run autopilot on this network: the row's own network, autopilot on, not removed, a payer on
  * this network owned by the item's user, both ledger values safe integers and a valid bump window
  * (core `isValidBumpWindow`, the same rule as the schema CHECK: threshold_ledgers >= 1 and
  * extend_to_ledgers > threshold_ledgers), and non-negative budgets present.
  */
 export function isEligible(row: AutopilotItemRow, network: TenantNetwork): boolean {
   return (
-    network === 'testnet' &&
     row.network === network &&
     row.autopilotEnabled === true &&
     row.removed === false &&

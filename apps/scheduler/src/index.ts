@@ -12,9 +12,17 @@ import type { LedgerEntryTTL } from '@evergreen-stellar/shared-types';
 import { IN_FLIGHT_PULLS_SQL } from '@evergreen/engine/dist/float-headroom.js';
 import { neon } from '@neondatabase/serverless';
 import { rpc as stellarRpc } from '@stellar/stellar-sdk';
-import { createFetchReader, scanRequest } from './due.js';
+import { createFetchReader, rpcPassphraseIs, scanRequest } from './due.js';
 import { createHostedChain } from './hosted-chain.js';
-import { parseHostedConfig, runHostedStage } from './hosted-run.js';
+import {
+  parseHostedConfig,
+  parseMainnetHostedConfig,
+  runHostedStage,
+  runMainnetPass,
+  type HostedConfig,
+  type HostedStageInput,
+  type HostedStageSummary,
+} from './hosted-run.js';
 import { parseSweepConfig, runSweepTick } from './sweep.js';
 import { pgSubmittedStore, type Query } from './hosted-store.js';
 import { evaluate } from './evaluate.js';
@@ -89,59 +97,112 @@ export function productionRuntime(env: Env): Runtime {
       return observeAll(query, reader, env);
     },
     // Stage 2: the money step. Dry-run unless HOSTED_MODE=live with ENGINE_SECRET (hosted-run.ts).
-    hostedJobs: (input) => {
-      const config = parseHostedConfig(env);
+    // Fase B3c: then a separate mainnet pass, which does nothing unless HOSTED_MODE_MAINNET=live
+    // with its own MAINNET_ENGINE_SECRET, both caps, and a MAINNET_ENGINE_RPC_URL that proves the
+    // mainnet passphrase. A mainnet failure never touches the testnet result.
+    hostedJobs: async (input) => {
       const sql = neon(databaseUrl());
       const query: Query = async (text, params) =>
         (await sql.query(text, [...params])) as readonly Record<string, unknown>[];
-      const rpcUrl = env.SOROBAN_RPC_URL ?? NETWORKS.testnet.defaultRpcUrl;
-      const server = new stellarRpc.Server(rpcUrl);
-      const reader = createFetchReader({
-        rpcUrl,
-        fetch: (url, init) => fetch(url, init),
-        timeoutMs: DEFAULT_RPC_TIMEOUT_MS,
-      });
-      return runHostedStage(input, {
-        config,
-        query,
-        log: (entry) => console.log(JSON.stringify(entry)),
-        transaction: async (statements) => {
-          await sql.transaction(statements.map((s) => sql.query(s.text, [...s.params])));
-        },
-        chainFor: async (job, item) => {
-          const engine = config.engine;
-          const request = scanRequest(item);
-          if (engine === undefined || request === null) throw new Error('CHAIN_UNAVAILABLE');
-          // The entries to extend: every live entry the item watches, read fresh.
-          const scan = await scanContracts(reader, [request]);
-          const entryKeys = Object.entries(scan.entries)
-            .filter(
-              ([, e]) =>
-                (e as LedgerEntryTTL).contracts.includes(item.contractId) &&
-                (e as LedgerEntryTTL).ttl.status === 'known',
-            )
-            .map(([k]) => k);
-          if (entryKeys.length === 0) throw new Error('CHAIN_UNAVAILABLE');
-          const settings = await readStateArchivalSettings(server);
-          const extendTo = Math.min(Number(item.extendToLedgers), settings.maxEntryTtl - 1);
-          const quoter = createSimulatingQuoter(server, {
-            sourceAccountId: engine.publicKey(),
-            networkPassphrase: NETWORKS.testnet.passphrase,
-          });
-          return createHostedChain({
-            rpc: server,
-            engine,
-            payerAccount: job.payerAccount,
-            entryKeys,
-            extendToLedgers: extendTo,
-            submitted: pgSubmittedStore(query, job.id),
-            quoteRent: async () => {
-              const quotes = await quoter.quoteDetailed({ entryKeys, extendToLedgers: extendTo });
-              return quotes.reduce((sum, q) => sum + BigInt(q.estimatedRentStroops), 0n);
-            },
-          });
-        },
-      });
+      const transaction = async (
+        statements: readonly { text: string; params: readonly unknown[] }[],
+      ) => {
+        await sql.transaction(statements.map((s) => sql.query(s.text, [...s.params])));
+      };
+      const log = (entry: Readonly<Record<string, unknown>>) => console.log(JSON.stringify(entry));
+      const stageFor = (config: HostedConfig, rpcUrl: string, stageInput: HostedStageInput) => {
+        const network = config.network ?? 'testnet';
+        const server = new stellarRpc.Server(rpcUrl);
+        const reader = createFetchReader({
+          rpcUrl,
+          network,
+          fetch: (url, init) => fetch(url, init),
+          timeoutMs: DEFAULT_RPC_TIMEOUT_MS,
+        });
+        return runHostedStage(stageInput, {
+          config,
+          query,
+          log,
+          transaction,
+          chainFor: async (job, item) => {
+            const engine = config.engine;
+            const request = scanRequest(item);
+            if (engine === undefined || request === null) throw new Error('CHAIN_UNAVAILABLE');
+            // The entries to extend: every live entry the item watches, read fresh.
+            const scan = await scanContracts(reader, [request]);
+            const entryKeys = Object.entries(scan.entries)
+              .filter(
+                ([, e]) =>
+                  (e as LedgerEntryTTL).contracts.includes(item.contractId) &&
+                  (e as LedgerEntryTTL).ttl.status === 'known',
+              )
+              .map(([k]) => k);
+            if (entryKeys.length === 0) throw new Error('CHAIN_UNAVAILABLE');
+            const settings = await readStateArchivalSettings(server);
+            const extendTo = Math.min(Number(item.extendToLedgers), settings.maxEntryTtl - 1);
+            const quoter = createSimulatingQuoter(server, {
+              sourceAccountId: engine.publicKey(),
+              networkPassphrase: NETWORKS[network].passphrase,
+            });
+            return createHostedChain({
+              rpc: server,
+              engine,
+              network,
+              payerAccount: job.payerAccount,
+              entryKeys,
+              extendToLedgers: extendTo,
+              submitted: pgSubmittedStore(query, job.id),
+              quoteRent: async () => {
+                const quotes = await quoter.quoteDetailed({ entryKeys, extendToLedgers: extendTo });
+                return quotes.reduce((sum, q) => sum + BigInt(q.estimatedRentStroops), 0n);
+              },
+            });
+          },
+        });
+      };
+      const testnet = await stageFor(
+        parseHostedConfig(env),
+        env.SOROBAN_RPC_URL ?? NETWORKS.testnet.defaultRpcUrl,
+        input,
+      );
+      let mainnet: HostedStageSummary | undefined;
+      try {
+        const result = await runMainnetPass({
+          config: parseMainnetHostedConfig(env),
+          rpcUrl: env.MAINNET_ENGINE_RPC_URL,
+          verify: (url) =>
+            rpcPassphraseIs(
+              url,
+              NETWORKS.mainnet.passphrase,
+              (u, i) => fetch(u, i),
+              DEFAULT_RPC_TIMEOUT_MS,
+            ),
+          plan: async (url) => {
+            const reader = createFetchReader({
+              rpcUrl: url,
+              network: 'mainnet',
+              fetch: (u, i) => fetch(u, i),
+              timeoutMs: DEFAULT_RPC_TIMEOUT_MS,
+            });
+            const evaluation = await evaluate(query, reader, Date.now, 'mainnet');
+            const latest = await new stellarRpc.Server(url).getLatestLedger();
+            if (evaluation.extendPlan === undefined) throw new Error('MAINNET_PLAN_UNAVAILABLE');
+            return {
+              observedLedger: latest.sequence,
+              plans: evaluation.plans,
+              extendPlan: evaluation.extendPlan,
+            };
+          },
+          stage: (url, stageInput) => stageFor(parseMainnetHostedConfig(env), url, stageInput),
+        });
+        if (result.ran) mainnet = result.summary;
+        else if (result.reason !== 'dry-run')
+          log({ event: 'scheduler.money_mainnet_skipped', reason: result.reason });
+      } catch (error) {
+        if (error instanceof TypeError || error instanceof ReferenceError) throw error;
+        log({ event: 'scheduler.money_failed', network: 'mainnet', code: 'MONEY_PATH_FAILED' });
+      }
+      return mainnet === undefined ? testnet : { ...testnet, mainnet };
     },
     runTick: () => {
       const databaseUrl = env.DATABASE_URL;

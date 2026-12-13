@@ -60,9 +60,17 @@ describe('planTenants', () => {
     expect(planTenants([r], zero(r))).toEqual([]);
   });
 
-  it('refuses to plan mainnet even when asked', () => {
+  it('plans mainnet only when asked, and never mixes networks (fase B3c)', () => {
     const r = row({ network: 'mainnet', payerNetwork: 'mainnet' });
-    expect(planTenants([r], zero(r), 'mainnet' as 'testnet')).toEqual([]);
+    expect(planTenants([r], zero(r))).toEqual([]);
+    const plan = planTenants([r], zero(r), 'mainnet');
+    expect(plan).toHaveLength(1);
+    expect(plan[0]!.network).toBe('mainnet');
+    // A mainnet item paid from a testnet wallet row is not eligible, and the reverse.
+    const mixed = row({ network: 'mainnet', payerNetwork: 'testnet' });
+    expect(planTenants([mixed], zero(mixed), 'mainnet')).toEqual([]);
+    const reverse = row({ network: 'testnet', payerNetwork: 'mainnet' });
+    expect(planTenants([reverse], zero(reverse), 'testnet')).toEqual([]);
   });
 
   it('computes the 30-day remaining budget per (user, contract) and floors it at 0', () => {

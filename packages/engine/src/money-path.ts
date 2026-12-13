@@ -108,7 +108,7 @@ export interface PreflightRecord {
 
 export interface LedgerWrite {
   readonly jobId: string;
-  readonly network: 'testnet';
+  readonly network: 'testnet' | 'mainnet';
   readonly wallet: string;
   readonly contractId: string;
   readonly kind: LedgerKind;
@@ -118,6 +118,11 @@ export interface LedgerWrite {
 
 export interface HostedJobPorts {
   readonly mode: 'dry-run' | 'live';
+  /**
+   * The network this run's chain port serves (fase B3c). Testnet when left out. A job on another
+   * network is closed `preflight-failed` (`not-testnet`) before anything is read or pulled.
+   */
+  readonly network?: 'testnet' | 'mainnet';
   /** Undefined until the retry margin is measured. Live then refuses to pull. */
   readonly retryMarginStroops: bigint | undefined;
   readonly chain: HostedChain;
@@ -208,7 +213,7 @@ function ledgerWrite(
 ): LedgerWrite {
   return {
     jobId: job.id,
-    network: 'testnet',
+    network: job.network === 'mainnet' ? 'mainnet' : 'testnet',
     wallet: job.payerAccount,
     contractId: job.contractId,
     kind: row.kind,
@@ -334,7 +339,7 @@ export async function runHostedJob(ports: HostedJobPorts): Promise<HostedJobOutc
   if (job.status === 'extended' || job.status === 'refunded' || job.status === 'preflight-failed') {
     return finished(job, ports.mode, false);
   }
-  if (job.network !== 'testnet') {
+  if (job.network !== (ports.network ?? 'testnet')) {
     if (ports.mode === 'live' && job.pullTxHash === null && job.pullSubmittedHash === null) {
       await ports.save(
         { ...job, status: 'preflight-failed', preflight: { ok: false, reason: 'not-testnet' } },
@@ -398,6 +403,7 @@ export async function runHostedJob(ports: HostedJobPorts): Promise<HostedJobOutc
     })?.totalStroops;
     const pre = preflightHostedJob({
       network: job.network,
+      expectedNetwork: ports.network ?? 'testnet',
       kind: job.kind,
       simulatedRentStroops: simulated,
       retryMarginStroops: ports.retryMarginStroops,

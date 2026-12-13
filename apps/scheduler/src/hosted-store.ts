@@ -41,6 +41,9 @@ export function autopilotWindow(observedLedger: number): bigint {
   return BigInt(Math.floor(observedLedger / AUTOPILOT_WINDOW_LEDGERS));
 }
 
+/** The networks a money pass can serve (fase B3c). Each pass reads and writes only its own. */
+export type HostedNetwork = 'testnet' | 'mainnet';
+
 export interface EnqueueItem {
   readonly userId: string;
   readonly contractId: string;
@@ -52,10 +55,10 @@ export interface EnqueueItem {
  * the pair already has an open job from an earlier window.
  */
 export const ENQUEUE_SQL = `INSERT INTO jobs (user_id, network, contract_id, kind, payer_account, autopilot_window)
-SELECT $1::uuid, 'testnet', $2::text, 'autopilot', $3::text, $4::bigint
+SELECT $1::uuid, $5::text, $2::text, 'autopilot', $3::text, $4::bigint
 WHERE NOT EXISTS (
   SELECT 1 FROM jobs
-  WHERE user_id = $1::uuid AND network = 'testnet' AND contract_id = $2::text
+  WHERE user_id = $1::uuid AND network = $5::text AND contract_id = $2::text
     AND status IN ('queued', 'pulled')
 )
 ON CONFLICT (user_id, network, contract_id, autopilot_window) WHERE kind = 'autopilot' DO NOTHING
@@ -65,6 +68,7 @@ export async function enqueueAutopilotJobs(
   query: Query,
   items: readonly EnqueueItem[],
   window: bigint,
+  network: HostedNetwork = 'testnet',
 ): Promise<number> {
   let created = 0;
   for (const item of items) {
@@ -73,6 +77,7 @@ export async function enqueueAutopilotJobs(
       item.contractId,
       item.payerAccount,
       window.toString(),
+      network,
     ]);
     created += rows.length;
   }
@@ -94,7 +99,7 @@ const JOB_COLUMNS = `id, user_id, network, contract_id, kind, payer_account, sta
 export const JOB_CLAIM_LEASE_SECONDS = 600;
 
 export const OPEN_JOBS_SQL = `SELECT ${JOB_COLUMNS} FROM jobs
-WHERE network = 'testnet' AND kind IN ('autopilot', 'extend-now') AND status IN ('queued', 'pulled')
+WHERE network = $2::text AND kind IN ('autopilot', 'extend-now') AND status IN ('queued', 'pulled')
   AND (attempts = 0 OR updated_at < now() - make_interval(secs => ${JOB_CLAIM_LEASE_SECONDS}))
 ORDER BY created_at, id
 LIMIT $1`;
@@ -129,15 +134,30 @@ export async function claimJob(
  * `$2` contract, `$3` this job, which is never counted against itself.
  */
 export const EXTEND_NOW_USED_SQL = `SELECT count(*)::int AS used FROM jobs
-WHERE user_id = $1::uuid AND network = 'testnet' AND contract_id = $2 AND kind = 'extend-now'
+WHERE user_id = $1::uuid AND network = $4::text AND contract_id = $2 AND kind = 'extend-now'
   AND id <> $3::uuid AND pulled_at IS NOT NULL AND pulled_at > now() - interval '24 hours'`;
 
 export async function extendNowUsedToday(query: Query, job: HostedJobSnapshot): Promise<number> {
-  const rows = await query(EXTEND_NOW_USED_SQL, [job.userId, job.contractId, job.id]);
+  const rows = await query(EXTEND_NOW_USED_SQL, [job.userId, job.contractId, job.id, job.network]);
   const used = rows[0]?.['used'];
   const n = typeof used === 'string' ? Number(used) : used;
   if (typeof n !== 'number' || !Number.isSafeInteger(n) || n < 0) throw new Error('JOB_ROW_SHAPE');
   return n;
+}
+
+/**
+ * Stroops pulled on one network in the rolling 24 hours (fase B3c, the mainnet daily cap). Counts
+ * every confirmed pull, refunded or not: the cap bounds what the engine may move, not what it keeps.
+ */
+export const PULLED_LAST_24H_SQL = `SELECT coalesce(sum(pull_amount), 0)::text AS pulled
+FROM jobs
+WHERE network = $1::text AND pull_tx_hash IS NOT NULL AND pulled_at > now() - interval '24 hours'`;
+
+export async function pulledLast24h(query: Query, network: HostedNetwork): Promise<bigint> {
+  const rows = await query(PULLED_LAST_24H_SQL, [network]);
+  const raw = rows[0]?.['pulled'];
+  if (typeof raw !== 'string' || !/^\d+$/.test(raw)) throw new Error('JOB_ROW_SHAPE');
+  return BigInt(raw);
 }
 
 export const LOAD_JOB_SQL = `SELECT ${JOB_COLUMNS} FROM jobs WHERE id = $1::uuid`;
@@ -185,9 +205,13 @@ export function rowToSnapshot(row: Readonly<Record<string, unknown>>): HostedJob
   };
 }
 
-export async function openJobs(query: Query, limit: number): Promise<HostedJobSnapshot[]> {
+export async function openJobs(
+  query: Query,
+  limit: number,
+  network: HostedNetwork = 'testnet',
+): Promise<HostedJobSnapshot[]> {
   if (!Number.isSafeInteger(limit) || limit < 1) throw new RangeError('invalid job limit');
-  return (await query(OPEN_JOBS_SQL, [limit])).map(rowToSnapshot);
+  return (await query(OPEN_JOBS_SQL, [limit, network])).map(rowToSnapshot);
 }
 
 export async function loadJob(query: Query, id: string): Promise<HostedJobSnapshot> {
