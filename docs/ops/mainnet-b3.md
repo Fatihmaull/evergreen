@@ -6,7 +6,7 @@
 
 | Where | What | B3 step |
 |---|---|---|
-| `apps/api/db/schema.sql` `jobs.network` | `CHECK (network = 'testnet')` | B3a migration |
+| `apps/api/db/schema.sql` `jobs.network`, `watch_items` autopilot CHECK | `network = 'testnet'` | B3a migration (0020) |
 | `apps/api/db/0015_alert_ledger_facts.sql` | `entry_ttl_facts`, `allowance_expiry_facts` `CHECK (network = 'testnet')` | B3a migration |
 | `apps/api/src/watchlist/routes.ts` | autopilot on a non-testnet item is `422 NETWORK_NOT_WRITABLE` | B3b, behind `AUTOPILOT_NETWORKS` |
 | `apps/api/src/jobs/routes.ts`, `apps/web/src/lib/extend-now.ts` | `POST /jobs` refuses any network but testnet; the dashboard posts `testnet` | B3b, B3d |
@@ -22,7 +22,7 @@ The wallet link challenge (`apps/api/src/auth/wallet-challenge.ts`) stays on the
 
 | Step | What | Turns money on? |
 |---|---|---|
-| B3a | Migration: allow `mainnet` in the three CHECKs (dev, staging, snapshot, production) | no |
+| B3a | Migration `0020_mainnet_network_checks.sql`: allow `mainnet` in the four CHECKs (dev, staging, snapshot, production) | no |
 | B3b | API: `AUTOPILOT_NETWORKS` (default `testnet`) gates autopilot and Extend now per network | no, unset everywhere |
 | B3c | Scheduler: engine per network. Mainnet runs only with its own `MAINNET_ENGINE_SECRET`, its own keyed RPC, `HOSTED_MODE_MAINNET=live`, and a hard per-job and per-day cap in code | no, until the secret and the mode are set |
 | B3d | Web: mainnet allowance screen (approve and revoke against the mainnet engine spender), network shown on every amount | no |
