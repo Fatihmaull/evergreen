@@ -86,6 +86,12 @@ export interface HostedChainOptions {
   readonly sleep?: (ms: number) => Promise<void>;
   /** Rent quote for the entries; the default simulates through `rpc`. */
   readonly quoteRent?: () => Promise<bigint>;
+  /**
+   * The network the RPC serves (fase B3c); testnet when left out. Sets the passphrase every
+   * envelope is signed for and the native XLM SAC address, which differ per network. The caller
+   * verifies the RPC's passphrase first.
+   */
+  readonly network?: 'testnet' | 'mainnet';
 }
 
 /**
@@ -93,10 +99,13 @@ export interface HostedChainOptions {
  * this, not a later estimate. Returns undefined when the envelope is missing or
  * is not that invoke.
  */
-export function pullAmountFromEnvelope(envelopeXdr: string | undefined): bigint | undefined {
+export function pullAmountFromEnvelope(
+  envelopeXdr: string | undefined,
+  passphrase: string = PASSPHRASE,
+): bigint | undefined {
   if (envelopeXdr === undefined || envelopeXdr === '') return undefined;
   try {
-    const parsed = TransactionBuilder.fromXDR(envelopeXdr, PASSPHRASE);
+    const parsed = TransactionBuilder.fromXDR(envelopeXdr, passphrase);
     if (!('operations' in parsed)) return undefined;
     const op = parsed.operations[0];
     if (op === undefined || op.type !== 'invokeHostFunction') return undefined;
@@ -121,7 +130,12 @@ export const EXPIRY_GRACE_SECONDS = 30;
 const INCLUSION_FEE = '1000';
 
 const PASSPHRASE = NETWORKS.testnet.passphrase;
+/** Testnet's native XLM SAC. Mainnet's is `nativeSacFor('mainnet')`. */
 export const NATIVE_SAC = Asset.native().contractId(PASSPHRASE);
+
+export function nativeSacFor(network: 'testnet' | 'mainnet'): string {
+  return Asset.native().contractId(NETWORKS[network].passphrase);
+}
 
 /** Depth-first search of an XDR wire object for a bigint field. */
 export function findBigint(value: unknown, field: string): bigint | undefined {
@@ -178,7 +192,9 @@ export function createHostedChain(options: HostedChainOptions): HostedChain {
     throw new ChainStepError('STEP_REJECTED');
   if (options.entryKeys.length === 0 || !Number.isSafeInteger(options.extendToLedgers))
     throw new ChainStepError('STEP_REJECTED');
-  const sac = new Contract(NATIVE_SAC);
+  const network = options.network ?? 'testnet';
+  const passphrase = NETWORKS[network].passphrase;
+  const sac = new Contract(nativeSacFor(network));
 
   async function poll(hash: string, declared: bigint): Promise<Included | null> {
     for (let i = 0; i < attempts; i += 1) {
@@ -239,7 +255,7 @@ export function createHostedChain(options: HostedChainOptions): HostedChain {
     const account = await server.getAccount(enginePublic);
     return new TransactionBuilder(new Account(enginePublic, account.sequenceNumber()), {
       fee: INCLUSION_FEE,
-      networkPassphrase: PASSPHRASE,
+      networkPassphrase: passphrase,
     });
   }
 
@@ -247,7 +263,7 @@ export function createHostedChain(options: HostedChainOptions): HostedChain {
     // A read: simulated, never signed or sent. The source only needs to be a valid key.
     const tx = new TransactionBuilder(new Account(enginePublic, '0'), {
       fee: INCLUSION_FEE,
-      networkPassphrase: PASSPHRASE,
+      networkPassphrase: passphrase,
     })
       .addOperation(sac.call(method, ...args))
       .setTimeout(TX_TIMEOUT_SECONDS)
@@ -288,7 +304,7 @@ export function createHostedChain(options: HostedChainOptions): HostedChain {
           extendTx(
             new TransactionBuilder(new Account(enginePublic, '0'), {
               fee: INCLUSION_FEE,
-              networkPassphrase: PASSPHRASE,
+              networkPassphrase: passphrase,
             }),
           ),
         );
@@ -311,7 +327,7 @@ export function createHostedChain(options: HostedChainOptions): HostedChain {
             typeof response.envelopeXdr === 'string'
               ? response.envelopeXdr
               : response.envelopeXdr?.toXDR('base64');
-          const landed = prior.amountStroops ?? pullAmountFromEnvelope(envelope);
+          const landed = prior.amountStroops ?? pullAmountFromEnvelope(envelope, passphrase);
           if (landed === undefined) throw new ChainStepError('BAD_RESULT');
           return { ...moved(included(prior.hash, 0n, response)), amountStroops: landed };
         }

@@ -327,6 +327,39 @@ describe('runHostedJob', () => {
     expect(mainnet.calls.simulate).toBe(0);
     expect(mainnet.calls.pull).toBe(0);
   });
+
+  it('runs a mainnet job only on a mainnet port, and books it on mainnet (fase B3c)', async () => {
+    const mainnetJob: HostedJobSnapshot = {
+      id: 'job-m2',
+      userId: '00000000-0000-4000-8000-000000000001',
+      network: 'mainnet',
+      contractId: CONTRACT,
+      kind: 'autopilot',
+      payerAccount: PAYER,
+      status: 'queued',
+      pullTxHash: null,
+      pullAmountStroops: null,
+      pullSubmittedHash: null,
+      extendTxHash: null,
+      extendRentChargedStroops: null,
+      refundTxHash: null,
+      shortfallStroops: null,
+    };
+    const c = chain(okExtend);
+    const job = ports({ chain: c, network: 'mainnet', snapshot: mainnetJob });
+    const outcome = await runHostedJob(job);
+    expect(outcome.status).toBe('extended');
+    expect(c.calls.pull).toBe(1);
+    expect(job.ledger.length).toBeGreaterThan(0);
+    expect(job.ledger.every((row) => row.network === 'mainnet')).toBe(true);
+
+    // A testnet job handed to a mainnet port is refused before any read.
+    const t = chain(okExtend);
+    const wrong = ports({ chain: t, network: 'mainnet' });
+    expect((await runHostedJob(wrong)).preflightReason).toBe('not-testnet');
+    expect(t.calls.simulate).toBe(0);
+    expect(t.calls.pull).toBe(0);
+  });
 });
 
 describe('runHostedJobs', () => {

@@ -16,14 +16,24 @@ import type { TenantPlan } from '@evergreen/engine/dist/tenants.js';
 import type { TenantRunReport } from '@evergreen/engine/dist/tenant-run.js';
 import { EvaluationError, type EvaluationSummary } from './evaluate.js';
 import type { ExtendPlan } from './extend-plan.js';
-import type { HostedEnv, HostedStageInput, HostedStageSummary } from './hosted-run.js';
+import type {
+  HostedEnv,
+  HostedStageInput,
+  HostedStageSummary,
+  MainnetHostedEnv,
+} from './hosted-run.js';
 import type { ObserveSummary } from './observe.js';
 import type { SweepEnv, SweepTickCounts } from './sweep.js';
 import { TickError } from './tick.js';
 
 export const SERVICE = 'evergreen-scheduler';
 
-export interface Env extends HostedEnv, SweepEnv {
+export interface Env extends HostedEnv, MainnetHostedEnv, SweepEnv {
+  /**
+   * Secret (fase B3c). The mainnet money pass's RPC, a keyed provider. Separate from the read-only
+   * `MAINNET_RPC_URL(S)`; the public keyless RPCs are never used to move money.
+   */
+  MAINNET_ENGINE_RPC_URL?: string;
   /** Secret. The scheduler's own role, never the owner's (docs/ops/neon-migrations.md). */
   DATABASE_URL?: string;
   /** Optional override; the RPC must still report the testnet passphrase. */
@@ -202,6 +212,28 @@ async function moneyStep(
       orphaned: counts.orphaned,
       deadlineHit: counts.deadlineHit,
     });
+    const m = counts.mainnet;
+    if (m !== undefined) {
+      runtime.log({
+        event: 'scheduler.money',
+        network: 'mainnet',
+        trigger,
+        environment: environmentOf(env),
+        dryRun: m.dryRun,
+        due: m.due,
+        enqueued: m.enqueued,
+        held: m.held,
+        jobs: m.jobs,
+        submitted: m.submitted,
+        refunded: m.refunded,
+        shortfall: m.shortfall,
+        preflightFailed: m.preflightFailed,
+        failed: m.failed,
+        orphaned: m.orphaned,
+        deadlineHit: m.deadlineHit,
+        capHit: m.capHit === true,
+      });
+    }
   } catch (error) {
     if (error instanceof TypeError || error instanceof ReferenceError) throw error;
     runtime.log({

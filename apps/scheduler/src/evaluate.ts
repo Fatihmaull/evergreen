@@ -89,11 +89,15 @@ export function summarise(plans: readonly TenantPlan[]): EvaluationSummary {
   return { dryRun: true, payers: plans.length, items, itemsWithoutBudget };
 }
 
-/** Reads the testnet plan through the read-only wrapper. A database failure is reported by code only. */
+/**
+ * Reads one network's plan (testnet unless `network` says mainnet, fase B3c) through the read-only
+ * wrapper. A database failure is reported by code only.
+ */
 export async function evaluate(
   query: TenantQuery,
   reader?: LedgerEntryReader,
   now: () => number = Date.now,
+  network: 'testnet' | 'mainnet' = 'testnet',
 ): Promise<{
   readonly plans: readonly TenantPlan[];
   readonly summary: EvaluationSummary;
@@ -103,7 +107,7 @@ export async function evaluate(
   const store = new PgTenantStore(readOnlyQuery(query));
   let plans: TenantPlan[];
   try {
-    plans = await planTenantsFromStore(store, 'testnet');
+    plans = await planTenantsFromStore(store, network);
   } catch (error) {
     if (error instanceof EvaluationError) throw error;
     // Driver and row-shape errors can carry connection details: keep the code only.

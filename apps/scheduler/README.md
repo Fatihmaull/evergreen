@@ -51,6 +51,12 @@ After the dry-run tenant pass (cut at 120 s), the tick runs `src/hosted-run.ts`:
 | `ENGINE_SECRET` | secret | live only | The testnet engine account's S-key (PH2-E4-03), never the treasury's. Fatih runs `wrangler secret put` himself |
 | `ALLOWANCE_RETRY_MARGIN_STROOPS` | var | live only | The retry margin in stroops. No default: unset means every preflight fails `margin-unset` and nothing is pulled |
 | `HOSTED_MAX_JOBS_PER_TICK` | var | no | 1–10, default 3 |
+| `HOSTED_MODE_MAINNET` | var | no | Fase B3c. `live` turns on a **separate** mainnet money pass after the testnet one; anything else, or any of the four below missing, is dry-run and reads nothing |
+| `MAINNET_ENGINE_SECRET` | secret | mainnet live only | The mainnet engine account's S-key. Refused if equal to `ENGINE_SECRET`. Fatih pipes it in, never pasted |
+| `MAINNET_ENGINE_RPC_URL` | secret | mainnet live only | A keyed `https:` mainnet RPC for the money path; must report the mainnet passphrase. The public keyless `MAINNET_RPC_URLS` are for reads only and never move money |
+| `MAINNET_MAX_PULL_PER_JOB_STROOPS` | var | mainnet live only | Hard cap on one mainnet pull, at most 10,000,000 (1 XLM, code ceiling) |
+| `MAINNET_MAX_PULL_PER_DAY_STROOPS` | var | mainnet live only | Hard cap on mainnet pulls in a rolling 24 hours, at most 50,000,000 (5 XLM, code ceiling). Reached, the pass starts no new pull; jobs already pulled still finish and refund |
+| `MAINNET_ALLOWANCE_RETRY_MARGIN_STROOPS` | var | mainnet live only | The mainnet retry margin. No default, as for testnet |
 
 There is no `wrangler.jsonc` in this package yet: the Worker name, the cron expression and the bindings are DevOps' (design §8). Import `NETWORKS` from core costs about 400 bytes in a bundle (the Stellar SDK is tree-shaken out).
 

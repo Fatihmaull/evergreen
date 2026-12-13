@@ -34,7 +34,9 @@ import {
   extendNowUsedToday,
   loadJob,
   openJobs,
+  pulledLast24h,
   saveStatements,
+  type HostedNetwork,
   type EnqueueItem,
   type Query,
   type Transaction,
@@ -50,6 +52,14 @@ export interface HostedEnv {
 
 export interface HostedConfig {
   readonly mode: 'dry-run' | 'live';
+  /** The network this pass serves; testnet when left out (fase B3c). */
+  readonly network?: HostedNetwork;
+  /**
+   * Mainnet only: hard caps in stroops on what one job may pull and what the pass may pull in a
+   * rolling 24 hours, on top of each item's own budget. Both are set whenever mainnet is live.
+   */
+  readonly maxPullPerJobStroops?: bigint;
+  readonly maxPullPerDayStroops?: bigint;
   /** Present only in live mode. */
   readonly engine?: Keypair;
   readonly retryMarginStroops: bigint | undefined;
@@ -77,6 +87,63 @@ export function parseHostedConfig(env: HostedEnv): HostedConfig {
   )
     return { mode: 'dry-run', ...base };
   return { mode: 'live', engine: Keypair.fromSecret(secret), ...base };
+}
+
+/**
+ * Fase B3c. The mainnet money pass's settings, read from its own variables so nothing of the
+ * testnet pass carries over. Live needs all of: `HOSTED_MODE_MAINNET=live`, a valid
+ * `MAINNET_ENGINE_SECRET` that is not the testnet `ENGINE_SECRET`, and both caps set within the
+ * ceilings below. Anything missing or malformed is dry-run. One job per tick.
+ */
+export interface MainnetHostedEnv {
+  HOSTED_MODE_MAINNET?: string;
+  MAINNET_ENGINE_SECRET?: string;
+  ENGINE_SECRET?: string;
+  MAINNET_ALLOWANCE_RETRY_MARGIN_STROOPS?: string;
+  MAINNET_MAX_PULL_PER_JOB_STROOPS?: string;
+  MAINNET_MAX_PULL_PER_DAY_STROOPS?: string;
+}
+
+/** Code ceilings for the mainnet caps: 1 XLM per job, 5 XLM per 24 hours. Raising them is a code change. */
+export const MAINNET_PER_JOB_CEILING_STROOPS = 10_000_000n;
+export const MAINNET_PER_DAY_CEILING_STROOPS = 50_000_000n;
+
+function capWithin(text: string | undefined, ceiling: bigint): bigint | undefined {
+  if (text === undefined || !/^\d{1,15}$/.test(text)) return undefined;
+  const value = BigInt(text);
+  return value > 0n && value <= ceiling ? value : undefined;
+}
+
+export function parseMainnetHostedConfig(env: MainnetHostedEnv): HostedConfig {
+  const marginText = env.MAINNET_ALLOWANCE_RETRY_MARGIN_STROOPS;
+  const retryMarginStroops =
+    marginText !== undefined && /^\d{1,15}$/.test(marginText) ? BigInt(marginText) : undefined;
+  const perJob = capWithin(env.MAINNET_MAX_PULL_PER_JOB_STROOPS, MAINNET_PER_JOB_CEILING_STROOPS);
+  const perDay = capWithin(env.MAINNET_MAX_PULL_PER_DAY_STROOPS, MAINNET_PER_DAY_CEILING_STROOPS);
+  const base = {
+    network: 'mainnet' as const,
+    retryMarginStroops,
+    maxJobs: 1,
+    deadlineMs: MONEY_STEP_DEADLINE_MS,
+  };
+  const secret = env.MAINNET_ENGINE_SECRET;
+  if (
+    env.HOSTED_MODE_MAINNET !== 'live' ||
+    secret === undefined ||
+    !StrKey.isValidEd25519SecretSeed(secret) ||
+    secret === env.ENGINE_SECRET ||
+    perJob === undefined ||
+    perDay === undefined ||
+    perJob > perDay
+  )
+    return { mode: 'dry-run', ...base };
+  return {
+    mode: 'live',
+    engine: Keypair.fromSecret(secret),
+    maxPullPerJobStroops: perJob,
+    maxPullPerDayStroops: perDay,
+    ...base,
+  };
 }
 
 export interface HostedStageInput {
@@ -109,6 +176,10 @@ export interface HostedStageSummary extends HostedJobCounts {
   /** Open jobs skipped because their item is no longer in the plan. Needs an operator. */
   readonly orphaned: number;
   readonly deadlineHit: boolean;
+  /** Mainnet only: the pass stopped because the 24-hour pull cap was reached. */
+  readonly capHit?: boolean;
+  /** Fase B3c: the mainnet pass's own counts, present only when that pass ran live. */
+  readonly mainnet?: HostedStageSummary;
 }
 
 const key = (userId: string, contractId: string): string => `${userId}\u0000${contractId}`;
@@ -118,6 +189,7 @@ export async function runHostedStage(
   deps: HostedStageDeps,
 ): Promise<HostedStageSummary> {
   const { config } = deps;
+  const network: HostedNetwork = config.network ?? 'testnet';
   const now = deps.now ?? Date.now;
   const started = now();
   const due: EnqueueItem[] = input.extendPlan.requests.flatMap((request) =>
@@ -129,6 +201,12 @@ export async function runHostedStage(
   );
   const empty = { due: due.length, enqueued: 0, held: 0, orphaned: 0, deadlineHit: false };
   if (config.mode !== 'live') return { ...hostedJobCounts([]), ...empty };
+  const perJobCap = config.maxPullPerJobStroops;
+  const perDayCap = config.maxPullPerDayStroops;
+  // Mainnet live always has both caps (parseMainnetHostedConfig). Refuse rather than run uncapped.
+  if (network === 'mainnet' && (perJobCap === undefined || perDayCap === undefined))
+    return { ...hostedJobCounts([]), ...empty };
+  let capHit = false;
 
   const items = new Map<string, TenantItem>();
   for (const plan of input.plans)
@@ -139,7 +217,7 @@ export async function runHostedStage(
   let held = 0;
   for (const d of due) {
     const item = items.get(key(d.userId, d.contractId));
-    const last = await lastAutopilotJob(deps.query, d.userId, d.contractId);
+    const last = await lastAutopilotJob(deps.query, d.userId, d.contractId, network);
     const verdict =
       item === undefined
         ? 'run'
@@ -160,6 +238,7 @@ export async function runHostedStage(
     deps.query,
     toEnqueue,
     autopilotWindow(input.observedLedger),
+    network,
   );
 
   const outcomes: HostedJobOutcome[] = [];
@@ -170,10 +249,20 @@ export async function runHostedStage(
     ((entry: Readonly<Record<string, unknown>>) => {
       console.error(JSON.stringify(entry));
     });
-  for (const job of await openJobs(deps.query, config.maxJobs)) {
+  for (const job of await openJobs(deps.query, config.maxJobs, network)) {
     if (now() - started >= config.deadlineMs) {
       deadlineHit = true;
       break;
+    }
+    // The 24-hour cap stops new pulls only. A job that already pulled (or signed a pull) still
+    // finishes, so its extend and refund are never held back by the cap.
+    let pulledToday = 0n;
+    if (perDayCap !== undefined && job.pullTxHash === null && job.pullSubmittedHash === null) {
+      pulledToday = await pulledLast24h(deps.query, network);
+      if (pulledToday >= perDayCap) {
+        capHit = true;
+        break;
+      }
     }
     // One runner. A second tick that also saw this row gets no row back and skips it.
     if (!(await claimJob(deps.query, job.id))) continue;
@@ -193,9 +282,19 @@ export async function runHostedStage(
       outcomes.push(
         await runHostedJob({
           mode: 'live',
+          network,
           retryMarginStroops: config.retryMarginStroops,
           chain,
-          budget: (estimate) => checkBudget(item, estimate),
+          budget: (estimate) => {
+            // Mainnet caps first: an estimate over either one is refused as a budget limit.
+            if (
+              estimate !== undefined &&
+              ((perJobCap !== undefined && estimate > perJobCap) ||
+                (perDayCap !== undefined && pulledToday + estimate > perDayCap))
+            )
+              return 'over-per-job';
+            return checkBudget(item, estimate);
+          },
           extendNowUsedToday: () => extendNowUsedToday(deps.query, job),
           load: () => loadJob(deps.query, job.id),
           save: (next, rows) => deps.transaction(saveStatements(next, rows)),
@@ -228,5 +327,45 @@ export async function runHostedStage(
     held,
     orphaned,
     deadlineHit,
+    ...(network === 'mainnet' ? { capHit } : {}),
   };
+}
+
+/** Fase B3c: what one mainnet money pass needs, injected so it can be tested without a chain. */
+export interface MainnetPassDeps {
+  readonly config: HostedConfig;
+  /** `MAINNET_ENGINE_RPC_URL`, a secret (a keyed provider). Never the public read-only RPCs. */
+  readonly rpcUrl: string | undefined;
+  /** True only when the RPC reports the mainnet passphrase. */
+  readonly verify: (rpcUrl: string) => Promise<boolean>;
+  /** The mainnet plan and the latest mainnet ledger, read through `rpcUrl`. */
+  readonly plan: (rpcUrl: string) => Promise<HostedStageInput>;
+  /** `runHostedStage` with the mainnet chain port for `rpcUrl`. */
+  readonly stage: (rpcUrl: string, input: HostedStageInput) => Promise<HostedStageSummary>;
+}
+
+export type MainnetPassResult =
+  | { readonly ran: false; readonly reason: 'dry-run' | 'rpc-unset' | 'rpc-not-mainnet' }
+  | { readonly ran: true; readonly summary: HostedStageSummary };
+
+/**
+ * Runs after the testnet pass, never instead of it. Does nothing (and reads nothing) unless the
+ * mainnet config is live, and then only through an `https:` RPC that proves the mainnet passphrase.
+ */
+function isHttpsUrl(url: string): boolean {
+  try {
+    return new URL(url).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export async function runMainnetPass(deps: MainnetPassDeps): Promise<MainnetPassResult> {
+  if (deps.config.mode !== 'live' || deps.config.network !== 'mainnet')
+    return { ran: false, reason: 'dry-run' };
+  const url = deps.rpcUrl?.trim();
+  if (url === undefined || !isHttpsUrl(url)) return { ran: false, reason: 'rpc-unset' };
+  if (!(await deps.verify(url))) return { ran: false, reason: 'rpc-not-mainnet' };
+  const input = await deps.plan(url);
+  return { ran: true, summary: await deps.stage(url, input) };
 }

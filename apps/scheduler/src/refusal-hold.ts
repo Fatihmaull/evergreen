@@ -33,7 +33,7 @@ export const CHAIN_REFUSAL_RETRY_MS = 60 * 60 * 1000;
 export const LAST_AUTOPILOT_JOB_SQL = `SELECT status, payer_account, preflight,
   (extract(epoch from created_at) * 1000)::float8 AS created_ms
 FROM jobs
-WHERE user_id = $1::uuid AND network = 'testnet' AND contract_id = $2 AND kind = 'autopilot'
+WHERE user_id = $1::uuid AND network = $3::text AND contract_id = $2 AND kind = 'autopilot'
 ORDER BY created_at DESC, id DESC
 LIMIT 1`;
 
@@ -97,7 +97,8 @@ export async function lastAutopilotJob(
   query: Query,
   userId: string,
   contractId: string,
+  network: 'testnet' | 'mainnet' = 'testnet',
 ): Promise<LastAutopilotJob | undefined> {
-  const rows = await query(LAST_AUTOPILOT_JOB_SQL, [userId, contractId]);
+  const rows = await query(LAST_AUTOPILOT_JOB_SQL, [userId, contractId, network]);
   return rows[0] === undefined ? undefined : parseLast(rows[0]);
 }
