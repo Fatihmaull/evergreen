@@ -28,7 +28,7 @@ The wallet link challenge (`apps/api/src/auth/wallet-challenge.ts`) stays on the
 | B3b | API: `AUTOPILOT_NETWORKS` (default `testnet`) gates autopilot and Extend now per network. Turning autopilot on for a mainnet item copies the user's own linked wallet to a mainnet `wallets` row (same G-account, same owner, never another user's); unlinking a wallet removes every network's row | no, unset everywhere |
 | B3c | Scheduler: a separate mainnet pass after the testnet one. Live only with `HOSTED_MODE_MAINNET=live`, its own `MAINNET_ENGINE_SECRET` (never the testnet key), a keyed `MAINNET_ENGINE_RPC_URL` that proves the mainnet passphrase, and both caps `MAINNET_MAX_PULL_PER_JOB_STROOPS` (ceiling 1 XLM in code) and `MAINNET_MAX_PULL_PER_DAY_STROOPS` (ceiling 5 XLM). One job per tick. Variables in `apps/scheduler/README.md` | no, until the secret and the mode are set |
 | B3d | Web: mainnet allowance screen (approve and revoke against the mainnet engine spender), network shown on every amount | no |
-| B3e | **Canary on staging:** one contract of Fatih's, Fatih's own mainnet wallet, allowance at most 5 XLM, per-job cap 0.5 XLM. Run until 3 extends book with 0 unexplained and 0 subsidy | **yes, capped** |
+| B3e | **Canary on staging** (runbook: [`mainnet-canary.md`](mainnet-canary.md)): one contract of Fatih's, Fatih's own mainnet wallet, allowance at most 5 XLM, per-job cap 0.5 XLM. Run until 3 extends book with 0 unexplained and 0 subsidy | **yes, capped** |
 | B3f | Production mainnet: the same switches on `evergreen-scheduler` / `evergreen-api`, after Fatih reads the canary books | **yes** |
 
 ## Only Fatih
