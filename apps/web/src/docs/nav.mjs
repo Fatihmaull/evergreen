@@ -72,6 +72,12 @@ export const DOC_NAV = [
         title: 'Account and watchlist',
         blurb: 'Optional email sign-in, linking a wallet, and the watchlist: what each does today.',
       },
+      {
+        route: '/docs/custody/',
+        title: 'Custody statement',
+        blurb:
+          'What we hold for the hosted autopilot, what a job moves, and what a leaked key could take.',
+      },
     ],
   },
   {

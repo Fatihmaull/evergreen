@@ -16,6 +16,11 @@ export const meta = {
 
 export function render() {
   return `
+    <p class="note">
+      This page covers the CLI and the engine you run yourself. For the hosted autopilot, where our
+      engine spends under an allowance you sign, read the <a href="/docs/custody/">custody statement</a>.
+    </p>
+
     <h2 id="custody">It holds a key</h2>
     <p>
       The engine’s implemented execution path uses a <strong>plain funded Ed25519 account</strong>
