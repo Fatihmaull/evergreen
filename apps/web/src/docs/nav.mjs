@@ -75,7 +75,8 @@ export const DOC_NAV = [
       {
         route: '/docs/custody/',
         title: 'Custody statement',
-        blurb: 'What we hold for the hosted autopilot, what a job moves, and what a leaked key could take.',
+        blurb:
+          'What we hold for the hosted autopilot, what a job moves, and what a leaked key could take.',
       },
     ],
   },
