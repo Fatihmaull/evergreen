@@ -33,3 +33,20 @@ test('only allowed Workers and secret names', () => {
   assert.throws(() => seal(drop.publicKey, { 'api.DATABASE_URL': 'a\nb' }), /bad value/);
   assert.throws(() => seal(drop.publicKey, {}), /1 to 8/);
 });
+
+test('empty, oversized and too many values are refused', () => {
+  const drop = openDrop();
+  assert.throws(() => seal(drop.publicKey, { 'api.DATABASE_URL': '' }), /bad value/);
+  assert.throws(() => seal(drop.publicKey, { 'api.DATABASE_URL': 'x'.repeat(4097) }), /bad value/);
+  const many = {};
+  for (let i = 0; i < 9; i += 1) many[`api.DATABASE_URL${i}`] = 'x';
+  assert.throws(() => seal(drop.publicKey, many));
+});
+
+test('a malformed envelope or public key is refused', () => {
+  const drop = openDrop();
+  const envelope = seal(drop.publicKey, values);
+  assert.throws(() => unseal(drop.privatePem, { ...envelope, v: 2 }), /bad envelope/);
+  assert.throws(() => unseal(drop.privatePem, { ...envelope, epk: 'AAAA' }));
+  assert.throws(() => seal('AAAA', values), /bad public key/);
+});
