@@ -25,7 +25,7 @@
     "bundle": "esbuild src/bin.ts --bundle --platform=node --format=esm --external:@stellar/stellar-sdk --external:@modelcontextprotocol/sdk --external:zod --sourcemap --outfile=dist/evergreen-mcp.mjs"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.1",
+    "@modelcontextprotocol/sdk": "1.32.2",
     "@stellar/stellar-sdk": "17.4.0",
     "zod": "4.6.7"
   },
