@@ -75,6 +75,7 @@ describe('extend refuses before anything can be prepared or signed', () => {
     ],
 
     ['repeated --ledgers', [...base, '--ledgers', '30'], REPEATED],
+    ['repeated --ledgers in equals form', ['extend', A, '--ledgers=20', '--ledgers=-1'], REPEATED],
     [
       'repeated --source-account',
       [...base, '--source-account', G, '--source-account', G],
@@ -87,8 +88,39 @@ describe('extend refuses before anything can be prepared or signed', () => {
 
     ['option with no value at the end', ['extend', A, '--ledgers'], NO_VALUE],
     ['value that is another flag', [...base, '--keys-file', '--json'], NO_VALUE],
-    ['negative number as a value', ['extend', A, '--ledgers', '-1'], NO_VALUE],
+    ['non-numeric option given a negative token', [...base, '--keys-file', '-1'], NO_VALUE],
+    // CLI-N42: `-1` is an invalid ledger count. A following flag is still missing.
+    ['--ledgers followed by a flag', ['extend', A, '--ledgers', '--json'], NO_VALUE],
+    [
+      '--ledgers followed by --source-account',
+      ['extend', A, '--ledgers', '--source-account', G],
+      NO_VALUE,
+    ],
+    ['equals form with an empty value', ['extend', A, '--ledgers='], NO_VALUE],
+    ['negative ledgers', ['extend', A, '--ledgers', '-1', '--source-account', G], LEDGERS],
+    [
+      'negative ledgers in equals form',
+      ['extend', A, '--ledgers=-1', '--source-account', G],
+      LEDGERS,
+    ],
+    ['negative zero ledgers', ['extend', A, '--ledgers', '-0'], LEDGERS],
+    ['equals zero ledgers', ['extend', A, '--ledgers=0'], LEDGERS],
+    ['negative fractional ledgers', ['extend', A, '--ledgers', '-1.5'], LEDGERS],
+    ['equals fractional ledgers', ['extend', A, '--ledgers=1.5'], LEDGERS],
+    ['negative exponent ledgers', ['extend', A, '--ledgers', '-1e3'], LEDGERS],
+    ['equals exponent ledgers', ['extend', A, '--ledgers=1e3'], LEDGERS],
     ['fee cap that is another flag', [...live.slice(0, -1), '--json'], NO_VALUE],
+    [
+      'negative fee cap',
+      [...base, '--submit', '--secret-env', 'TEST_SECRET', '--max-fee-stroops', '-5'],
+      LIVE_ONLY,
+    ],
+    [
+      'negative fee cap in equals form',
+      [...base, '--submit', '--secret-env', 'TEST_SECRET', '--max-fee-stroops=-5'],
+      LIVE_ONLY,
+    ],
+    ['negative zero fee cap', [...live.slice(0, -1), '-0'], LIVE_ONLY],
     ['empty value', [...base, '--source-account', ''], NO_VALUE],
 
     ['unknown flag', [...base, '--no-such-option'], UNKNOWN],
@@ -191,6 +223,32 @@ describe('extend refuses before anything can be prepared or signed', () => {
     expect(deps.run).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['--ledgers -1', ['extend', A, '--ledgers', '-1', '--source-account', G]],
+    ['--ledgers=-1', ['extend', A, '--ledgers=-1', '--source-account', G]],
+  ])('%s is exactly the ledger rule and does not run', async (_label, args) => {
+    const deps = makeDeps();
+    expect(await runExtendCli(args, deps)).toStrictEqual({
+      stdout: '',
+      stderr: LEDGERS,
+      exitCode: 2,
+    });
+    expect(deps.run).not.toHaveBeenCalled();
+    expect(deps.readKeysFile).not.toHaveBeenCalled();
+  });
+
+  it('keeps a following flag as a missing --ledgers value', async () => {
+    const deps = makeDeps();
+    expect(
+      await runExtendCli(['extend', A, '--ledgers', '--source-account', G], deps),
+    ).toStrictEqual({
+      stdout: '',
+      stderr: NO_VALUE,
+      exitCode: 2,
+    });
+    expect(deps.run).not.toHaveBeenCalled();
+  });
+
   it('refuses when neither a flag nor a default names a payer', async () => {
     const deps = makeDeps();
     delete (deps as { sourceAccount?: string }).sourceAccount;
@@ -273,6 +331,26 @@ describe('extend hands the run exactly what was asked, and never more', () => {
     const deps = makeDeps();
     await runExtendCli(['extend', A, '--ledgers', String(Number.MAX_SAFE_INTEGER)], deps);
     expect(deps.run.mock.calls[0]?.[0].additionalLedgers).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  it('accepts --ledgers=N as the same increment as a separate argument', async () => {
+    const deps = makeDeps();
+    const output = await runExtendCli(['extend', A, '--ledgers=20', '--source-account', G2], deps);
+    expect(output.exitCode).toBe(0);
+    expect(deps.run.mock.calls[0]?.[0]).toMatchObject({
+      additionalLedgers: 20,
+      sourceAccount: G2,
+    });
+  });
+
+  it('accepts --max-fee-stroops=N on a live extend', async () => {
+    const deps = makeDeps();
+    const output = await runExtendCli(
+      [...base, '--submit', '--secret-env', 'TEST_SECRET', '--max-fee-stroops=1000'],
+      deps,
+    );
+    expect(output.exitCode).toBe(0);
+    expect(deps.run.mock.calls[0]?.[0]).toMatchObject({ submit: true, maxFeeStroops: '1000' });
   });
 
   it('accepts a secret NAME that starts with an underscore and contains digits', async () => {
