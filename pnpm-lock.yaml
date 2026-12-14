@@ -28,8 +28,8 @@ importers:
         specifier: 6.0.1
         version: 6.0.1
       '@stellar/stellar-sdk':
-        specifier: 17.4.0
-        version: 17.4.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+        specifier: 17.5.0
+        version: 17.5.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       '@types/node':
         specifier: 26.6.11
         version: 26.6.11
@@ -73,8 +73,8 @@ importers:
         specifier: 1.2.0
         version: 1.2.0
       '@stellar/stellar-sdk':
-        specifier: 17.4.0
-        version: 17.4.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+        specifier: 17.5.0
+        version: 17.5.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
     devDependencies:
       '@electric-sql/pglite':
         specifier: 0.6.1
@@ -104,8 +104,8 @@ importers:
         specifier: 1.2.0
         version: 1.2.0
       '@stellar/stellar-sdk':
-        specifier: 17.4.0
-        version: 17.4.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+        specifier: 17.5.0
+        version: 17.5.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
     devDependencies:
       '@electric-sql/pglite':
         specifier: 0.6.1
@@ -114,8 +114,8 @@ importers:
   packages/cli:
     dependencies:
       '@stellar/stellar-sdk':
-        specifier: 17.4.0
-        version: 17.4.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+        specifier: 17.5.0
+        version: 17.5.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
     devDependencies:
       '@evergreen-stellar/core':
         specifier: workspace:*
@@ -133,8 +133,8 @@ importers:
         specifier: workspace:*
         version: link:../shared-types
       '@stellar/stellar-sdk':
-        specifier: 17.4.0
-        version: 17.4.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+        specifier: 17.5.0
+        version: 17.5.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
 
   packages/engine:
     dependencies:
@@ -155,8 +155,8 @@ importers:
         specifier: 1.32.1
         version: 1.32.1(supports-color@7.2.0)(zod@4.6.7)
       '@stellar/stellar-sdk':
-        specifier: 17.4.0
-        version: 17.4.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
+        specifier: 17.5.0
+        version: 17.5.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -630,8 +630,8 @@ packages:
     resolution: {integrity: sha512-HBDNKnxr+ecdaEmbZ0mcKkirOF8tXXEbWSw34P3wT40Tn3g+u+cCH17xAWZymzscq8cojHB8340pR8QNVaD32w==}
     engines: {node: '>=22.0.0', pnpm: '>=10.0.0'}
 
-  '@stellar/stellar-sdk@17.4.0':
-    resolution: {integrity: sha512-IX6gi62yWQ+6Oz56LsVEEeSViSOWJL3BkttftwVmVsu+62nLTWNVsCmTWEzwgNLT/q5HGP25OnlU+hhy2E4wwA==}
+  '@stellar/stellar-sdk@17.5.0':
+    resolution: {integrity: sha512-jjxOLZOC/7EPK2ck8IRA5SpZzE4rqPeB7SwsPmzHwOw8rFDJY8v26ovMJTLcCXsbp9spvqqYkJrkGQSxTyhbWg==}
     engines: {node: '>=22.12.0'}
     hasBin: true
 
@@ -2004,7 +2004,7 @@ snapshots:
 
   '@stellar/js-xdr@5.0.0': {}
 
-  '@stellar/stellar-sdk@17.4.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
+  '@stellar/stellar-sdk@17.5.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)':
     dependencies:
       '@exodus/bytes': 1.15.1(@noble/hashes@2.4.0)
       '@noble/ed25519': 3.2.0
