@@ -30,7 +30,7 @@ Development (optional) → staging (every merge to `main`) → production (appro
    cd apps/api       && npx wrangler secret put EMAIL_API_KEY --env dev   # a Resend API key
    cd apps/scheduler && npx wrangler secret put DATABASE_URL  --env dev   # Neon branch dev, role eg_scheduler
    ```
-   The connection strings are on the Neon console, branch `dev`, Connect, with the role chosen. Until these are set, sign-in on development answers 503.
+   The connection strings are on the Neon console, branch `dev`, Connect, with the role chosen. Until these are set, sign-in on development answers 503. Without a laptop: **Secret drop** ([`secret-drop.md`](secret-drop.md)) installs them from a sealed envelope.
 
 Development's scheduler stays dry-run. It shares staging's engine spender, and the `dev` database started as a copy of staging's, so a live development engine would act on staging's allowances. Going live there needs its own key in the table below first.
 
