@@ -5,7 +5,7 @@ How a Worker secret reaches Cloudflare without its value appearing in a log, a w
 ## How it works
 
 1. Dispatch **Secret drop** from `main` (other refs are refused) with `target` (`development` or `staging`) and `branch` (where the envelope will be pushed).
-2. The runner makes a one-time X25519 key pair and publishes only the **public** key: in its log, its summary, and a notice annotation (readable through the check-run annotations API while the run waits).
+2. The runner makes a one-time X25519 key pair and publishes only the **public** key: in its log, its summary, and the name of the waiting step (the jobs API shows it while the run waits).
 3. The operator seals a JSON object for that public key and pushes it to `.secret-drop/<run id>.json` on that branch:
    ```
    echo '{"api.DATABASE_URL":"…","scheduler.DATABASE_URL":"…","api.EMAIL_API_KEY":"…"}' \
