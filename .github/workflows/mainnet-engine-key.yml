@@ -1,0 +1,97 @@
+# Creates (or rotates) an environment's MAINNET engine key for the B3c mainnet money pass
+# (docs/ops/mainnet-b3.md). Fatih, 2026-12-14: "buatin sekalian workflow nya".
+#
+#   1. Refuses if the scheduler already has MAINNET_ENGINE_SECRET, unless `rotate` is ticked.
+#   2. Generates a keypair on the runner; the secret goes to a 0600 file, is masked, and is piped
+#      into `wrangler secret put MAINNET_ENGINE_SECRET`. It is never printed; the file is shredded.
+#   3. Prints the PUBLIC key and whether it exists on mainnet. Mainnet has no friendbot: Fatih
+#      funds it from his own wallet (start: 10 XLM).
+#
+# Setting the secret moves no money: the mainnet pass stays dry-run until HOSTED_MODE_MAINNET=live
+# and the caps and the keyed RPC are set. Rotating changes the spender: every allowance approved
+# to the old public key stops working, and the old account's XLM stays with the old key (move it
+# first, from a laptop, if it holds any).
+name: Mainnet engine key
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Whose scheduler gets the key'
+        type: choice
+        options: [staging, production]
+        required: true
+      rotate:
+        description: 'Replace an existing key (allowances to the old key stop working)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: mainnet-engine-key
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  WRANGLER_VERSION: '4.156.0'
+
+jobs:
+  key:
+    name: mainnet engine key for ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: create and install the key (secret never printed)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          TARGET: ${{ inputs.environment }}
+          ROTATE: ${{ inputs.rotate }}
+        run: |
+          set -euo pipefail
+          case "$TARGET" in
+            staging) ENV_FLAG=(--env preview) ;;   # evergreen-scheduler-preview
+            production) ENV_FLAG=() ;;             # evergreen-scheduler
+            *) echo "::error::unknown environment"; exit 1 ;;
+          esac
+          cd apps/scheduler
+          if npx --yes "wrangler@${WRANGLER_VERSION}" secret list "${ENV_FLAG[@]}" --format json \
+              | jq -e 'any(.[]; .name == "MAINNET_ENGINE_SECRET")' >/dev/null; then
+            if [ "$ROTATE" != "true" ]; then
+              echo "::error::$TARGET scheduler already has MAINNET_ENGINE_SECRET. Not overwritten (tick rotate to replace it)."
+              exit 1
+            fi
+            echo "::warning::rotating the $TARGET mainnet engine key: allowances approved to the old key stop working"
+          fi
+          umask 077
+          KEYFILE="$(mktemp)"
+          trap 'shred -u "$KEYFILE" 2>/dev/null || rm -f "$KEYFILE"' EXIT
+          PUB="$(node -e "
+            const { Keypair } = require('@stellar/stellar-sdk');
+            const k = Keypair.random();
+            require('fs').writeFileSync(process.argv[1], k.secret());
+            process.stdout.write(k.publicKey());
+          " "$KEYFILE")"
+          echo "::add-mask::$(cat "$KEYFILE")"
+          tr -d '\n' < "$KEYFILE" | npx --yes "wrangler@${WRANGLER_VERSION}" secret put MAINNET_ENGINE_SECRET "${ENV_FLAG[@]}" >/dev/null
+          npx --yes "wrangler@${WRANGLER_VERSION}" secret list "${ENV_FLAG[@]}" --format json \
+            | jq -e 'any(.[]; .name == "MAINNET_ENGINE_SECRET")' >/dev/null
+          CODE="$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "https://horizon.stellar.org/accounts/${PUB}")"
+          if [ "$CODE" = "200" ]; then FUNDED="yes"; else FUNDED="no (send at least 2 XLM to create it; start with 10)"; fi
+          {
+            echo "### Mainnet engine key for $TARGET"
+            echo ""
+            echo "- Public key (mainnet engine spender): \`$PUB\`"
+            echo "- Exists on mainnet: $FUNDED"
+            echo "- MAINNET_ENGINE_SECRET installed on the $TARGET scheduler; the secret was never printed."
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "public key: $PUB"
+          echo "exists on mainnet: $FUNDED"

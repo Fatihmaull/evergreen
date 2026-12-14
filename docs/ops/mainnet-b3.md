@@ -33,6 +33,6 @@ The wallet link challenge (`apps/api/src/auth/wallet-challenge.ts`) stays on the
 
 ## Only Fatih
 
-- A mainnet engine keypair per environment (staging, then production), funded with a small XLM float (start: 10 XLM), secret piped into the Worker, never pasted.
-- A keyed mainnet RPC for the money path (the public keyless RPCs from B1 are rate-limited with no SLA; fine for reads only), set as a secret.
+- A mainnet engine keypair per environment (staging, then production): **Mainnet engine key** workflow makes it on a runner and installs `MAINNET_ENGINE_SECRET` (never printed). Fatih funds the printed public key with a small XLM float (start: 10 XLM).
+- A keyed mainnet RPC for the money path (the public keyless RPCs from B1 are rate-limited with no SLA; fine for reads only): Fatih signs up with a provider; the URL goes in as `MAINNET_ENGINE_RPC_URL` through **Secret drop** ([`secret-drop.md`](secret-drop.md)).
 - The canary wallet's `approve` in Freighter, and the go for B3e and B3f.

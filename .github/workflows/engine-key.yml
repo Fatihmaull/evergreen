@@ -9,7 +9,7 @@
 #   3. funds the account with testnet friendbot and reads it back from Horizon;
 #   4. prints the PUBLIC key, which goes into TESTNET_ENGINE_SPENDERS in apps/web/src/lib/allowance.ts.
 #
-# Testnet only. A mainnet engine key is Fatih's own step (docs/ops/mainnet-b3.md).
+# Testnet only. The mainnet engine key has its own workflow, mainnet-engine-key.yml.
 # Setting the secret changes no mode: the scheduler stays dry-run until HOSTED_MODE=live.
 name: Engine key (testnet)
 
