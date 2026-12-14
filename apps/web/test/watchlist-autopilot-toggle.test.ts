@@ -49,12 +49,21 @@ describe('autopilot cell controls', () => {
     expect(html).not.toContain('<button');
   });
 
-  test('off on mainnet says testnet-only and offers nothing', () => {
+  test('off on mainnet, where the API does not accept it, says so and offers nothing', () => {
     const html = autopilotCell(off({ network: 'mainnet' } as Partial<WatchItem>), {
       linkedWallets: [PAYER],
     });
-    expect(html).toContain('testnet-only');
+    expect(html).toContain('not open on mainnet here yet');
     expect(html).not.toContain('<button');
+  });
+
+  test('off on mainnet, where the API accepts it (B3d), offers Turn on', () => {
+    const html = autopilotCell(
+      off({ network: 'mainnet', autopilotWritable: true } as Partial<WatchItem>),
+      { linkedWallets: [PAYER] },
+    );
+    expect(html).toContain('Turn on autopilot');
+    expect(html).toContain('data-autopilot-network="mainnet"');
   });
 
   test('on offers Turn off, and the allowance part is undetermined, never healthy', () => {

@@ -6,9 +6,10 @@
  * not contain it (`LOGIN_FORBIDDEN` in `build.mjs`). The split and the failure
  * types follow Rakha's plan on #327.
  *
- * ONE PASSPHRASE. Signing is always asked for with `NETWORK.passphrase`, and
- * every RPC call goes through `verifiedServer()`, which refuses an endpoint
- * whose `getNetwork()` passphrase is not that one. Testnet only.
+ * ONE PASSPHRASE PER CALL. Signing is asked for with `net.passphrase` (the
+ * build's `NETWORK` unless the caller names another, as the B3d mainnet
+ * allowance does), and every RPC call goes through `verifiedServer(net)`, which
+ * refuses an endpoint whose `getNetwork()` passphrase is not that one.
  *
  * A SIGNING TIMEOUT IS "POSSIBLY SIGNED". `wallet.ts` returns `timeout` when
  * its deadline passes, but Freighter's prompt stays open and the user can still
@@ -24,6 +25,7 @@
  */
 import { TransactionBuilder, rpc, xdr } from '@stellar/stellar-sdk';
 import { verifiedServer } from './evergreen';
+import type { NetworkChoice } from '../../../../packages/core/src/index';
 import { NETWORK } from './network';
 import type { Wallet, WalletFailure } from './wallet';
 
@@ -70,6 +72,8 @@ export interface ChainPort {
 }
 
 export interface MoneyOptions {
+  /** The network to sign for and submit to: the build's by default (mainnet on the B3d allowance screen). */
+  net?: NetworkChoice;
   pollIntervalMs?: number;
   /** How long to read back before answering `pending`. A default, not a measurement. */
   pollTimeoutMs?: number;
@@ -83,7 +87,8 @@ export async function signAndSubmit(
   xdr: string,
   address: string,
   {
-    chain = rpcChain(),
+    net = NETWORK,
+    chain = rpcChain(net),
     pollIntervalMs = 2_000,
     pollTimeoutMs = 60_000,
     sleep = wait,
@@ -93,7 +98,7 @@ export async function signAndSubmit(
   if ('kind' in prepared) return prepared;
 
   const signed = await wallet.signTransaction(prepared.xdr, {
-    networkPassphrase: NETWORK.passphrase,
+    networkPassphrase: net.passphrase,
     address,
   });
   if ('kind' in signed) return signed.kind === 'timeout' ? { kind: 'possibly-signed' } : signed;
@@ -120,12 +125,12 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
  * parameter to hand it another server: a chain that skipped the passphrase
  * check could only be built by editing this file (tests mock `./evergreen`).
  */
-export function rpcChain(): ChainPort {
-  const serverOf = verifiedServer;
+export function rpcChain(net: NetworkChoice = NETWORK): ChainPort {
+  const serverOf = () => verifiedServer(net);
   return {
     async prepare(xdr) {
       const server = await serverOf();
-      const tx = TransactionBuilder.fromXDR(xdr, NETWORK.passphrase);
+      const tx = TransactionBuilder.fromXDR(xdr, net.passphrase);
       let sim: rpc.Api.SimulateTransactionResponse;
       try {
         sim = await server.simulateTransaction(tx);
@@ -142,7 +147,7 @@ export function rpcChain(): ChainPort {
       const server = await serverOf();
       try {
         const r = await server.sendTransaction(
-          TransactionBuilder.fromXDR(signedXdr, NETWORK.passphrase),
+          TransactionBuilder.fromXDR(signedXdr, net.passphrase),
         );
         if (r.status === 'ERROR' || r.status === 'TRY_AGAIN_LATER') {
           return { kind: 'submit-failed', detail: r.status };

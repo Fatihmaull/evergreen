@@ -409,6 +409,41 @@ describe('POST /watchlist', () => {
     expect(watch.rows[0]!.autopilot?.payerWallet).toBe(payer);
   });
 
+  it('says per item and per list where autopilot and Extend now are accepted (B3d)', async () => {
+    env = { ...env, WATCH_NETWORKS: 'testnet,mainnet', EXTEND_NOW_ENABLED: 'true' };
+    const s = await signIn();
+    await add(s, C1);
+    expect(
+      (await write('POST', '/watchlist', s, { network: 'mainnet', contractId: C2, scope: NO_KEYS }))
+        .status,
+    ).toBe(201);
+    const read = async () =>
+      (await (await get('/watchlist', s)).json()) as {
+        autopilotNetworks: string[];
+        items: { network: string; autopilotWritable: boolean; extendNow: { enabled: boolean } }[];
+      };
+    const by = (body: Awaited<ReturnType<typeof read>>, network: string) =>
+      body.items.find((i) => i.network === network)!;
+    let body = await read();
+    expect(body.autopilotNetworks).toEqual(['testnet']);
+    expect(by(body, 'testnet')).toMatchObject({
+      autopilotWritable: true,
+      extendNow: { enabled: true },
+    });
+    // Extend now reads off where POST /jobs would refuse it.
+    expect(by(body, 'mainnet')).toMatchObject({
+      autopilotWritable: false,
+      extendNow: { enabled: false },
+    });
+    env = { ...env, AUTOPILOT_NETWORKS: 'mainnet,testnet' };
+    body = await read();
+    expect(body.autopilotNetworks).toEqual(['testnet', 'mainnet']);
+    expect(by(body, 'mainnet')).toMatchObject({
+      autopilotWritable: true,
+      extendNow: { enabled: true },
+    });
+  });
+
   it('a malformed AUTOPILOT_NETWORKS leaves the routes unmounted', async () => {
     env = { ...env, AUTOPILOT_NETWORKS: 'testnet;mainnet' };
     const s = await signIn();

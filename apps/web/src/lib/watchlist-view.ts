@@ -29,6 +29,11 @@ import { approxDateOfLedger, bindingEntry, entryView } from './view';
 export interface WatchItem {
   readonly network: NetworkName;
   readonly contractId: ContractId;
+  /**
+   * The API accepts autopilot and Extend now on this item's network
+   * (`AUTOPILOT_NETWORKS`, fase B3d). Absent from older APIs: then testnet only.
+   */
+  readonly autopilotWritable?: boolean;
   readonly label?: string;
   readonly addedAt: string;
   readonly scope: { readonly dataKeys: readonly LedgerKey[] } | { readonly noDataKeys: true };
@@ -58,6 +63,20 @@ export interface WatchItem {
     readonly scan: ScanResult;
     readonly health: EntryHealth;
   } | null;
+}
+
+/** /dashboard/allowance/ for one contract; a mainnet row opens the Mainnet choice (fase B3d). */
+export function allowanceHref(contractId: string, network: string = 'testnet'): string {
+  return `/dashboard/allowance/?for=${encodeURIComponent(contractId)}${
+    network === 'testnet' ? '' : `&network=${encodeURIComponent(network)}`
+  }`;
+}
+
+/** Whether autopilot and Extend now may be offered on this row. */
+export function autopilotWritable(item: Pick<WatchItem, 'network' | 'autopilotWritable'>): boolean {
+  return typeof item.autopilotWritable === 'boolean'
+    ? item.autopilotWritable
+    : item.network === 'testnet';
 }
 
 export type Conclusion = 'healthy' | 'at-risk' | 'undetermined';
@@ -291,14 +310,15 @@ export function allowancePartHtml(
   read: PayerAllowance | undefined,
   contractId: string,
   now = new Date(),
+  network: string = 'testnet',
 ): string {
   if (read === undefined)
     return `<br />${UNDETERMINED} <span class="small muted">Allowance not read yet.</span>`;
   if (read.kind === 'unread')
     return `<br />${UNDETERMINED} <span class="small muted">Allowance not read: the chain did not answer.</span>`;
   if (read.kind === 'missing')
-    return `<br /><span class="chip warning"><span class="shape"></span>allowance missing</span> <a class="small" href="/dashboard/allowance/?for=${encodeURIComponent(
-      contractId,
+    return `<br /><span class="chip warning"><span class="shape"></span>allowance missing</span> <a class="small" href="${esc(
+      allowanceHref(contractId, network),
     )}">Approve an allowance →</a>`;
   return `<br /><span class="small muted">allowance until ledger <span class="mono">${esc(
     formatCount(read.liveUntilLedger),
@@ -318,8 +338,8 @@ export function autopilotCell(item: WatchItem, ctx: AutopilotContext = {}): stri
   const ids = `data-autopilot-network="${esc(item.network)}" data-autopilot-contract="${esc(item.contractId)}"`;
   const status = '<span class="small" data-autopilot-status role="status"></span>';
   if (!a.enabled) {
-    if (item.network !== 'testnet')
-      return '<span class="small">Off</span> <span class="small muted">Autopilot is testnet-only until beta ends.</span>';
+    if (!autopilotWritable(item))
+      return `<span class="small">Off</span> <span class="small muted">Autopilot is not open on ${esc(item.network)} here yet.</span>`;
     if (ctx.linkedWallets !== undefined && ctx.linkedWallets.length === 0)
       return '<span class="small">Off</span> <a class="small" href="/login/">Link a wallet first →</a>';
     return `<span class="small">Off</span> <button type="button" class="secondary" data-autopilot-on ${ids}>Turn on autopilot</button>`;
@@ -341,7 +361,12 @@ export function autopilotCell(item: WatchItem, ctx: AutopilotContext = {}): stri
       : '';
   const allowance =
     typeof a.payerWallet === 'string'
-      ? allowancePartHtml(ctx.allowances?.get(a.payerWallet), item.contractId)
+      ? allowancePartHtml(
+          ctx.allowances?.get(a.payerWallet),
+          item.contractId,
+          undefined,
+          item.network,
+        )
       : `<br />${UNDETERMINED} <span class="small muted">No payer wallet is stored, so no allowance can be read.</span>`;
   const off = `<br /><button type="button" class="secondary" data-autopilot-off ${ids}>Turn off</button> ${status}`;
   return `<span class="small">On</span>${parts.length ? ` <span class="small muted">${parts.join(' · ')}</span>` : ''}${allowance}${pending}${off}`;

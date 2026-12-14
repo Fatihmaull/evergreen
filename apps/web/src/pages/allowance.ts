@@ -23,7 +23,8 @@
 import { esc, short } from '../lib/format';
 import { apiRequest } from '../lib/api';
 import { sessionProbe } from '../lib/session-probe';
-import { ENGINE_SPENDER, readAllowance, type ReadResult } from '../lib/allowance';
+import { engineSpenderOn, readAllowance, type ReadResult } from '../lib/allowance';
+import { networkChoice } from '../lib/network';
 import {
   NO_ROWS_PROMPT,
   addedRow,
@@ -58,8 +59,8 @@ import {
   type AllowanceSummary,
 } from '../lib/allowance-summary';
 import {
-  ALLOWANCE_RETRY_MARGIN_STROOPS,
   maxLiveUntilLedger,
+  retryMarginFor,
   parseHostedActions,
   refusalForApprove,
   type CapEstimate,
@@ -112,9 +113,25 @@ import { freighterPort } from '../lib/wallet-freighter';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
 
-const wallet = createWallet(freighterPort());
-const revoker = createRevoker({ wallet });
-const approver = createApprover({ wallet });
+/*
+ * Testnet or Mainnet (fase B3d). The choice is `?network=`, read once: a
+ * switch is a navigation, so nothing below ever holds two networks. Mainnet
+ * is offered, and usable, only where the API lists it in `autopilotNetworks`;
+ * until that answer, and wherever it says no, a mainnet page signs nothing.
+ */
+const NET_NAME: 'testnet' | 'mainnet' =
+  new URLSearchParams(window.location.search).get('network') === 'mainnet' ? 'mainnet' : 'testnet';
+const NET = networkChoice(NET_NAME);
+const MAINNET = NET_NAME === 'mainnet';
+/** This deployment's engine on the chosen network; undefined where it has none (e.g. production mainnet). */
+const ENGINE_SPENDER = engineSpenderOn(NET);
+const ALLOWANCE_RETRY_MARGIN_STROOPS = retryMarginFor(NET_NAME);
+/** Mainnet waits for the API to say it accepts mainnet autopilot. Testnet never waits. */
+let networkOpen = !MAINNET;
+
+const wallet = createWallet(freighterPort(), { network: NET });
+const revoker = createRevoker({ wallet, net: NET });
+const approver = createApprover({ wallet, net: NET });
 let account: string | undefined;
 
 /*
@@ -183,7 +200,8 @@ function liveUntilFor(observed: number): number {
 }
 
 function syncRevokeButton(): void {
-  $<HTMLButtonElement>('revoke-button').disabled = account === undefined || !revoker.available;
+  $<HTMLButtonElement>('revoke-button').disabled =
+    account === undefined || !revoker.available || !networkOpen;
 }
 
 function syncApproveButton(): void {
@@ -196,7 +214,11 @@ function syncApproveButton(): void {
     observedAtLedger: observedAtLedger ?? 0,
   });
   $<HTMLButtonElement>('approve-button').disabled =
-    account === undefined || !linked || !approver.available || refusal !== undefined;
+    account === undefined ||
+    !linked ||
+    !approver.available ||
+    refusal !== undefined ||
+    !networkOpen;
 }
 
 function showWhyApproveIsOff(): void {
@@ -230,14 +252,20 @@ if (ENGINE_SPENDER === undefined) {
 showReview();
 
 $('connect-button').addEventListener('click', async () => {
-  const connected = await wallet.connect();
-  if (isWalletFailure(connected)) {
-    $('wallet-result').innerHTML = revokeOutcomeHtml(connected);
+  if (!networkOpen) {
+    $('wallet-result').innerHTML =
+      '<p class="small">Mainnet allowances are not open here. Use Testnet, or wait until mainnet autopilot opens on this site.</p>';
     return;
   }
+  const connected = await wallet.connect();
+  if (isWalletFailure(connected)) {
+    $('wallet-result').innerHTML = revokeOutcomeHtml(connected, NET_NAME);
+    return;
+  }
+  // The wallet must be on the chosen network's passphrase (testnet, or mainnet for Mainnet).
   const net = await wallet.assertTestnet();
   if (net !== true) {
-    $('wallet-result').innerHTML = revokeOutcomeHtml(net);
+    $('wallet-result').innerHTML = revokeOutcomeHtml(net, NET_NAME);
     return;
   }
   account = connected.account;
@@ -252,7 +280,7 @@ $('connect-button').addEventListener('click', async () => {
 /** The standing line and the reminders, from one chain read and the history route. */
 async function readStanding(from: string): Promise<void> {
   $('standing').innerHTML = standingLineHtml({ kind: 'reading' });
-  const read = await readAllowance(from);
+  const read = await readAllowance(from, { net: NET });
   lastRead = read;
   if (read.kind === 'read') {
     observedAtLedger = read.raw.observedAtLedger;
@@ -270,8 +298,9 @@ async function readStanding(from: string): Promise<void> {
     $('reminders').innerHTML = reminderHtml(undefined);
   }
   showSummary(from, read);
-  // The history only tells a zero apart; a spender-unset read needs none.
-  const history = read.kind === 'read' ? await readAllowanceHistory(from) : undefined;
+  // The history only tells a zero apart; a spender-unset read needs none. The
+  // history route is testnet's: on mainnet a zero stays "none or undetermined".
+  const history = read.kind === 'read' && !MAINNET ? await readAllowanceHistory(from) : undefined;
   $('standing').innerHTML = standingLineHtml({
     kind: 'read',
     read,
@@ -342,7 +371,7 @@ async function loadCapRows(connected: string): Promise<void> {
     estimate();
     return;
   }
-  const watched = capRows(listed.data.items as WatchItem[], connected, forContract);
+  const watched = capRows(listed.data.items as WatchItem[], connected, forContract, NET_NAME);
   rows = [...watched, ...rows.filter((r) => r.added === true)];
   drawRows();
   // A wallet with nothing to pay for goes straight to adding one by ID (spec B, E).
@@ -418,9 +447,9 @@ async function simulate(index: number): Promise<void> {
   try {
     if (!scans.has(id)) {
       const keys = 'dataKeys' in row.item.scope ? row.item.scope.dataKeys : [];
-      scans.set(id, scanOne(id, keys));
+      scans.set(id, scanOne(id, keys, NET));
     }
-    const quote = await quoteRent(await scans.get(id)!, extendTo);
+    const quote = await quoteRent(await scans.get(id)!, extendTo, NET);
     rent =
       quote.excluded.length > 0
         ? { kind: 'partial', excluded: quote.excluded.length }
@@ -597,7 +626,7 @@ $('add-id-form').addEventListener('submit', (ev) => {
   }
   error.textContent = '';
   input.value = '';
-  rows.push(addedRow(id));
+  rows.push(addedRow(id, NET_NAME));
   drawRows();
   void simulate(rows.length - 1);
 });
@@ -627,7 +656,8 @@ $('approve-button').addEventListener('click', async () => {
     currentAmountStroops === undefined ||
     cap?.amountStroops === undefined ||
     !linked ||
-    !approver.available
+    !approver.available ||
+    !networkOpen
   ) {
     return;
   }
@@ -644,18 +674,18 @@ $('approve-button').addEventListener('click', async () => {
   });
   syncApproveButton();
   if ('kind' in outcome) {
-    $('approve-result').innerHTML = approveOutcomeHtml(outcome);
+    $('approve-result').innerHTML = approveOutcomeHtml(outcome, NET_NAME);
     return;
   }
   // Included in a ledger: read the chain back and compare with what was signed.
   signed = terms;
   syncSignControls();
   $('approve-result').innerHTML =
-    submittedHtml(outcome) + '<p class="small muted">Reading the allowance back…</p>';
+    submittedHtml(outcome, NET_NAME) + '<p class="small muted">Reading the allowance back…</p>';
   await readStanding(account);
   const back = readBack(lastRead ?? { kind: 'read-failed', detail: 'not read' }, signed);
   readBackMatched = back.kind === 'matches';
-  $('approve-result').innerHTML = submittedHtml(outcome) + readBackHtml(back, signed);
+  $('approve-result').innerHTML = submittedHtml(outcome, NET_NAME) + readBackHtml(back, signed);
   syncAutopilotStep();
 });
 
@@ -780,7 +810,7 @@ $('autopilot-button').addEventListener('click', async () => {
       continue;
     }
     if (out) out.innerHTML = '<span class="muted">Asking the Evergreen API…</span>';
-    const outcome = await turnAutopilotOn('testnet', entry.contractId, {
+    const outcome = await turnAutopilotOn(NET_NAME, entry.contractId, {
       payerWallet: payer,
       thresholdLedgers: entry.row.thresholdLedgers,
       extendToLedgers: entry.row.extendToLedgers,
@@ -879,10 +909,10 @@ $('autopilot-rows').addEventListener('click', (ev) => {
 });
 
 $('revoke-button').addEventListener('click', async () => {
-  if (account === undefined || !revoker.available) return;
+  if (account === undefined || !revoker.available || !networkOpen) return;
   $<HTMLButtonElement>('revoke-button').disabled = true;
   $('revoke-result').innerHTML = '<p class="muted">Waiting for your wallet…</p>';
-  $('revoke-result').innerHTML = revokeOutcomeHtml(await revoker.revoke(account));
+  $('revoke-result').innerHTML = revokeOutcomeHtml(await revoker.revoke(account), NET_NAME);
   syncRevokeButton();
 });
 
@@ -920,7 +950,7 @@ function showSummary(wallet: string | undefined, read: ReadResult | undefined): 
 /** The wallet's native balance, read from the chain; the cell is left out if the read fails. */
 async function showBalance(wallet: string): Promise<void> {
   try {
-    const server = await verifiedServer();
+    const server = await verifiedServer(NET);
     const entry = (await server.getAccountEntry(wallet)) as unknown as {
       balance: bigint | number | string | (() => { toString(): string });
     };
@@ -959,8 +989,71 @@ void readSession()
     const read =
       wallet === undefined
         ? undefined
-        : await readAllowance(wallet).catch(
+        : await readAllowance(wallet, { net: NET }).catch(
             (e: unknown) => ({ kind: 'read-failed', detail: String(e) }) as const,
           );
     if (account === undefined) showSummary(wallet, read);
   });
+
+/**
+ * The network choice (fase B3d). Shown only where `GET /watchlist` lists
+ * mainnet in `autopilotNetworks`; each link keeps `?for=`. A mainnet page
+ * opens only on that same answer, and says what it is: real XLM, and which
+ * engine account the allowance is for.
+ */
+function networkHref(name: 'testnet' | 'mainnet'): string {
+  const q = new URLSearchParams(window.location.search);
+  if (name === 'testnet') q.delete('network');
+  else q.set('network', name);
+  const text = q.toString();
+  return `${window.location.pathname}${text === '' ? '' : `?${text}`}`;
+}
+
+function showNetwork(autopilotNetworks: readonly string[] | undefined): void {
+  const mainnetOffered = autopilotNetworks?.includes('mainnet') === true;
+  networkOpen = !MAINNET || mainnetOffered;
+  const nav = $('al-network');
+  nav.hidden = !mainnetOffered && !MAINNET;
+  nav.querySelectorAll<HTMLAnchorElement>('a[data-al-network]').forEach((a) => {
+    const name = a.dataset.alNetwork === 'mainnet' ? 'mainnet' : 'testnet';
+    a.href = networkHref(name);
+    const on = name === NET_NAME;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  document.querySelectorAll<HTMLElement>('[data-al-net-name]').forEach((el) => {
+    el.textContent = NET_NAME;
+  });
+  const note = $('al-network-note');
+  if (!MAINNET) {
+    note.innerHTML = '';
+  } else if (!networkOpen) {
+    note.innerHTML = `<p class="warn-line">Mainnet allowances are not open on this site, so nothing here can be signed. <a href="${esc(
+      networkHref('testnet'),
+    )}">Use Testnet</a></p>`;
+  } else if (ENGINE_SPENDER === undefined) {
+    note.innerHTML = `<p class="warn-line"><span class="net-tag">mainnet</span> This site has no mainnet engine account yet, so nothing here can be signed.</p>`;
+  } else {
+    note.innerHTML = `<p class="warn-line"><span class="net-tag">mainnet</span> Real XLM. Every amount on this page is mainnet XLM, and the allowance you sign lets Evergreen's mainnet engine <span class="mono" title="${esc(
+      ENGINE_SPENDER,
+    )}">${esc(short(ENGINE_SPENDER))}</span> pull up to that cap from your wallet until it expires. Switch your wallet to Mainnet before you connect.</p>`;
+  }
+  syncApproveButton();
+  syncRevokeButton();
+}
+
+showNetwork(MAINNET ? [] : undefined);
+void sessionProbe()
+  .then((probed) =>
+    probed.state === 'out'
+      ? undefined
+      : apiRequest<{ autopilotNetworks?: unknown }>('/watchlist', { method: 'GET' }),
+  )
+  .then((o) => {
+    const nets = o?.kind === 'ok' ? o.data?.autopilotNetworks : undefined;
+    showNetwork(
+      Array.isArray(nets) ? nets.filter((n): n is string => typeof n === 'string') : undefined,
+    );
+  })
+  .catch(() => showNetwork(undefined));

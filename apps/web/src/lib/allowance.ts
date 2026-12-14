@@ -19,7 +19,12 @@
  * yet. A missing answer stays undetermined. A body that parses as `expired`
  * is shown as stopped, and never as protected (`allowance-status.ts`).
  *
- * Every RPC call goes through `verifiedServer()`; testnet only.
+ * MAINNET (fase B3d). Every function takes an optional `net`, the build's
+ * network by default. The allowance screen's Mainnet choice passes mainnet:
+ * the SAC is derived from the mainnet passphrase, the spender comes from
+ * `MAINNET_ENGINE_SPENDERS` for this deployment only, and every RPC call goes
+ * through `verifiedServer(net)`, which refuses an endpoint serving another
+ * network.
  */
 import {
   Account,
@@ -33,6 +38,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { verifiedServer } from './evergreen';
+import type { NetworkChoice } from '../../../../packages/core/src/index';
 import { NETWORK } from './network';
 
 /**
@@ -63,13 +69,35 @@ export const TESTNET_ENGINE_SPENDERS: Readonly<Record<string, string | undefined
 };
 
 /**
- * The spender for a network and deployment. Only testnet has engine accounts.
- * A build that names no deployment (local, CI) gets staging's, as before.
+ * Each environment's MAINNET engine account (fase B3, docs/ops/mainnet-b3.md).
+ * Staging's was made 2026-12-14 by the Mainnet engine key workflow (run
+ * 49217350180) for the capped canary; production's the same day (run
+ * 49271804744) after Fatih chose to prepare production mainnet. Each secret is
+ * `MAINNET_ENGINE_SECRET` on that environment's scheduler and was never
+ * printed. Development has none, so its mainnet allowance screen builds nothing. A build that
+ * names no deployment (local, CI) gets none either: a mainnet approve moves
+ * real XLM, and only a named deployment may aim one.
+ */
+export const MAINNET_ENGINE_SPENDERS: Readonly<Record<string, string | undefined>> = {
+  staging: 'GD7HMPDFU7422K3VUJZWYSWFJOXAAO6KGLYAICJVWJC3X2JVC4WIA4AT',
+  production: 'GAK4TOWXK6OP5YSUSANEEPCOQKT76RMEDWOKBUGB47ZNS3PIGBYYAAWW',
+};
+
+/**
+ * The spender for a network and deployment. A testnet build that names no
+ * deployment (local, CI) gets staging's testnet account, as before; mainnet
+ * only ever comes from `MAINNET_ENGINE_SPENDERS` by name.
  */
 export function engineSpenderFor(
   network: string,
   deployEnv: string | undefined,
 ): string | undefined {
+  if (network === 'mainnet') {
+    if (deployEnv === undefined) return undefined;
+    return Object.hasOwn(MAINNET_ENGINE_SPENDERS, deployEnv)
+      ? MAINNET_ENGINE_SPENDERS[deployEnv]
+      : undefined;
+  }
   if (network !== 'testnet') return undefined;
   if (deployEnv === undefined) return TESTNET_ENGINE_SPENDER;
   return Object.hasOwn(TESTNET_ENGINE_SPENDERS, deployEnv)
@@ -83,22 +111,28 @@ export function engineSpenderFor(
  */
 export const ENGINE_SPENDER: string | undefined = engineSpenderFor(NETWORK.name, DEPLOY_ENV);
 
+/** The engine spender of this deployment on `net` (the build's own network: `ENGINE_SPENDER`). */
+export function engineSpenderOn(net: NetworkChoice): string | undefined {
+  return net.name === NETWORK.name ? ENGINE_SPENDER : engineSpenderFor(net.name, DEPLOY_ENV);
+}
+
 /**
  * The spender a caller asked for. A caller that passes `spender` at all, even
  * as `undefined`, gets exactly that; only a caller that leaves it out gets
- * `ENGINE_SPENDER`. Tests use the explicit `undefined` to exercise the unset path.
+ * this deployment's engine on `net` (the build's network by default).
  */
 export function spenderFrom(options: {
   readonly spender?: string | undefined;
+  readonly net?: NetworkChoice;
 }): string | undefined {
   return Object.prototype.hasOwnProperty.call(options, 'spender')
     ? options.spender
-    : ENGINE_SPENDER;
+    : engineSpenderOn(options.net ?? NETWORK);
 }
 
 /** The native XLM SAC on the network this build is for, derived, never typed. */
-export function nativeSac(): string {
-  return Asset.native().contractId(NETWORK.passphrase);
+export function nativeSac(net: NetworkChoice = NETWORK): string {
+  return Asset.native().contractId(net.passphrase);
 }
 
 /** What the chain says right now, unjoined with any history. */
@@ -158,16 +192,16 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 
 export async function readAllowance(
   from: string,
-  options: { spender?: string | undefined; chain?: AllowanceChain } = {},
+  options: { spender?: string | undefined; chain?: AllowanceChain; net?: NetworkChoice } = {},
 ): Promise<ReadResult> {
   const spender = spenderFrom(options);
-  const { chain } = options;
+  const { chain, net } = options;
   if (spender === undefined) return { kind: 'spender-unset' };
   try {
     return {
       kind: 'read',
       spender,
-      raw: await (chain ?? rpcAllowanceChain()).readAllowance(from, spender),
+      raw: await (chain ?? rpcAllowanceChain(net)).readAllowance(from, spender),
     };
   } catch (error) {
     return { kind: 'read-failed', detail: message(error) };
@@ -175,10 +209,14 @@ export async function readAllowance(
 }
 
 /** The SAC's storage key, `DataKey::Allowance(AllowanceDataKey { from, spender })`, temporary. */
-export function allowanceKey(from: string, spender: string): xdr.LedgerKey {
+export function allowanceKey(
+  from: string,
+  spender: string,
+  net: NetworkChoice = NETWORK,
+): xdr.LedgerKey {
   return xdr.LedgerKey.contractData(
     new xdr.LedgerKeyContractData({
-      contract: new Address(nativeSac()).toScAddress(),
+      contract: new Address(nativeSac(net)).toScAddress(),
       key: xdr.ScVal.scvVec([
         xdr.ScVal.scvSymbol('Allowance'),
         xdr.ScVal.scvMap([
@@ -226,12 +264,12 @@ export function allowanceValue(val: xdr.ScVal): {
   return { amountStroops: amount.toString(), liveUntilLedger: until };
 }
 
-/** The real chain, through `verifiedServer()` only. */
-export function rpcAllowanceChain(): AllowanceChain {
+/** The real chain on `net` (the build's network by default), through `verifiedServer(net)` only. */
+export function rpcAllowanceChain(net: NetworkChoice = NETWORK): AllowanceChain {
   return {
     async readAllowance(from, spender) {
-      const server = await verifiedServer();
-      const r = await server.getLedgerEntries(allowanceKey(from, spender));
+      const server = await verifiedServer(net);
+      const r = await server.getLedgerEntries(allowanceKey(from, spender, net));
       const entry = r.entries[0];
       if (entry === undefined) {
         return { amountStroops: '0', liveUntilLedger: null, observedAtLedger: r.latestLedger };
@@ -242,14 +280,14 @@ export function rpcAllowanceChain(): AllowanceChain {
       return { ...allowanceValue(entry.val.contractData.val), observedAtLedger: r.latestLedger };
     },
     async buildRevoke(from, spender) {
-      const server = await verifiedServer();
+      const server = await verifiedServer(net);
       const source = await server.getAccount(from);
       return new TransactionBuilder(new Account(from, source.sequenceNumber()), {
         fee: BASE_FEE,
-        networkPassphrase: NETWORK.passphrase,
+        networkPassphrase: net.passphrase,
       })
         .addOperation(
-          new Contract(nativeSac()).call(
+          new Contract(nativeSac(net)).call(
             'approve',
             new Address(from).toScVal(),
             new Address(spender).toScVal(),
@@ -263,14 +301,14 @@ export function rpcAllowanceChain(): AllowanceChain {
     },
     async buildApprove(from, spender, amountStroops, liveUntilLedger) {
       const terms = approveScVals(amountStroops, liveUntilLedger);
-      const server = await verifiedServer();
+      const server = await verifiedServer(net);
       const source = await server.getAccount(from);
       return new TransactionBuilder(new Account(from, source.sequenceNumber()), {
         fee: BASE_FEE,
-        networkPassphrase: NETWORK.passphrase,
+        networkPassphrase: net.passphrase,
       })
         .addOperation(
-          new Contract(nativeSac()).call(
+          new Contract(nativeSac(net)).call(
             'approve',
             new Address(from).toScVal(),
             new Address(spender).toScVal(),

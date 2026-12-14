@@ -216,8 +216,12 @@ export function readBack(
  * explorer. The page reads the allowance back itself, so it never asks for a
  * reload here.
  */
-export function submittedHtml(o: { readonly hash: string; readonly ledger: number }): string {
-  const url = `https://stellar.expert/explorer/testnet/tx/${encodeURIComponent(o.hash)}`;
+export function submittedHtml(
+  o: { readonly hash: string; readonly ledger: number },
+  network: string = 'testnet',
+): string {
+  const explorer = network === 'mainnet' ? 'public' : 'testnet';
+  const url = `https://stellar.expert/explorer/${explorer}/tx/${encodeURIComponent(o.hash)}`;
   return `<p class="small">Submitted in ${ledgerText(o.ledger)}. Transaction <a class="mono addr" href="${esc(
     url,
   )}" rel="noopener">${esc(o.hash)}</a></p>`;
@@ -624,7 +628,7 @@ export function autopilotOnOutcomeHtml(outcome: AutopilotOnOutcome): string {
   if (outcome.code === 'UNAUTHENTICATED')
     return '<span class="crit-ink">This browser is no longer signed in, so autopilot is still off. <a href="/login/">Sign in</a> and try again.</span>';
   if (outcome.code === 'NETWORK_NOT_WRITABLE')
-    return '<span class="crit-ink">Autopilot is testnet-only until beta ends, so it is still off.</span>';
+    return '<span class="crit-ink">Autopilot is not open on this network here yet, so it is still off.</span>';
   return `<span class="crit-ink">The API did not turn autopilot on (${esc(outcome.code)}), so it is still off for this contract.</span>`;
 }
 

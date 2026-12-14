@@ -46,12 +46,18 @@ export const HSTS = 'max-age=31536000; includeSubDomains';
  * Web Analytics beacon already on the production page.
  */
 const SCRIPT_ENFORCED = "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com";
+/**
+ * `rpc.lightsail.network` is the public mainnet RPC the allowance screen's
+ * Mainnet choice reads, simulates and submits through (fase B3d,
+ * `apps/web/src/lib/network.ts` `MAINNET_WEB_RPC_URL`).
+ */
 const CONNECT_ENFORCED =
-  "connect-src 'self' https://soroban-testnet.stellar.org https://cloudflareinsights.com";
+  "connect-src 'self' https://soroban-testnet.stellar.org https://rpc.lightsail.network https://cloudflareinsights.com";
 
 /** What we want once the edge stops injecting an inline script and the beacon. */
 const SCRIPT_STRICT = "script-src 'self'";
-const CONNECT_STRICT = "connect-src 'self' https://soroban-testnet.stellar.org";
+const CONNECT_STRICT =
+  "connect-src 'self' https://soroban-testnet.stellar.org https://rpc.lightsail.network";
 
 const SHARED = [
   "default-src 'self'",

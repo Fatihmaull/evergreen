@@ -16,6 +16,7 @@ import { rpcAllowanceChain, spenderFrom, type AllowanceChain } from './allowance
 import { refusalForApprove, type ApproveRefusal } from './allowance-cap';
 import type { Wallet } from './wallet';
 import { signAndSubmit, type ChainPort, type MoneyResult } from './wallet-money';
+import type { NetworkChoice } from '../../../../packages/core/src/index';
 
 export interface ApproveTerms {
   readonly amountStroops: bigint | undefined;
@@ -60,6 +61,8 @@ export function approveMayHaveSent(outcome: ApproveOutcome): boolean {
 export interface ApproverDeps {
   wallet: Wallet;
   spender?: string | undefined;
+  /** The network to approve on: the build's by default, mainnet for the B3d Mainnet choice. */
+  net?: NetworkChoice;
   allowanceChain?: AllowanceChain;
   moneyChain?: ChainPort;
   sleep?: (ms: number) => Promise<void>;
@@ -73,11 +76,11 @@ export interface Approver {
 }
 
 export function createApprover(deps: ApproverDeps): Approver {
-  const { wallet, allowanceChain, moneyChain, sleep } = deps;
+  const { wallet, allowanceChain, moneyChain, sleep, net } = deps;
   const spender = spenderFrom(deps);
   let busy = false;
   let locked = false;
-  const chain = () => allowanceChain ?? rpcAllowanceChain();
+  const chain = () => allowanceChain ?? rpcAllowanceChain(net);
   return {
     get locked() {
       return locked;
@@ -123,6 +126,7 @@ export function createApprover(deps: ApproverDeps): Approver {
           };
         }
         const outcome = await signAndSubmit(wallet, built, from, {
+          ...(net ? { net } : {}),
           ...(moneyChain ? { chain: moneyChain } : {}),
           ...(sleep ? { sleep } : {}),
         });

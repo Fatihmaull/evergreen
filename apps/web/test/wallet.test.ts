@@ -185,3 +185,30 @@ describe('isWalletFailure', () => {
     expect(isWalletFailure({ signedXdr: 'X' })).toBe(false);
   });
 });
+
+describe('a wallet made for mainnet (fase B3d)', () => {
+  const net = { name: 'mainnet' as const, passphrase: MAINNET, rpcUrl: 'https://rpc.example/' };
+
+  test('is on its network only when the wallet reports the mainnet passphrase', async () => {
+    expect(await createWallet(port(), { network: net }).assertTestnet()).toEqual({
+      kind: 'wrong-network',
+      reported: NETWORK.passphrase,
+    });
+    const onMainnet = port({ getNetworkDetails: async () => ({ networkPassphrase: MAINNET }) });
+    expect(await createWallet(onMainnet, { network: net }).assertTestnet()).toBe(true);
+  });
+
+  test('signs for mainnet and refuses a testnet passphrase before the wallet is asked', async () => {
+    const p = port({ getNetworkDetails: async () => ({ networkPassphrase: MAINNET }) });
+    const w = createWallet(p, { network: net });
+    expect(await w.signTransaction('AAA', opts)).toEqual({
+      kind: 'wrong-network',
+      reported: NETWORK.passphrase,
+    });
+    expect(p.signed).toEqual([]);
+    expect(await w.signTransaction('AAA', { networkPassphrase: MAINNET, address: ME })).toEqual({
+      signedXdr: 'signed:AAA',
+    });
+    expect(p.signed).toEqual([{ xdr: 'AAA', opts: { networkPassphrase: MAINNET, address: ME } }]);
+  });
+});
