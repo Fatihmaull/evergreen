@@ -99,12 +99,13 @@ describe('the spender', () => {
       fileURLToPath(new URL('../src/lib/allowance.ts', import.meta.url)),
       'utf8',
     );
-    // The two testnet engine accounts (staging, production) and staging's mainnet one (B3d),
+    // The two testnet engine accounts (staging, production) and the two mainnet ones (B3d),
     // and the export is gated on the network.
     expect(src.match(/\bG[A-Z2-7]{55}\b/g)).toEqual([
       TESTNET_ENGINE_SPENDER,
       TESTNET_ENGINE_SPENDERS.production,
       MAINNET_ENGINE_SPENDERS.staging,
+      MAINNET_ENGINE_SPENDERS.production,
     ]);
     expect(src).toMatch(/if \(network !== 'testnet'\) return undefined;/);
     expect(src).toMatch(
@@ -380,14 +381,20 @@ describe('engine spender per environment (docs/ops/environments.md)', () => {
     expect(engineSpenderFor('testnet', 'qa')).toBeUndefined();
   });
 
-  test("mainnet has only staging's canary engine, by name, never a default (B3d)", () => {
+  test("mainnet engines are staging's and production's, by name, never a default (B3d)", () => {
     expect(engineSpenderFor('mainnet', 'staging')).toBe(
       'GD7HMPDFU7422K3VUJZWYSWFJOXAAO6KGLYAICJVWJC3X2JVC4WIA4AT',
     );
-    expect(StrKey.isValidEd25519PublicKey(MAINNET_ENGINE_SPENDERS.staging!)).toBe(true);
-    // Never a testnet engine: a mainnet allowance to it could be pulled by the wrong scheduler.
-    expect(Object.values(TESTNET_ENGINE_SPENDERS)).not.toContain(MAINNET_ENGINE_SPENDERS.staging);
-    expect(engineSpenderFor('mainnet', 'production')).toBeUndefined();
+    expect(engineSpenderFor('mainnet', 'production')).toBe(
+      'GAK4TOWXK6OP5YSUSANEEPCOQKT76RMEDWOKBUGB47ZNS3PIGBYYAAWW',
+    );
+    for (const key of [MAINNET_ENGINE_SPENDERS.staging!, MAINNET_ENGINE_SPENDERS.production!]) {
+      expect(StrKey.isValidEd25519PublicKey(key)).toBe(true);
+      // Never a testnet engine: a mainnet allowance to it could be pulled by the wrong scheduler.
+      expect(Object.values(TESTNET_ENGINE_SPENDERS)).not.toContain(key);
+    }
+    // One engine per environment, so staging's can never pull a production allowance.
+    expect(MAINNET_ENGINE_SPENDERS.staging).not.toBe(MAINNET_ENGINE_SPENDERS.production);
     expect(engineSpenderFor('mainnet', 'development')).toBeUndefined();
     expect(engineSpenderFor('mainnet', undefined)).toBeUndefined();
     expect(engineSpenderFor('mainnet', 'toString')).toBeUndefined();

@@ -71,14 +71,16 @@ export const TESTNET_ENGINE_SPENDERS: Readonly<Record<string, string | undefined
 /**
  * Each environment's MAINNET engine account (fase B3, docs/ops/mainnet-b3.md).
  * Staging's was made 2026-12-14 by the Mainnet engine key workflow (run
- * 49217350180) for the capped canary; its secret is `MAINNET_ENGINE_SECRET` on
- * the staging scheduler and was never printed. Production and development have
- * none yet, so their mainnet allowance screen builds nothing. A build that
+ * 49217350180) for the capped canary; production's the same day (run
+ * 49271804744) after Fatih chose to prepare production mainnet. Each secret is
+ * `MAINNET_ENGINE_SECRET` on that environment's scheduler and was never
+ * printed. Development has none, so its mainnet allowance screen builds nothing. A build that
  * names no deployment (local, CI) gets none either: a mainnet approve moves
  * real XLM, and only a named deployment may aim one.
  */
 export const MAINNET_ENGINE_SPENDERS: Readonly<Record<string, string | undefined>> = {
   staging: 'GD7HMPDFU7422K3VUJZWYSWFJOXAAO6KGLYAICJVWJC3X2JVC4WIA4AT',
+  production: 'GAK4TOWXK6OP5YSUSANEEPCOQKT76RMEDWOKBUGB47ZNS3PIGBYYAAWW',
 };
 
 /**
