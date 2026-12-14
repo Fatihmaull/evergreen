@@ -24,7 +24,11 @@ import {
   scanContracts,
   worstHealth,
 } from '../../../../packages/core/src/index';
-import type { EntryAssessment, EntryHealth } from '../../../../packages/core/src/index';
+import type {
+  EntryAssessment,
+  EntryHealth,
+  NetworkChoice,
+} from '../../../../packages/core/src/index';
 import { exitCodeFor, healthReport } from '../../../../packages/cli/src/index';
 import type {
   LedgerEntryTTL,
@@ -108,30 +112,42 @@ export function health(result: ScanResult): unknown {
  * one page must not mean three `getNetwork` round trips, and a failed check
  * must not be retried into a success by the next caller.
  */
-let verified: Promise<rpc.Server> | undefined;
+const verified = new Map<string, Promise<rpc.Server>>();
 
-export function verifiedServer(): Promise<rpc.Server> {
-  verified ??= (async () => {
-    const server = new rpc.Server(NETWORK.rpcUrl);
-    const { passphrase } = await server.getNetwork();
-    if (passphrase !== NETWORK.passphrase) {
-      throw new Error(
-        `Refusing to read: this site is built for ${NETWORK.name}, but ${NETWORK.rpcUrl} reports ` +
-          `"${passphrase}". Nothing on this page may show data from another network.`,
-      );
-    }
-    return server;
-  })();
-  return verified;
+/**
+ * `net` defaults to the build's network. The allowance screen and the Extend
+ * now dialog pass mainnet for a mainnet wallet or row (fase B3d); the check is
+ * the same, memoised per network and endpoint.
+ */
+export function verifiedServer(net: NetworkChoice = NETWORK): Promise<rpc.Server> {
+  const memo = `${net.name} ${net.rpcUrl}`;
+  let found = verified.get(memo);
+  if (found === undefined) {
+    found = (async () => {
+      const server = new rpc.Server(net.rpcUrl);
+      const { passphrase } = await server.getNetwork();
+      if (passphrase !== net.passphrase) {
+        throw new Error(
+          `Refusing to read: this page is reading ${net.name}, but ${net.rpcUrl} reports ` +
+            `"${passphrase}". Nothing on this page may show data from another network.`,
+        );
+      }
+      return server;
+    })();
+    verified.set(memo, found);
+  }
+  return found;
 }
 
 /** Test seam: forget the memoised verification. Not used by the site. */
 export function forgetVerifiedServer(): void {
-  verified = undefined;
+  verified.clear();
 }
 
-export async function reader(): Promise<Awaited<ReturnType<typeof connectNetwork>>> {
-  return connectNetwork(NETWORK, await verifiedServer());
+export async function reader(
+  net: NetworkChoice = NETWORK,
+): Promise<Awaited<ReturnType<typeof connectNetwork>>> {
+  return connectNetwork(net, await verifiedServer(net));
 }
 
 /** The network's own archival configuration, read live — never hard-coded. */
@@ -167,7 +183,7 @@ export function withChainTimeout<T>(work: Promise<T>, ms = CHAIN_TIMEOUT_MS): Pr
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(() => {
-      verified = undefined;
+      verified.clear();
       reject(new ChainTimeoutError(ms));
     }, ms);
   });
@@ -177,8 +193,12 @@ export function withChainTimeout<T>(work: Promise<T>, ms = CHAIN_TIMEOUT_MS): Pr
 export const isChainTimeout = (e: unknown): e is ChainTimeoutError =>
   e instanceof ChainTimeoutError;
 
-export async function scanOne(id: string, dataKeys: readonly string[] = []): Promise<ScanResult> {
-  return withChainTimeout((async () => scanContract(await reader(), { id }, dataKeys))());
+export async function scanOne(
+  id: string,
+  dataKeys: readonly string[] = [],
+  net: NetworkChoice = NETWORK,
+): Promise<ScanResult> {
+  return withChainTimeout((async () => scanContract(await reader(net), { id }, dataKeys))());
 }
 
 export async function scanMany(ids: readonly string[]): Promise<ScanResult> {
@@ -216,8 +236,12 @@ export interface RentQuote {
  * where the browser cannot reach it (#195) — so this panel says "rent", never
  * "total".
  */
-export async function quoteRent(scan: ScanResult, additionalLedgers: number): Promise<RentQuote> {
-  const server = await verifiedServer();
+export async function quoteRent(
+  scan: ScanResult,
+  additionalLedgers: number,
+  net: NetworkChoice = NETWORK,
+): Promise<RentQuote> {
+  const server = await verifiedServer(net);
   const settings = await readArchivalSettings(server);
   const targets: Record<string, number> = {};
   let cappedEntries = 0;
@@ -235,7 +259,7 @@ export async function quoteRent(scan: ScanResult, additionalLedgers: number): Pr
     if (resolved.wasCapped) cappedEntries += 1;
     targets[key] = resolved.extendToLedgers;
   }
-  const quoter = createSimulatingQuoter(server, { networkPassphrase: NETWORK.passphrase });
+  const quoter = createSimulatingQuoter(server, { networkPassphrase: net.passphrase });
   const { estimate, excluded } = await estimateRent(scan, { extendToLedgers: targets }, quoter);
   return {
     totalRentStroops: estimate.totalEstimatedRentStroops,

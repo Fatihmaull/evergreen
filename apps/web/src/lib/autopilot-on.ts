@@ -40,7 +40,7 @@ export function autopilotOnBody(s: AutopilotSettings): string {
 }
 
 export async function turnAutopilotOn(
-  network: 'testnet',
+  network: 'testnet' | 'mainnet',
   contractId: string,
   settings: AutopilotSettings,
   fetchImpl?: FetchLike,

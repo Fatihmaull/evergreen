@@ -14,6 +14,7 @@
 import { rpcAllowanceChain, spenderFrom, type AllowanceChain } from './allowance';
 import type { Wallet } from './wallet';
 import { signAndSubmit, type ChainPort, type MoneyResult } from './wallet-money';
+import type { NetworkChoice } from '../../../../packages/core/src/index';
 
 export type RevokeOutcome =
   | MoneyResult
@@ -43,6 +44,8 @@ export function mayHaveSent(outcome: RevokeOutcome): boolean {
 export interface RevokerDeps {
   wallet: Wallet;
   spender?: string | undefined;
+  /** The network to approve on: the build's by default, mainnet for the B3d Mainnet choice. */
+  net?: NetworkChoice;
   allowanceChain?: AllowanceChain;
   /** Test seam for `signAndSubmit`'s chain; the site always uses the real one. */
   moneyChain?: ChainPort;
@@ -58,7 +61,7 @@ export interface Revoker {
 }
 
 export function createRevoker(deps: RevokerDeps): Revoker {
-  const { wallet, allowanceChain, moneyChain, sleep } = deps;
+  const { wallet, allowanceChain, moneyChain, sleep, net } = deps;
   const spender = spenderFrom(deps);
   let busy = false;
   let locked = false;
@@ -76,7 +79,7 @@ export function createRevoker(deps: RevokerDeps): Revoker {
       try {
         let built: string;
         try {
-          built = await (allowanceChain ?? rpcAllowanceChain()).buildRevoke(from, spender);
+          built = await (allowanceChain ?? rpcAllowanceChain(net)).buildRevoke(from, spender);
         } catch (error) {
           return {
             kind: 'build-failed',
@@ -84,6 +87,7 @@ export function createRevoker(deps: RevokerDeps): Revoker {
           };
         }
         const outcome = await signAndSubmit(wallet, built, from, {
+          ...(net ? { net } : {}),
           ...(moneyChain ? { chain: moneyChain } : {}),
           ...(sleep ? { sleep } : {}),
         });

@@ -206,3 +206,49 @@ describe('the request', () => {
     );
   });
 });
+
+describe('mainnet rows (fase B3d)', () => {
+  const mainnet = (writable: boolean | undefined): WatchItem => ({
+    ...on(),
+    network: 'mainnet',
+    ...(writable === undefined ? {} : { autopilotWritable: writable }),
+  });
+
+  test('🔴 offered on mainnet only where the API accepts mainnet autopilot', () => {
+    expect(extendNowGate(rowFor(mainnet(true), NOW))).toEqual({ kind: 'ready', payer: PAYER });
+    expect(extendNowGate(rowFor(mainnet(false), NOW)).kind).toBe('hidden');
+    // An older API that does not say: testnet only, as before.
+    expect(extendNowGate(rowFor(mainnet(undefined), NOW)).kind).toBe('hidden');
+  });
+
+  test('🔴 the dialog says the amounts are real mainnet XLM', () => {
+    const html = extendNowDialogHtml(mainnet(true), { phase: 'estimating' });
+    expect(html).toContain('Real XLM');
+    expect(html).toContain('mainnet XLM');
+    expect(extendNowDialogHtml(on(), { phase: 'estimating' })).not.toContain('Real XLM');
+  });
+
+  test('🔴 POST /jobs names the row’s own network', async () => {
+    const json = (status: number, body: unknown) =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    const bodies: unknown[] = [];
+    await requestExtendNow(
+      A,
+      'k-2',
+      async (url, init) => {
+        if (url.endsWith('/me')) return json(200, { csrfToken: 't0k' });
+        bodies.push(JSON.parse(String(init?.body)));
+        return json(202, { job: { id: 'j-2' } });
+      },
+      'mainnet',
+    );
+    expect(bodies).toEqual([{ network: 'mainnet', contractId: A, kind: 'extend-now' }]);
+  });
+
+  test('the estimate uses the mainnet retry margin', () => {
+    expect(estimateExtendNow(1_000_000n, 'mainnet')?.marginStroops).toBe(100_000n);
+  });
+});

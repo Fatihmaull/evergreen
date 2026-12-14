@@ -18,6 +18,7 @@ vi.mock('../src/lib/evergreen', () => ({
 import {
   ENGINE_SPENDER,
   TESTNET_ENGINE_SPENDER,
+  MAINNET_ENGINE_SPENDERS,
   TESTNET_ENGINE_SPENDERS,
   engineSpenderFor,
   allowanceValue,
@@ -98,10 +99,12 @@ describe('the spender', () => {
       fileURLToPath(new URL('../src/lib/allowance.ts', import.meta.url)),
       'utf8',
     );
-    // The two engine accounts (staging, production), and the export is gated on the network.
+    // The two testnet engine accounts (staging, production) and staging's mainnet one (B3d),
+    // and the export is gated on the network.
     expect(src.match(/\bG[A-Z2-7]{55}\b/g)).toEqual([
       TESTNET_ENGINE_SPENDER,
       TESTNET_ENGINE_SPENDERS.production,
+      MAINNET_ENGINE_SPENDERS.staging,
     ]);
     expect(src).toMatch(/if \(network !== 'testnet'\) return undefined;/);
     expect(src).toMatch(
@@ -372,8 +375,21 @@ describe('engine spender per environment (docs/ops/environments.md)', () => {
     expect(engineSpenderFor('testnet', undefined)).toBe(TESTNET_ENGINE_SPENDER);
   });
   test('no other network has an engine account, and an unknown environment has none', () => {
-    expect(engineSpenderFor('mainnet', 'staging')).toBeUndefined();
+    expect(engineSpenderFor('futurenet', 'staging')).toBeUndefined();
     expect(engineSpenderFor('testnet', 'toString')).toBeUndefined();
     expect(engineSpenderFor('testnet', 'qa')).toBeUndefined();
+  });
+
+  test("mainnet has only staging's canary engine, by name, never a default (B3d)", () => {
+    expect(engineSpenderFor('mainnet', 'staging')).toBe(
+      'GD7HMPDFU7422K3VUJZWYSWFJOXAAO6KGLYAICJVWJC3X2JVC4WIA4AT',
+    );
+    expect(StrKey.isValidEd25519PublicKey(MAINNET_ENGINE_SPENDERS.staging!)).toBe(true);
+    // Never a testnet engine: a mainnet allowance to it could be pulled by the wrong scheduler.
+    expect(Object.values(TESTNET_ENGINE_SPENDERS)).not.toContain(MAINNET_ENGINE_SPENDERS.staging);
+    expect(engineSpenderFor('mainnet', 'production')).toBeUndefined();
+    expect(engineSpenderFor('mainnet', 'development')).toBeUndefined();
+    expect(engineSpenderFor('mainnet', undefined)).toBeUndefined();
+    expect(engineSpenderFor('mainnet', 'toString')).toBeUndefined();
   });
 });
