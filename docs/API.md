@@ -134,7 +134,7 @@ Every number below is **configuration** (named, read at startup), not a constant
 
 | Route | Auth | Does |
 |---|---|---|
-| `GET /watchlist` | session | `{ items: WatchItem[], watchNetworks: NetworkName[] }`. `watchNetworks` is what `POST /watchlist` accepts in this environment (`WATCH_NETWORKS`, default `testnet`), testnet first |
+| `GET /watchlist` | session | `{ items: WatchItem[], watchNetworks: NetworkName[], autopilotNetworks: NetworkName[] }`. `watchNetworks` is what `POST /watchlist` accepts in this environment (`WATCH_NETWORKS`, default `testnet`), testnet first. `autopilotNetworks` is where autopilot and Extend now are accepted (`AUTOPILOT_NETWORKS`, default `testnet`), testnet first (fase B3d) |
 | `POST /watchlist` `{ network, contractId, label?, scope }` | session + CSRF | Adds the contract. Returns `201`, or `200` if already present: idempotent on (user, network, contractId). A network outside `watchNetworks` is `422 NETWORK_NOT_WRITABLE` |
 | `PATCH /watchlist/{network}/{contractId}` `{ label?, scope?, autopilot? }` | session + CSRF | Updates the item. Turning autopilot on needs a linked `payerWallet` and a `budget` |
 | `DELETE /watchlist/{network}/{contractId}` | session + CSRF | Removes it from the user's view. Returns `204`. **A soft delete:** the item gets `removed_at`, and the jobs → watch item FK stays `ON DELETE RESTRICT`, so jobs and their fee-ledger rows survive for reconciliation (Fatih, 2026-10-22; Rakha's point 2). Any job for it still `queued` (not pulled) moves to `cancelled`; a job that has pulled runs to completion. A later `POST /watchlist` for the same contract restores the item (clears `removed_at`) |
@@ -143,6 +143,8 @@ Every number below is **configuration** (named, read at startup), not a constant
 type WatchItem = {
   network: NetworkName;
   contractId: ContractId;
+  /** This item's network is in `AUTOPILOT_NETWORKS` here: autopilot and Extend now are accepted for it (fase B3d). */
+  autopilotWritable: boolean;
   label?: string;
   addedAt: string;
   /** What the scan covers. Without declared data keys a scan is incomplete, and says so. */
@@ -167,7 +169,7 @@ type WatchItem = {
    * "Extend now" use for this contract today, so the client can say "N of N"
    * without a second call (§9b: one watch item renders from the list).
    */
-  extendNow: { limitPerDay: number; usedToday: number; resetsAt: string }; // rolling 24h, counted for the caller on this contract: resetsAt is when the caller's oldest counted use leaves the window
+  extendNow: { enabled: boolean; limitPerDay: number; usedToday: number; resetsAt: string }; // enabled = EXTEND_NOW_ENABLED and autopilotWritable; rolling 24h, counted for the caller on this contract: resetsAt is when the caller's oldest counted use leaves the window
   /** The engine's most recent scan of this item, or null before the first one. */
   lastObservation: {
     observedAtLedger: number;

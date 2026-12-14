@@ -14,6 +14,11 @@
  * 2. Set a limit, 3. Review and turn on, each disabled until the one before is
  * done. The tab names the step, so the step itself has no repeated heading
  * (DES). Everything from #699 and #701 is unchanged inside the steps.
+ *
+ * Testnet or Mainnet (fase B3d): `#al-network` is shown only where the API's
+ * `GET /watchlist` lists mainnet in `autopilotNetworks`. Choosing is a
+ * navigation (`?network=`), so a page never holds a wallet, a lock or rows
+ * from two networks. Testnet stays the default.
  */
 import { skeleton } from '../skeleton.mjs';
 
@@ -33,6 +38,11 @@ export function render() {
         <h1>Allowance</h1>
       </div>
     </div>
+    <nav class="filters" id="al-network" aria-label="Network" hidden>
+      <a class="filter active" data-al-network="testnet" href="?network=testnet" aria-current="page">Testnet</a>
+      <a class="filter" data-al-network="mainnet" href="?network=mainnet">Mainnet</a>
+    </nav>
+    <div id="al-network-note" aria-live="polite"></div>
     <div id="al-signed-out"></div>
     <section class="next" id="al-next" aria-label="Left to pull"><div><p class="label">Left to pull</p><p class="caption">${skeleton('figure', 'Reading the allowance…')}</p></div></section>
     <section class="facts" id="al-facts" aria-label="Allowance facts"></section>
@@ -105,7 +115,7 @@ export function render() {
         </div>
         <p class="small muted">Rent is simulated in this browser for one extend of each contract. The cap is that rent times how many extends it should cover, plus the provisional fee and the retry margin on each extend. Rent and the fee stay on separate lines. Each extend is one pull: rent, the Evergreen fee and the retry margin.</p>
         <p class="small muted">A new approve replaces the cap: it does not add to it, and it is never access to a contract. The longest expiry this page offers is 3,110,399 ledgers after the ledger the allowance is read at.</p>
-        <p class="small muted">The revoke is submitted to testnet. Unlinking a wallet from your account does not revoke: the allowance stays on chain until it is revoked or reaches its expiry ledger.</p>
+        <p class="small muted">The revoke is submitted to <span data-al-net-name>testnet</span>. Unlinking a wallet from your account does not revoke: the allowance stays on chain until it is revoked or reaches its expiry ledger.</p>
       </div>
     </details>`;
 }

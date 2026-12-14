@@ -30,7 +30,7 @@ Development (optional) → staging (every merge to `main`) → production (appro
    cd apps/api       && npx wrangler secret put EMAIL_API_KEY --env dev   # a Resend API key
    cd apps/scheduler && npx wrangler secret put DATABASE_URL  --env dev   # Neon branch dev, role eg_scheduler
    ```
-   The connection strings are on the Neon console, branch `dev`, Connect, with the role chosen. Until these are set, sign-in on development answers 503.
+   The connection strings are on the Neon console, branch `dev`, Connect, with the role chosen. Until these are set, sign-in on development answers 503. Without a laptop: **Secret drop** ([`secret-drop.md`](secret-drop.md)) installs them from a sealed envelope.
 
 Development's scheduler stays dry-run. It shares staging's engine spender, and the `dev` database started as a copy of staging's, so a live development engine would act on staging's allowances. Going live there needs its own key in the table below first.
 
@@ -65,5 +65,5 @@ Per-user alerts (refusals, Extend now, refunds) send only when the API's `ALERTS
 |---|---|---|---|
 | B1 | Watch mainnet contracts, read-only: add them to the watchlist, the scheduler records their TTL | API `WATCH_NETWORKS=testnet,mainnet`; scheduler `MAINNET_RPC_URL` (secret, keyed) and/or `MAINNET_RPC_URLS` (plain, public keyless: Lightsail Quasar, then Nodies) | **on in development and staging** (2026-12-10), off in production |
 | B2 | Dashboard: choose the network when adding a contract | web | built 2026-12-10: Overview "Add a contract" shows a network choice only where `GET /watchlist` lists mainnet in `watchNetworks`; mainnet rows carry a MAINNET tag, are read by the scheduler only (no browser scan, autopilot, Extend now) |
-| B3 | Mainnet wallets, allowance and autopilot, per-network engine key | API, scheduler, web, migration | planned in [`mainnet-b3.md`](mainnet-b3.md) (2026-12-11); B3a migration 0020 applied everywhere (2026-12-13); B3b API `AUTOPILOT_NETWORKS` built, unset everywhere; B3c scheduler mainnet pass built, dry-run everywhere (`HOSTED_MODE_MAINNET` unset); real XLM only after the staging canary |
+| B3 | Mainnet wallets, allowance and autopilot, per-network engine key | API, scheduler, web, migration | planned in [`mainnet-b3.md`](mainnet-b3.md) (2026-12-11); B3a migration 0020 applied everywhere (2026-12-13); B3b API `AUTOPILOT_NETWORKS` built, unset everywhere; B3c scheduler mainnet pass built; B3e staging canary passed 3/3 clean (2026-12-14, [`mainnet-canary.md`](mainnet-canary.md)); B3f production mainnet on (2026-12-14, Fatih's card): `AUTOPILOT_NETWORKS`/`WATCH_NETWORKS` `testnet,mainnet`, scheduler caps 0.5 XLM per job and 2 XLM per 24 h, free public RPC (paid RPC is SOW 3, #773) |
 

@@ -9,7 +9,7 @@
 #   3. funds the account with testnet friendbot and reads it back from Horizon;
 #   4. prints the PUBLIC key, which goes into TESTNET_ENGINE_SPENDERS in apps/web/src/lib/allowance.ts.
 #
-# Testnet only. A mainnet engine key is Fatih's own step (docs/ops/mainnet-b3.md).
+# Testnet only. The mainnet engine key has its own workflow, mainnet-engine-key.yml.
 # Setting the secret changes no mode: the scheduler stays dry-run until HOSTED_MODE=live.
 name: Engine key (testnet)
 
@@ -35,6 +35,8 @@ env:
 jobs:
   key:
     name: create the testnet engine key for ${{ inputs.environment }}
+    if: github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,8 +58,13 @@ jobs:
             *) echo "unknown environment $TARGET"; exit 1 ;;
           esac
           cd apps/scheduler
-          if npx --yes "wrangler@${WRANGLER_VERSION}" secret list "${ENV_FLAG[@]}" --format json \
-              | jq -e 'any(.[]; .name == "ENGINE_SECRET")' >/dev/null; then
+          # Capture first, then test: a failed list must stop the run, never read as "no key yet".
+          LIST="$(npx --yes "wrangler@${WRANGLER_VERSION}" secret list "${ENV_FLAG[@]}" --format json)"
+          if ! jq -e 'type == "array"' <<<"$LIST" >/dev/null; then
+            echo "::error::could not read the $TARGET scheduler's secret list"
+            exit 1
+          fi
+          if jq -e 'any(.[]; .name == "ENGINE_SECRET")' <<<"$LIST" >/dev/null; then
             echo "::error::$TARGET scheduler already has ENGINE_SECRET. Not overwritten."
             exit 1
           fi
@@ -71,6 +78,7 @@ jobs:
             process.stdout.write(k.publicKey());
           " "$KEYFILE")"
           echo "::add-mask::$(cat "$KEYFILE")"
+          echo "public key: $PUB"
           curl -fsS --max-time 60 "https://friendbot.stellar.org/?addr=${PUB}" >/dev/null
           BAL="$(curl -fsS --max-time 30 "https://horizon-testnet.stellar.org/accounts/${PUB}" \
             | jq -r '.balances[] | select(.asset_type == "native") | .balance')"
