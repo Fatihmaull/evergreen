@@ -94,13 +94,33 @@ export async function runExtendCli(
     '--secret-env',
     '--max-fee-stroops',
   ]);
+  // A leading "-" is the next flag (`--ledgers --json`), except a negative
+  // number on a numeric option (`--ledgers -1`, `--max-fee-stroops -5`).
+  // That number has to reach the check below, which is what names the rule.
+  const numericOptions = new Set(['--ledgers', '--max-fee-stroops']);
   for (let i = 2; i < args.length; i++) {
     const arg = args[i]!;
     if (values.has(arg) || flags.has(arg)) return fail('Repeated extend option.');
     if (valueOptions.has(arg)) {
       const value = args[++i];
-      if (!value || value.startsWith('-')) return fail('Missing extend option value.');
+      const nextFlag =
+        value !== undefined &&
+        value.startsWith('-') &&
+        !(numericOptions.has(arg) && /^-\d/.test(value));
+      if (value === undefined || value === '' || nextFlag)
+        return fail('Missing extend option value.');
       values.set(arg, value);
+    } else if (arg.includes('=')) {
+      // `--ledgers=-1` is the same option as `--ledgers -1`. A flag glued to
+      // a value (`--submit=true`) is not an option this parser knows.
+      const eq = arg.indexOf('=');
+      const name = arg.slice(0, eq);
+      const value = arg.slice(eq + 1);
+      if (!valueOptions.has(name))
+        return fail('Unknown or conflicting extend option.\n' + EXTEND_HELP);
+      if (values.has(name)) return fail('Repeated extend option.');
+      if (value === '') return fail('Missing extend option value.');
+      values.set(name, value);
     } else if (['--submit', '--dry-run', '--json', '--include-code'].includes(arg)) flags.add(arg);
     else return fail('Unknown or conflicting extend option.\n' + EXTEND_HELP);
   }
