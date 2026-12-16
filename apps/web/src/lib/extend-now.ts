@@ -7,7 +7,10 @@
  * The safeguards this side owns (docs/API.md § "POST /jobs as built"):
  *
  * - Offered only on the user's own watchlist rows with autopilot on, on
- *   testnet, while the API says the flag is on (`extendNow.enabled`).
+ *   a network the API accepts autopilot on (`autopilotWritable`: testnet,
+ *   and mainnet where `AUTOPILOT_NETWORKS` has it, fase B3d), while the API
+ *   says the flag is on (`extendNow.enabled`). The job is posted for the
+ *   row's own network.
  * - A confirmation with the estimate: simulated rent + Evergreen fee
  *   (core's `hostedFeeStroops`, max(2% of rent, 25,000 stroops)) + the retry margin,
  *   which is `pullAmountStroops`, the sum the engine pulls.
@@ -22,10 +25,10 @@
  */
 import { pullAmountStroops, PROVISIONAL_HOSTED_FEE } from '../../../../packages/core/src/index';
 import { apiRequest, type ApiOutcome, type FetchLike, type Me } from './api';
-import { ALLOWANCE_RETRY_MARGIN_STROOPS } from './allowance-cap';
+import { retryMarginFor } from './allowance-cap';
 import type { ReadResult } from './allowance';
 import { esc, exactXlm, formatCount, short } from './format';
-import type { Row, WatchItem } from './watchlist-view';
+import { autopilotWritable, type Row, type WatchItem } from './watchlist-view';
 
 /** Whether the panel offers the button, and if not, why. */
 export type ExtendNowGate =
@@ -40,7 +43,7 @@ export function extendNowGate(r: Row): ExtendNowGate {
   const en = item.extendNow;
   if (
     en?.enabled !== true ||
-    item.network !== 'testnet' ||
+    !autopilotWritable(item) ||
     a?.enabled !== true ||
     typeof a.payerWallet !== 'string'
   )
@@ -102,9 +105,12 @@ export interface ExtendNowEstimate {
 }
 
 /** Undefined when this network has no retry margin: then there is no sum to confirm. */
-export function estimateExtendNow(rentStroops: bigint): ExtendNowEstimate | undefined {
+export function estimateExtendNow(
+  rentStroops: bigint,
+  network: string = 'testnet',
+): ExtendNowEstimate | undefined {
   const b = pullAmountStroops(
-    { simulatedRentStroops: rentStroops, retryMarginStroops: ALLOWANCE_RETRY_MARGIN_STROOPS },
+    { simulatedRentStroops: rentStroops, retryMarginStroops: retryMarginFor(network) },
     PROVISIONAL_HOSTED_FEE,
   );
   if (b === undefined) return undefined;
@@ -175,7 +181,11 @@ function coverageHtml(c: Coverage, payer: string): string {
 /** The dialog's body for each step. The title is the contract's name. */
 export function extendNowDialogHtml(item: WatchItem, s: DialogState): string {
   const name = esc(item.label ?? short(item.contractId));
-  const head = `<h2>Extend ${name} now?</h2>`;
+  // Mainnet moves real XLM: the dialog says so above everything else (fase B3d).
+  const head =
+    item.network === 'testnet'
+      ? `<h2>Extend ${name} now?</h2>`
+      : `<h2>Extend ${name} now?</h2><p class="warn-line"><span class="net-tag">${esc(item.network)}</span> Real XLM: every amount below is ${esc(item.network)} XLM.</p>`;
   const cancel = `<button type="button" class="secondary" data-en-close>Cancel</button>`;
   switch (s.phase) {
     case 'estimating':
@@ -215,6 +225,7 @@ export async function requestExtendNow(
   contractId: string,
   idempotencyKey: string,
   fetchImpl?: FetchLike,
+  network: string = 'testnet',
 ): Promise<ApiOutcome<{ job?: QueuedJob }>> {
   const me = await apiRequest<Me>('/me', { method: 'GET' }, fetchImpl);
   if (me.kind !== 'ok') return me;
@@ -229,7 +240,7 @@ export async function requestExtendNow(
         'X-Evergreen-CSRF': me.data.csrfToken,
         'Idempotency-Key': idempotencyKey,
       },
-      body: JSON.stringify({ network: 'testnet', contractId, kind: 'extend-now' }),
+      body: JSON.stringify({ network, contractId, kind: 'extend-now' }),
     },
     fetchImpl,
   );

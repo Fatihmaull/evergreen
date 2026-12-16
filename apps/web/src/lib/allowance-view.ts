@@ -62,7 +62,7 @@ function panel(tone: 'note' | 'undetermined' | 'error', html: string): string {
 }
 
 /** One sentence per outcome. `rejected` is the user's choice and reads as one. */
-export function revokeOutcomeHtml(o: RevokeOutcome): string {
+export function revokeOutcomeHtml(o: RevokeOutcome, network: string = 'testnet'): string {
   if (!('kind' in o)) {
     return panel(
       'note',
@@ -124,7 +124,7 @@ export function revokeOutcomeHtml(o: RevokeOutcome): string {
     case 'wrong-network':
       return panel(
         'error',
-        `Varial is on another network (${esc(o.reported)}). Switch it to testnet.`,
+        `Varial is on another network (${esc(o.reported)}). Switch it to ${esc(network)}.`,
       );
     case 'account-mismatch':
       return panel(
@@ -321,7 +321,7 @@ export function approveDisclosureHtml(
     </div>`;
 }
 
-export function approveOutcomeHtml(o: ApproveOutcome): string {
+export function approveOutcomeHtml(o: ApproveOutcome, network: string = 'testnet'): string {
   if (!('kind' in o)) {
     return panel(
       'note',
@@ -416,7 +416,7 @@ export function approveOutcomeHtml(o: ApproveOutcome): string {
     case 'wrong-network':
       return panel(
         'error',
-        `Varial is on another network (${esc(o.reported)}). Switch it to testnet.`,
+        `Varial is on another network (${esc(o.reported)}). Switch it to ${esc(network)}.`,
       );
     case 'account-mismatch':
       return panel(

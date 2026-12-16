@@ -63,9 +63,9 @@ export interface CapRow {
 }
 
 /** A row for a contract added by ID. Checked: adding it is choosing it. */
-export function addedRow(contractId: string): CapRow {
+export function addedRow(contractId: string, network: string = 'testnet'): CapRow {
   const item = {
-    network: 'testnet',
+    network,
     contractId,
     addedAt: '',
     scope: { noDataKeys: true },
@@ -131,7 +131,8 @@ export function extendToFor(item: WatchItem): number {
 }
 
 /**
- * Rows this wallet can pay for: every testnet row with autopilot settings.
+ * Rows this wallet can pay for: every row on `network` (testnet unless the
+ * page chose Mainnet) with autopilot settings.
  * Off, or already paid by this wallet, as before; on with another payer, the
  * row says the payer moves here when autopilot is turned on in step D. Each
  * item is the account's own, so moving its payer is the account's choice.
@@ -141,9 +142,10 @@ export function capRows(
   items: readonly WatchItem[],
   account: string,
   forContract: string | undefined,
+  network: string = 'testnet',
 ): CapRow[] {
   const eligible = items.filter(
-    (i) => i.network === 'testnet' && i.autopilot !== undefined && i.autopilot !== null,
+    (i) => i.network === network && i.autopilot !== undefined && i.autopilot !== null,
   );
   const first = eligible.filter((i) => i.contractId === forContract);
   const rest = eligible.filter((i) => i.contractId !== forContract);

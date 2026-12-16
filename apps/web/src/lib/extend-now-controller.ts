@@ -9,6 +9,7 @@
 import { readAllowance } from './allowance';
 import { extendToFor } from './allowance-candidates';
 import { quoteRent, scanOne } from './evergreen';
+import { networkChoice } from './network';
 import {
   coverage,
   estimateExtendNow,
@@ -63,11 +64,13 @@ export function mountExtendNow(host: ExtendNowHost): void {
     if (!dialog.open) dialog.showModal();
     const extendBy = extendToFor(row.item);
     const keys = 'dataKeys' in row.item.scope ? row.item.scope.dataKeys : [];
+    // The row's own network: a mainnet row is priced and read on mainnet (fase B3d).
+    const net = networkChoice(row.item.network);
     const [quote, read] = await Promise.all([
-      scanOne(row.item.contractId, keys as readonly string[])
-        .then((scan) => quoteRent(scan, extendBy))
+      scanOne(row.item.contractId, keys as readonly string[], net)
+        .then((scan) => quoteRent(scan, extendBy, net))
         .catch(() => undefined),
-      readAllowance(gate.payer).catch(() => undefined),
+      readAllowance(gate.payer, { net }).catch(() => undefined),
     ]);
     if (mine !== run) return;
     if (quote === undefined) {
@@ -81,7 +84,7 @@ export function mountExtendNow(host: ExtendNowHost): void {
       });
       return;
     }
-    const estimate = estimateExtendNow(BigInt(quote.totalRentStroops));
+    const estimate = estimateExtendNow(BigInt(quote.totalRentStroops), row.item.network);
     if (estimate === undefined) {
       set({
         phase: 'no-estimate',
@@ -102,9 +105,10 @@ export function mountExtendNow(host: ExtendNowHost): void {
     if (item === undefined || state.phase !== 'confirm' || state.sending === true) return;
     if (state.coverage.kind !== 'covered') return;
     const contractId = item.contractId;
+    const network = item.network;
     const mine = run;
     set({ ...state, sending: true });
-    const outcome = await requestExtendNow(contractId, key).catch(
+    const outcome = await requestExtendNow(contractId, key, undefined, network).catch(
       () => ({ kind: 'unavailable', reason: 'network' }) as const,
     );
     const next = extendNowResult(outcome);

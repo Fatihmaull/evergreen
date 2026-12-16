@@ -12,9 +12,10 @@
  * sentence, so the never-appears list in `claims-and-copy.md` is reviewed in
  * one place, the screens.
  *
- * ONE PASSPHRASE. Every comparison is against `NETWORK.passphrase` from
- * `lib/network.ts` — the same value `verifiedServer()` checks (#345). No
- * literal here.
+ * ONE PASSPHRASE PER WALLET. Every comparison is against the passphrase of
+ * the `network` the wallet was created for: `NETWORK` from `lib/network.ts`
+ * unless the caller names another (the B3d mainnet allowance) — the same
+ * value `verifiedServer(net)` checks (#345). No literal here.
  *
  * How each kind arises from `@stellar/freighter-api` 6.0.1 — READ FROM THE
  * SOURCE (stellar/freighter @ b1e795c), NOT OBSERVED IN A WALLET. Rakha asked
@@ -37,6 +38,7 @@
  *   timeout         our deadline passed with the prompt still open
  *   unavailable     any other `error`, or a throw; carries its detail
  */
+import type { NetworkChoice } from '../../../../packages/core/src/index';
 import { NETWORK } from './network';
 
 export type WalletFailure =
@@ -145,7 +147,18 @@ export interface Wallet {
 
 export function createWallet(
   port: WalletPort,
-  { timeoutMs = DEFAULT_TIMEOUT_MS }: { timeoutMs?: number } = {},
+  {
+    timeoutMs = DEFAULT_TIMEOUT_MS,
+    network = NETWORK,
+  }: {
+    timeoutMs?: number;
+    /**
+     * The network this wallet must be on: the build's by default. The
+     * allowance screen passes mainnet for its Mainnet choice (fase B3d); every
+     * check below then compares against that passphrase instead.
+     */
+    network?: NetworkChoice;
+  } = {},
 ): Wallet {
   async function installed(): Promise<true | WalletFailure> {
     const r = await call(() => port.isConnected(), timeoutMs);
@@ -156,7 +169,7 @@ export function createWallet(
   async function onTestnet(): Promise<true | WalletFailure> {
     const r = await call(() => port.getNetworkDetails(), timeoutMs);
     if ('failed' in r) return r.failed;
-    return r.ok.networkPassphrase === NETWORK.passphrase
+    return r.ok.networkPassphrase === network.passphrase
       ? true
       : { kind: 'wrong-network', reported: r.ok.networkPassphrase };
   }
@@ -183,13 +196,13 @@ export function createWallet(
      * the wallet's state can change while its prompt is open.
      */
     async signTransaction(xdr, opts) {
-      if (opts.networkPassphrase !== NETWORK.passphrase) {
+      if (opts.networkPassphrase !== network.passphrase) {
         return { kind: 'wrong-network', reported: opts.networkPassphrase };
       }
       const present = await installed();
       if (present !== true) return present;
-      const network = await onTestnet();
-      if (network !== true) return network;
+      const onNetwork = await onTestnet();
+      if (onNetwork !== true) return onNetwork;
       const who = await call(() => port.getAddress(), timeoutMs);
       if ('failed' in who) return who.failed;
       if (!who.ok.address) return { kind: 'not-connected' };
@@ -199,7 +212,7 @@ export function createWallet(
       const signed = await call(
         () =>
           port.signTransaction(xdr, {
-            networkPassphrase: NETWORK.passphrase,
+            networkPassphrase: network.passphrase,
             address: opts.address,
           }),
         timeoutMs,

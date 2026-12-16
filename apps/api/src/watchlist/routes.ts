@@ -132,15 +132,37 @@ async function readJson(request: Request): Promise<unknown> {
   }
 }
 
+const autopilotOf = (deps: WatchlistDeps): ReadonlySet<string> =>
+  deps.autopilotNetworks ?? DEFAULT_AUTOPILOT_NETWORKS;
+
+/** Sorted, testnet first. */
+const testnetFirst = (nets: ReadonlySet<string>): string[] =>
+  [...nets].sort((a, b) =>
+    a === b ? 0 : a === 'testnet' ? -1 : b === 'testnet' ? 1 : a < b ? -1 : 1,
+  );
+
 const iso = (seconds: number): string => new Date(seconds * 1000).toISOString();
 
-/** The §6 `WatchItem`. `lastObservation` carries its own ledger and time (§2). */
-function itemJson(r: WatchRecord, limitPerDay: number, now: number, enabled = false) {
+/**
+ * The §6 `WatchItem`. `lastObservation` carries its own ledger and time (§2).
+ * `autopilotWritable` says whether this item's network is in
+ * `AUTOPILOT_NETWORKS` here (fase B3d), so the dashboard offers autopilot and
+ * Extend now only where the API accepts them; Extend now reads off outside it.
+ */
+function itemJson(
+  r: WatchRecord,
+  limitPerDay: number,
+  now: number,
+  enabled: boolean,
+  autopilotNetworks: ReadonlySet<string>,
+) {
+  const writable = autopilotNetworks.has(r.network);
   // Present on or off: a user turning autopilot back on needs it to size per30DaysMaxStroops.
   const spent = r.spent30dStroops === undefined ? {} : { spent30dStroops: r.spent30dStroops };
   return {
     network: r.network,
     contractId: r.contractId,
+    autopilotWritable: writable,
     ...(r.label === undefined ? {} : { label: r.label }),
     addedAt: iso(r.addedAt),
     scope: r.scope,
@@ -159,7 +181,7 @@ function itemJson(r: WatchRecord, limitPerDay: number, now: number, enabled = fa
             },
           },
     extendNow: {
-      enabled,
+      enabled: enabled && writable,
       limitPerDay,
       usedToday: r.extendNow.usedToday,
       // When the oldest counted use leaves the rolling window (§6). With no use
@@ -198,13 +220,20 @@ async function list(request: Request, deps: WatchlistDeps): Promise<Response> {
   const items = await deps.store.list(authed.user.id, now);
   return json(200, {
     items: items.map((r) =>
-      itemJson(r, deps.extendNowLimitPerDay, now, deps.extendNowEnabled === true),
+      itemJson(
+        r,
+        deps.extendNowLimitPerDay,
+        now,
+        deps.extendNowEnabled === true,
+        autopilotOf(deps),
+      ),
     ),
     // The networks POST /watchlist accepts here (WATCH_NETWORKS), so the
     // dashboard offers only those. Sorted, testnet first.
-    watchNetworks: [...(deps.watchNetworks ?? DEFAULT_WATCH_NETWORKS)].sort((a, b) =>
-      a === b ? 0 : a === 'testnet' ? -1 : b === 'testnet' ? 1 : a < b ? -1 : 1,
-    ),
+    watchNetworks: testnetFirst(deps.watchNetworks ?? DEFAULT_WATCH_NETWORKS),
+    // Where autopilot and Extend now are accepted (AUTOPILOT_NETWORKS), so the
+    // allowance screen offers Mainnet only where it can be used (fase B3d).
+    autopilotNetworks: testnetFirst(autopilotOf(deps)),
   });
 }
 
@@ -231,7 +260,13 @@ async function add(request: Request, deps: WatchlistDeps): Promise<Response> {
   if (record === undefined) throw new Error('The watch item vanished after it was added.');
   // 201 for a new row or a restored one, 200 for one already on the list (§6).
   return json(outcome === 'existing' ? 200 : 201, {
-    item: itemJson(record, deps.extendNowLimitPerDay, now, deps.extendNowEnabled === true),
+    item: itemJson(
+      record,
+      deps.extendNowLimitPerDay,
+      now,
+      deps.extendNowEnabled === true,
+      autopilotOf(deps),
+    ),
   });
 }
 
@@ -336,7 +371,13 @@ async function patch(
   const record = await deps.store.get(userId, key.network, key.contractId, now);
   if (record === undefined) return notFound();
   return json(200, {
-    item: itemJson(record, deps.extendNowLimitPerDay, now, deps.extendNowEnabled === true),
+    item: itemJson(
+      record,
+      deps.extendNowLimitPerDay,
+      now,
+      deps.extendNowEnabled === true,
+      autopilotOf(deps),
+    ),
   });
 }
 

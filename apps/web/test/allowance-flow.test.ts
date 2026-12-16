@@ -21,7 +21,14 @@ vi.mock('../src/lib/evergreen', () => ({
   },
 }));
 
-import { ENGINE_SPENDER, approveScVals, type AllowanceChain } from '../src/lib/allowance';
+import {
+  ENGINE_SPENDER,
+  approveScVals,
+  engineSpenderOn,
+  nativeSac,
+  readAllowance,
+  type AllowanceChain,
+} from '../src/lib/allowance';
 import { createApprover } from '../src/lib/allowance-approve';
 import {
   ALLOWANCE_RETRY_MARGIN_STROOPS,
@@ -33,6 +40,7 @@ import {
   parseRentLines,
   refusalForApprove,
   reminderInstants,
+  retryMarginFor,
 } from '../src/lib/allowance-cap';
 import { parseAllowanceState, readAllowanceHistory } from '../src/lib/allowance-status';
 import {
@@ -46,7 +54,7 @@ import { exactXlm, approxDate } from '../src/lib/format';
 import { approxDateOfLedger, ledgerInstant } from '../src/lib/view';
 import type { Wallet } from '../src/lib/wallet';
 import type { ChainPort } from '../src/lib/wallet-money';
-import { NETWORK } from '../src/lib/network';
+import { MAINNET_WEB_RPC_URL, NETWORK, networkChoice } from '../src/lib/network';
 import type { FetchLike } from '../src/lib/api';
 
 const ME = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
@@ -462,5 +470,61 @@ describe('the page', () => {
     );
     expect(src).toContain("nativeToScVal(0n, { type: 'i128' })");
     expect(src).toContain("nativeToScVal(terms.amount, { type: 'i128' })");
+  });
+});
+
+describe('mainnet allowance (fase B3d)', () => {
+  const MAINNET = networkChoice('mainnet');
+  const MAINNET_PASSPHRASE = 'Public Global Stellar Network ; September 2015';
+  const terms = {
+    amountStroops: 10n,
+    liveUntilLedger: OBSERVED + 1_000,
+    observedAtLedger: OBSERVED,
+    shownCurrentStroops: '100',
+  };
+
+  test('the mainnet choice is the public passphrase on the web mainnet RPC', () => {
+    expect(MAINNET.name).toBe('mainnet');
+    expect(MAINNET.passphrase).toBe(MAINNET_PASSPHRASE);
+    expect(MAINNET.rpcUrl).toBe(MAINNET_WEB_RPC_URL);
+    expect(networkChoice(NETWORK.name)).toBe(NETWORK);
+  });
+
+  test('the mainnet native SAC is CAS3…WMA, derived, never typed', () => {
+    expect(nativeSac(MAINNET)).toBe('CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA');
+    expect(nativeSac()).not.toBe(nativeSac(MAINNET));
+  });
+
+  test('a build that names no deployment has no mainnet spender, so nothing is read or signed', async () => {
+    expect(engineSpenderOn(MAINNET)).toBeUndefined();
+    const before = fake.calls;
+    expect(await readAllowance(ME, { net: MAINNET })).toEqual({ kind: 'spender-unset' });
+    const approver = createApprover({ wallet: wallet(), net: MAINNET });
+    expect(approver.available).toBe(false);
+    expect(await approver.approve(ME, terms)).toEqual({ kind: 'spender-unset' });
+    expect(fake.calls).toBe(before);
+  });
+
+  test('the wallet is asked to sign for the mainnet passphrase', async () => {
+    const w = wallet();
+    const m = money();
+    const approver = createApprover({
+      wallet: w,
+      net: MAINNET,
+      spender: SPENDER,
+      allowanceChain: chain('100'),
+      moneyChain: m,
+      sleep: async () => {},
+    });
+    expect(await approver.approve(ME, terms)).toEqual({ hash: 'H1', ledger: 9 });
+    expect(w.asked).toEqual([
+      { xdr: expect.any(String), opts: { networkPassphrase: MAINNET_PASSPHRASE, address: ME } },
+    ]);
+  });
+
+  test('the cap is sized with the mainnet retry margin the staging engine pulls', () => {
+    expect(retryMarginFor('mainnet')).toBe(100_000n);
+    expect(retryMarginFor('testnet')).toBe(100_000n);
+    expect(retryMarginFor('futurenet')).toBeUndefined();
   });
 });

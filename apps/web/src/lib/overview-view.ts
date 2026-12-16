@@ -13,7 +13,7 @@ import { autopilotPause, pausedBannerHtml } from './autopilot-paused';
 import { extendNowPanelHtml } from './extend-now';
 import { approxDate, approxDateShort, esc, formatCount, short, stamp } from './format';
 import { approxDateOfLedger } from './view';
-import { orderRows, type Row } from './watchlist-view';
+import { allowanceHref, autopilotWritable, orderRows, type Row } from './watchlist-view';
 
 /** Shown where a value would be when no API route serves it yet. */
 export const NOT_YET_AVAILABLE = 'not yet available';
@@ -33,8 +33,9 @@ export function stateChip(r: Row): string {
 
 /**
  * A small tag for a mainnet row. Testnet is the default and gets none, so a
- * testnet-only list looks as it did. Mainnet rows are read-only: the engine
- * observes them, and nothing here scans, extends or pays for them.
+ * testnet-only list looks as it did. Mainnet rows are observed by the engine,
+ * never scanned by this browser; autopilot and Extend now are offered on them
+ * only where the API accepts mainnet (`autopilotWritable`, fase B3d).
  */
 export function networkTag(item: Row['item']): string {
   return item.network === 'testnet' ? '' : `<span class="net-tag">${esc(item.network)}</span>`;
@@ -497,7 +498,7 @@ export function panelAutopilotHtml(r: Row, page: 'overview' | 'contracts'): stri
   const a = item.autopilot;
   const ap: [string, string][] = [];
   let actions = '';
-  const forId = `/dashboard/allowance/?for=${encodeURIComponent(item.contractId)}`;
+  const forId = allowanceHref(item.contractId, item.network);
   if (a?.enabled === true) {
     ap.push([
       'State',
@@ -514,7 +515,7 @@ export function panelAutopilotHtml(r: Row, page: 'overview' | 'contracts'): stri
     }</div>`;
   } else {
     ap.push(['State', 'off']);
-    if (item.network === 'testnet')
+    if (autopilotWritable(item))
       actions = `<div class="actions"><a class="pill" href="${esc(forId)}">Turn on autopilot</a></div>`;
   }
   return `<p class="panel-h">Autopilot</p>

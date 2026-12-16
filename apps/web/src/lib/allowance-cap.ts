@@ -45,6 +45,16 @@ export const RENEWAL_REMINDER_DAYS = [30, 7, 1] as const;
 export const ALLOWANCE_RETRY_MARGIN_STROOPS: bigint | undefined =
   NETWORK.name === 'testnet' ? 100_000n : undefined;
 
+/**
+ * The retry margin per network. Mainnet's is the staging scheduler's
+ * `MAINNET_ALLOWANCE_RETRY_MARGIN_STROOPS` (100,000, B3e canary config, #769):
+ * the page sizes the cap with the margin the engine will pull.
+ */
+export function retryMarginFor(network: string): bigint | undefined {
+  if (network === NETWORK.name) return ALLOWANCE_RETRY_MARGIN_STROOPS;
+  return network === 'mainnet' || network === 'testnet' ? 100_000n : undefined;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface ContractRent {

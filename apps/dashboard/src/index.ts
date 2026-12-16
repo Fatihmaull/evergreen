@@ -135,6 +135,11 @@ export const ROUTES: readonly DashboardRoute[] = [
     reads: 'committed',
   },
   {
+    route: '/docs/custody/',
+    does: 'The custody statement: what the hosted autopilot holds, moves, and could lose.',
+    reads: 'committed',
+  },
+  {
     route: '/docs/cli/',
     does: 'Install, the two commands, and the conventions they share.',
     reads: 'committed',
