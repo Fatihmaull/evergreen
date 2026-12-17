@@ -257,6 +257,16 @@ describe('top-level help, version and unknown commands (DES spec, PH2-E1)', () =
     );
   });
 
+  it('does not reserve tip as a product command', async () => {
+    // The dismiss hatch lives in bin.ts (tipHatch), not here. Help stays scan and extend.
+    const result = await runCli(['tip'], dependencies());
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toBe(
+      'evergreen: unknown command "tip". Commands: scan, extend. See evergreen --help.',
+    );
+    expect((await runCli(['--help'], dependencies())).stdout).not.toContain('tip --dismiss');
+  });
+
   it('scan --help keeps the full scan reference', async () => {
     const result = await runCli(['scan', '--help'], dependencies());
     expect(result.exitCode).toBe(0);
