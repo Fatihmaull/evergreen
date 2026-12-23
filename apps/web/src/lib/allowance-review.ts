@@ -199,9 +199,20 @@ export type ReadBack =
 export function readBack(
   read: ReadResult,
   signed: { readonly amountStroops: bigint; readonly liveUntilLedger: number },
+  includedInLedger?: number,
 ): ReadBack {
   if (read.kind === 'spender-unset') return { kind: 'unread', detail: SPENDER_UNSET_TEXT };
   if (read.kind === 'read-failed') return { kind: 'unread', detail: read.detail };
+  // A read taken at a ledger before the approve was included cannot show it
+  // yet (an RPC node a few ledgers behind). That is not a difference: it is
+  // not read yet. Seen on mainnet 23 Dec 2026: included in 66,150,450, read
+  // "no entry" from a node behind it, while the chain held exactly what was signed.
+  if (includedInLedger !== undefined && read.raw.observedAtLedger < includedInLedger) {
+    return {
+      kind: 'unread',
+      detail: `the RPC node is at ledger ${formatCount(read.raw.observedAtLedger)}, before the approve's ledger ${formatCount(includedInLedger)}`,
+    };
+  }
   const { amountStroops, liveUntilLedger } = read.raw;
   if (
     amountStroops === signed.amountStroops.toString() &&
