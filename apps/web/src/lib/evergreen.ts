@@ -240,6 +240,13 @@ export async function quoteRent(
   scan: ScanResult,
   additionalLedgers: number,
   net: NetworkChoice = NETWORK,
+  /**
+   * `by`: each entry gets `additionalLedgers` more (the Scanner's question).
+   * `to`: each entry is raised to `additionalLedgers` ledgers from now, the way the
+   * engine's `ExtendFootprintTTL { extendTo }` does it; an entry already past that is
+   * left alone and costs nothing (Extend now, 23 Dec 2026).
+   */
+  semantics: 'by' | 'to' = 'by',
 ): Promise<RentQuote> {
   const server = await verifiedServer(net);
   const settings = await readArchivalSettings(server);
@@ -251,6 +258,13 @@ export async function quoteRent(
     // excludes those itself. Asking for a target for one is meaningless, and
     // `hasExpired` is core's boundary rather than a local `< 0`.
     if (hasExpired(entry.ttl.remainingLedgers)) continue;
+    if (semantics === 'to') {
+      const target = Math.min(additionalLedgers, settings.maxEntryTtl - 1);
+      if (target < additionalLedgers) cappedEntries += 1;
+      // The simulation prices an entry already past the floor at 0, as the chain does.
+      targets[key] = target;
+      continue;
+    }
     const resolved = resolveExtendTarget({
       currentRemainingLedgers: entry.ttl.remainingLedgers,
       additionalLedgers,

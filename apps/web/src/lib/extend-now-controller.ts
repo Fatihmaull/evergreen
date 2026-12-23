@@ -54,6 +54,14 @@ export async function retried<T>(
   }
 }
 
+/**
+ * Extend to is a floor, as on chain: every entry already has at least that many
+ * ledgers left, so an extend would change nothing and still cost the fee.
+ */
+export function nothingToExtendWhy(extendToLedgers: number): string {
+  return `Every entry of this contract already has more than ${extendToLedgers.toLocaleString('en-US')} ledgers left, its Extend to, so an extend now would change nothing. Raise Extend to above the contract's ledgers left to extend it.`;
+}
+
 function newKey(): string {
   return crypto.randomUUID();
 }
@@ -96,7 +104,7 @@ export function mountExtendNow(host: ExtendNowHost): void {
     const [quote, read] = await Promise.all([
       retried(() =>
         scanOne(row.item.contractId, keys as readonly string[], net).then((scan) =>
-          quoteRent(scan, extendBy, net),
+          quoteRent(scan, extendBy, net, 'to'),
         ),
       ).catch(() => undefined),
       readAllowance(gate.payer, { net }).catch(() => undefined),
@@ -111,6 +119,10 @@ export function mountExtendNow(host: ExtendNowHost): void {
         phase: 'no-estimate',
         why: `The rent could only be simulated for part of this contract (${quote.excluded.length} entr${quote.excluded.length === 1 ? 'y' : 'ies'} left out).`,
       });
+      return;
+    }
+    if (BigInt(quote.totalRentStroops) === 0n) {
+      set({ phase: 'no-estimate', why: nothingToExtendWhy(extendBy) });
       return;
     }
     const estimate = estimateExtendNow(BigInt(quote.totalRentStroops), row.item.network);
