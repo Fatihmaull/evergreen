@@ -1,0 +1,43 @@
+name: Email delivery smoke
+
+# Once a day, each environment's API sends one real sign-in code to a Resend test
+# inbox (scripts/email-delivery-smoke.sh). A red run means users cannot sign in and
+# alerts are not leaving: production sent no email from 2026-11-30 to 2026-12-23
+# because the Resend key was restricted to the old domain, and nothing noticed
+# (audit 2026-12-23, finding A0). The deploy workflows run the same step after each
+# API deploy; this daily run also catches changes made on the Resend side.
+#
+# A failed scheduled run emails the repository's watchers through GitHub, a channel
+# that does not depend on Resend.
+on:
+  schedule:
+    # 01:23 UTC = 08:23 WIB, before the daily status report.
+    - cron: '23 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: email-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: email delivery (${{ matrix.env }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - env: production
+            origin: https://useevergreen.dev
+          - env: staging
+            origin: https://staging.useevergreen.dev
+          - env: development
+            origin: https://dev.useevergreen.dev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: send one sign-in code to a Resend test inbox
+        run: scripts/email-delivery-smoke.sh "${{ matrix.origin }}" "daily-${{ matrix.env }}-${{ github.run_id }}-${{ github.run_attempt }}"

@@ -80,6 +80,12 @@ jobs:
           DEPLOY_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
           DEPLOY_RUN_ID: ${{ github.run_id }}
         run: npx --yes "wrangler@${WRANGLER_VERSION}" deploy --env preview --var "DEPLOY_COMMIT:${DEPLOY_COMMIT}" --tag "${DEPLOY_COMMIT:0:7}" --message "${DEPLOY_COMMIT} ${DEPLOY_RUN_ID}"
+      # Staging (the preview Worker) sends one real sign-in code to a Resend test inbox.
+      # A few seconds after the deploy, so the new version is serving.
+      - name: smoke email delivery on staging (one sign-in code to a Resend test inbox)
+        run: |
+          sleep 15
+          scripts/email-delivery-smoke.sh https://staging.useevergreen.dev "deploy-staging-${{ github.run_id }}-${{ github.run_attempt }}"
 
   production:
     name: deploy evergreen-api (production)
@@ -149,3 +155,8 @@ jobs:
             sleep 10
           done
           echo "::error::health check failed: $out; commit served: ${got:-none}, want $WANT"; exit 1
+
+      # Health stays 200 when email is broken (2026-11-30 to 2026-12-23 nothing could be
+      # sent from production). This sends one real sign-in code to a Resend test inbox.
+      - name: smoke email delivery (one sign-in code to a Resend test inbox)
+        run: scripts/email-delivery-smoke.sh https://useevergreen.dev "deploy-prod-${{ github.run_id }}-${{ github.run_attempt }}"
