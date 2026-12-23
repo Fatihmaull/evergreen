@@ -159,11 +159,16 @@ export function setupStates(input: {
   return ['done', contract, allowance, autopilot];
 }
 
+const CHECK =
+  '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 8.3l2.3 2.2 4.7-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 /**
- * "Set up · N of 4" above Needs attention first. Empty once all four are
- * done, and while the allowance is still being read on an otherwise finished
+ * "Set up · N of 4" above Needs attention first, as one compact horizontal
+ * stepper (fatih, 2026-12-23): a check for a done step, a numbered pill for
+ * the current one, a plain number for the rest. Empty once all four are done,
+ * and while the allowance is still being read on an otherwise finished
  * account, so a set-up account never flashes the list. Only the current step
- * carries an action.
+ * carries an action. Each step's state is still spoken, not only drawn.
  */
 export function setupStepsHtml(input: {
   readonly contracts: number;
@@ -177,16 +182,27 @@ export function setupStepsHtml(input: {
   const labels = ['Signed in', 'Add a contract', 'Set an allowance', 'Turn on autopilot'];
   const hrefs = ['', '#add-id', '/dashboard/allowance/', '/dashboard/allowance/'];
   const current = states.indexOf('now');
-  const rows = states
+  const steps = states
     .map((st, i) => {
-      const action =
-        i === current ? `<a class="step-action" href="${hrefs[i]}">Continue</a>` : '<span></span>';
-      return `<li class="${st}"><span class="step-state">${SETUP_WORD[st]}</span><span>${labels[i]}</span>${action}</li>`;
+      const mark =
+        st === 'done'
+          ? CHECK
+          : st === 'reading'
+            ? '…'
+            : st === 'undetermined'
+              ? '?'
+              : String(i + 1);
+      const said = `<span class="visually-hidden">${SETUP_WORD[st]}: </span>`;
+      const body = `<span class="step-mark" aria-hidden="true">${mark}</span>${said}<span class="step-label">${labels[i]}</span>`;
+      return i === current
+        ? `<li class="${st}" aria-current="step"><a class="step-pill" href="${hrefs[i]}">${body}</a></li>`
+        : `<li class="${st}">${body}</li>`;
     })
     .join('');
+  const action = current >= 0 ? `<a class="step-action" href="${hrefs[current]}">Continue</a>` : '';
   return `<section class="setup" aria-labelledby="setup-h">
-    <p class="setup-h" id="setup-h">Set up · ${done} of 4</p>
-    <ol class="steps setup-steps">${rows}</ol>
+    <div class="setup-row"><p class="setup-h" id="setup-h">Set up · ${done} of 4</p>${action}</div>
+    <ol class="setup-stepper">${steps}</ol>
   </section>`;
 }
 
