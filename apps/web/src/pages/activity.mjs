@@ -11,7 +11,7 @@ export const meta = {
   title: 'Activity — Evergreen',
   description: 'The extends Evergreen ran for your contracts, with rent and fee on separate lines.',
   active: '/dashboard/activity/',
-  eyebrow: 'Activity · Stellar testnet',
+  eyebrow: 'Activity',
   heading: 'Activity',
   script: '/assets/activity.js',
   bare: true,
