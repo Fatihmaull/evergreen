@@ -1,4 +1,4 @@
-import { scriptTag } from './head.mjs';
+import { OG_IMAGE, OG_IMAGE_ALT, scriptTag } from './head.mjs';
 
 /**
  * The marketing shell: `/`, `/docs/…`, `/about/` and `/login/`.
@@ -132,6 +132,17 @@ function head(title, description) {
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>${title}</title>
     <meta name="description" content="${description}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Evergreen" />
+    <meta property="og:title" content="${title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:image" content="${OG_IMAGE}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${OG_IMAGE_ALT}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@evergreenTTL" />
+    <meta name="twitter:image" content="${OG_IMAGE}" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,400&family=Space+Mono&display=swap" />

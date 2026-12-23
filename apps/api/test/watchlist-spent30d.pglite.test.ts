@@ -23,8 +23,14 @@ const CB = `C${'B'.repeat(55)}`;
 const CC = `C${'C'.repeat(55)}`;
 const GA = `G${'A'.repeat(55)}`;
 const GB = `G${'B'.repeat(55)}`;
-/** 2026-11-28T12:00:00Z. */
-const NOW = 1_795_867_200;
+/**
+ * The query's window runs on the database clock (`now()`), which a test cannot freeze, so the
+ * fixtures are placed relative to the real clock: fixed dates stopped counting once they were
+ * more than 30 days old and this file failed from 2026-12-23. NOW is passed through as before.
+ */
+const NOW = Math.floor(Date.now() / 1000);
+/** A `pulled_at` this many hours before the real clock. */
+const ago = (hours: number): string => new Date(Date.now() - hours * 3_600_000).toISOString();
 
 let pg: PGlite;
 const asApi: SqlClient = {
@@ -101,13 +107,13 @@ beforeAll(async () => {
     ('${B}', 'testnet', '${CA}', '{"noDataKeys":true}')`);
   // A on CA: two jobs in the window (net 11,693,278 - 1,612,299 and 410,752 - 100,000), one
   // 31 days old that no longer counts.
-  await job(A, GA, CA, '2026-11-23 13:30:00+00', 11_693_278, 1_612_299);
-  await job(A, GA, CA, '2026-11-28 05:00:00+00', 410_752, 100_000);
-  await job(A, GA, CA, '2026-10-28 11:00:00+00', 9_999_999);
+  await job(A, GA, CA, ago(5 * 24 - 1.5), 11_693_278, 1_612_299);
+  await job(A, GA, CA, ago(7), 410_752, 100_000);
+  await job(A, GA, CA, ago(31 * 24 + 1), 9_999_999);
   // B on CA: someone else's spend never counts for A.
-  await job(B, GB, CA, '2026-11-27 00:00:00+00', 777);
+  await job(B, GB, CA, ago(36), 777);
   // A on CC: a pulled job with no pull row makes the sum incomplete.
-  await job(A, GA, CC, '2026-11-27 00:00:00+00', null);
+  await job(A, GA, CC, ago(36), null);
 }, 60_000);
 afterAll(async () => {
   await pg?.close();

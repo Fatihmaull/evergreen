@@ -145,15 +145,17 @@ describe('0014 prune_auth_tables on PGlite', () => {
 
   it('boundary: a counter exactly `retention` old is kept, one microsecond older is deleted', async () => {
     // now() is fixed inside one transaction, so the age can be made exactly equal to retention.
+    // The counter is one second older than a day, so "exact minus one microsecond" stays at or
+    // above the 1-day minimum even when now() falls on a whole second (fraction 0).
     const res = await pg.transaction(async (tx) => {
       await tx.exec(`INSERT INTO auth_rate_counters (key, count)
-        VALUES ('edge:x:' || (floor(extract(epoch from now()))::int8 - 86400), 1)`);
+        VALUES ('edge:x:' || (floor(extract(epoch from now()))::int8 - 86401), 1)`);
       await tx.exec('SET LOCAL ROLE eg_scheduler');
       const exact = await tx.query<{ counters_deleted: string }>(
-        `SELECT counters_deleted FROM prune_auth_tables(interval '1 day' + (now() - to_timestamp(floor(extract(epoch from now())))))`,
+        `SELECT counters_deleted FROM prune_auth_tables(interval '1 day 1 second' + (now() - to_timestamp(floor(extract(epoch from now())))))`,
       );
       const older = await tx.query<{ counters_deleted: string }>(
-        `SELECT counters_deleted FROM prune_auth_tables(interval '1 day' + (now() - to_timestamp(floor(extract(epoch from now())))) - interval '1 microsecond')`,
+        `SELECT counters_deleted FROM prune_auth_tables(interval '1 day 1 second' + (now() - to_timestamp(floor(extract(epoch from now())))) - interval '1 microsecond')`,
       );
       return [Number(exact.rows[0]!.counters_deleted), Number(older.rows[0]!.counters_deleted)];
     });

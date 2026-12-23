@@ -15,3 +15,12 @@ export function scriptTag(src, { module = false } = {}) {
     ? `<script type="module" src="${src}"></script>`
     : `<script defer src="${src}"></script>`;
 }
+
+/**
+ * The link-preview card for every page (og:image, twitter:image), built from
+ * `src/assets/og-image.png` to the site root. Absolute, because scrapers do not
+ * resolve relative image URLs; production's origin, as in the sitemap.
+ */
+export const OG_IMAGE = 'https://useevergreen.dev/og-image.png';
+export const OG_IMAGE_ALT =
+  "Evergreen: Your contract expires. You just don't know when. useevergreen.dev";
