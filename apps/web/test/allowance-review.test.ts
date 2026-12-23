@@ -191,6 +191,15 @@ describe('read-back', () => {
     expect(readBack({ kind: 'read-failed', detail: 'x' }, signed).kind).toBe('unread');
   });
 
+  test('a read taken before the approve was included is unread, not a difference', () => {
+    const behind = read('0', null);
+    // read() helper's observedAtLedger is below the inclusion ledger used here.
+    const at = behind.kind === 'read' ? behind.raw.observedAtLedger : 0;
+    expect(readBack(behind, signed, at + 1).kind).toBe('unread');
+    expect(readBack(read('457698', 8_510_399), signed, at)).toEqual({ kind: 'matches' });
+    expect(readBack(read('457697', 8_510_399), signed, at).kind).toBe('differs');
+  });
+
   test('a difference says not to turn autopilot on, with both values', () => {
     const t = text(readBackHtml(readBack(read('1', 9), signed), signed));
     expect(t).toContain('Do not turn on autopilot.');
