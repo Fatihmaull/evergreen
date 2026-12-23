@@ -188,6 +188,9 @@ let lastRead: ReadResult | undefined;
 /** What the last approve asked for, kept so the read-back can compare. */
 let signed: { amountStroops: bigint; liveUntilLedger: number } | undefined;
 let readBackMatched = false;
+/** Read-back retries while the RPC node is behind the approve's ledger. */
+const READ_BACK_RETRIES = 6;
+const READ_BACK_WAIT_MS = 3_000;
 /** Whether the connected wallet is one of the account's linked wallets. */
 let linked = false;
 let autopilotRows: { row: AutopilotRow; contractId: string; capIndex: number }[] = [];
@@ -683,7 +686,23 @@ $('approve-button').addEventListener('click', async () => {
   $('approve-result').innerHTML =
     submittedHtml(outcome, NET_NAME) + '<p class="small muted">Reading the allowance back…</p>';
   await readStanding(account);
-  const back = readBack(lastRead ?? { kind: 'read-failed', detail: 'not read' }, signed);
+  // The RPC node may not have reached the approve's ledger yet: read again,
+  // a few times, until it has (about 5 s a ledger).
+  for (
+    let tries = 0;
+    tries < READ_BACK_RETRIES &&
+    lastRead?.kind === 'read' &&
+    lastRead.raw.observedAtLedger < outcome.ledger;
+    tries += 1
+  ) {
+    await new Promise((resolve) => setTimeout(resolve, READ_BACK_WAIT_MS));
+    await readStanding(account);
+  }
+  const back = readBack(
+    lastRead ?? { kind: 'read-failed', detail: 'not read' },
+    signed,
+    outcome.ledger,
+  );
   readBackMatched = back.kind === 'matches';
   $('approve-result').innerHTML = submittedHtml(outcome, NET_NAME) + readBackHtml(back, signed);
   syncAutopilotStep();
