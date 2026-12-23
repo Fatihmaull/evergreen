@@ -1361,6 +1361,9 @@ for (const file of [
 ]) {
   cpSync(join(repo, 'web-reference/design-language/source/favicon', file), join(out, file));
 }
+// The link-preview card (og:image, twitter:image in site.mjs and chrome.mjs), 1200 x 630. At the
+// site root like the favicons, so its absolute URL does not move with the asset pipeline.
+cpSync(join(here, 'src/assets/og-image.png'), join(out, 'og-image.png'));
 cpSync(join(here, 'data/archival.json'), join(out, 'assets/archival.json'));
 if (heroImage) {
   for (const file of [heroImage.file, heroImage.posterFile, heroImage.smallFile].filter(Boolean)) {
