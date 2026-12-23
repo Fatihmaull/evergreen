@@ -135,9 +135,12 @@ async function load(): Promise<void> {
   const session = await sessionProbe();
   const outcome = !watchlistAllowed(session)
     ? ({ kind: 'error', status: 401, code: 'UNAUTHENTICATED' } as const)
-    : await apiRequest<{ items?: unknown; watchNetworks?: unknown }>('/watchlist', {
-        method: 'GET',
-      }).catch(() => ({ kind: 'unavailable', reason: 'network' }) as const);
+    : await apiRequest<{ items?: unknown; watchNetworks?: unknown; autopilotNetworks?: unknown }>(
+        '/watchlist',
+        {
+          method: 'GET',
+        },
+      ).catch(() => ({ kind: 'unavailable', reason: 'network' }) as const);
   const status = $('ov-status');
   if (outcome.kind === 'error' && outcome.code === 'UNAUTHENTICATED') {
     status.hidden = true;
@@ -156,6 +159,12 @@ async function load(): Promise<void> {
   // Offer mainnet only where this environment's API says it watches it.
   const nets = outcome.data.watchNetworks;
   $('add-network-box').hidden = !(Array.isArray(nets) && nets.includes('mainnet'));
+  // "Watch only" is true only where this environment has no mainnet autopilot.
+  const auto = outcome.data.autopilotNetworks;
+  const mainnetOpt = $('add-network').querySelector<HTMLOptionElement>('option[value="mainnet"]');
+  if (mainnetOpt)
+    mainnetOpt.textContent =
+      Array.isArray(auto) && auto.includes('mainnet') ? 'Mainnet' : 'Mainnet (watch only)';
   items = outcome.data.items as WatchItem[];
   if (items.length === 0) {
     showEmpty();

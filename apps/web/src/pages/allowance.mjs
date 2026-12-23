@@ -27,7 +27,7 @@ export const meta = {
   description:
     'Read the native XLM allowance your wallet has granted Evergreen, size and approve one for autopilot, and revoke it with one signature from your own wallet. Stellar testnet.',
   active: '/dashboard/allowance/',
-  eyebrow: 'Allowance · Stellar testnet',
+  eyebrow: 'Allowance',
   heading: 'Allowance',
   bare: true,
 };

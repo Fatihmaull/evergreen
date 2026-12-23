@@ -27,6 +27,33 @@ export interface ExtendNowHost {
   queued(contractId: string): void;
 }
 
+/** Tries before the dialog gives up on a rent estimate. */
+export const QUOTE_TRIES = 3;
+/** Wait between tries; doubles each time. */
+export const QUOTE_WAIT_MS = 1_500;
+
+/**
+ * The free mainnet RPC sheds load: simulateTransaction sometimes answers
+ * "preflight queue full; retry later" (seen on rpc.lightsail.network, 23 Dec
+ * 2026), and the same call succeeds a second later. A read-only estimate is
+ * safe to repeat, so try a few times before saying it could not be simulated.
+ */
+export async function retried<T>(
+  task: () => Promise<T>,
+  tries: number = QUOTE_TRIES,
+  waitMs: number = QUOTE_WAIT_MS,
+  sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
+): Promise<T> {
+  for (let i = 1; ; i += 1) {
+    try {
+      return await task();
+    } catch (err) {
+      if (i >= tries) throw err;
+      await sleep(waitMs * 2 ** (i - 1));
+    }
+  }
+}
+
 function newKey(): string {
   return crypto.randomUUID();
 }
@@ -67,9 +94,11 @@ export function mountExtendNow(host: ExtendNowHost): void {
     // The row's own network: a mainnet row is priced and read on mainnet (fase B3d).
     const net = networkChoice(row.item.network);
     const [quote, read] = await Promise.all([
-      scanOne(row.item.contractId, keys as readonly string[], net)
-        .then((scan) => quoteRent(scan, extendBy, net))
-        .catch(() => undefined),
+      retried(() =>
+        scanOne(row.item.contractId, keys as readonly string[], net).then((scan) =>
+          quoteRent(scan, extendBy, net),
+        ),
+      ).catch(() => undefined),
       readAllowance(gate.payer, { net }).catch(() => undefined),
     ]);
     if (mine !== run) return;

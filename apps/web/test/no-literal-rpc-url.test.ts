@@ -40,9 +40,11 @@ describe('RPC addresses come from NETWORK', () => {
     );
   });
 
-  test('the two failure panels name the endpoint through NETWORK.rpcUrl', () => {
-    for (const file of ['lib/scan-panel.ts', 'pages/blast-radius.ts']) {
-      expect(readFileSync(join(SRC, file), 'utf8')).toContain('${esc(NETWORK.rpcUrl)}');
-    }
+  test('the two failure panels name the endpoint through the network choice', () => {
+    expect(readFileSync(join(SRC, 'pages/blast-radius.ts'), 'utf8')).toContain(
+      '${esc(NETWORK.rpcUrl)}',
+    );
+    // The scanner reads testnet or mainnet (`?network=`), so it names the chosen network's RPC.
+    expect(readFileSync(join(SRC, 'lib/scan-panel.ts'), 'utf8')).toContain('${esc(NET.rpcUrl)}');
   });
 });

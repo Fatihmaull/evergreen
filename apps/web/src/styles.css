@@ -3023,9 +3023,16 @@ body.app a.filter {
   white-space: nowrap;
 }
 
+/* The chosen option is filled green, the others stay outlined, so the
+   selection reads at a glance (fatih, 2026-12-23). Same for links and buttons. */
 body.app a.filter.active {
-  border-color: var(--ink);
-  color: var(--ink);
+  background: var(--cta);
+  border-color: var(--cta);
+  color: #fff;
+  font-weight: 500;
+}
+body.app a.filter.active .mono {
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .filter .mono {
@@ -4237,9 +4244,9 @@ body.app button.filter {
   cursor: pointer;
 }
 body.app button.filter.active {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
-  color: var(--ink);
+  background: var(--cta);
+  border-color: var(--cta);
+  color: #fff;
   font-weight: 500;
 }
 body.app button.filter:disabled {
