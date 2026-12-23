@@ -1,4 +1,4 @@
-import { FONT_PRELOAD, scriptTag } from './head.mjs';
+import { FONT_PRELOAD, OG_IMAGE, OG_IMAGE_ALT, scriptTag } from './head.mjs';
 
 /**
  * The shell every dashboard and reference page sits inside: sidebar, status bar,
@@ -140,6 +140,17 @@ export function shell({
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>${title}</title>
     <meta name="description" content="${description}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Evergreen" />
+    <meta property="og:title" content="${title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:image" content="${OG_IMAGE}" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="${OG_IMAGE_ALT}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@evergreenTTL" />
+    <meta name="twitter:image" content="${OG_IMAGE}" />
     <link rel="canonical" href="${path}" />
     ${FONT_PRELOAD}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
