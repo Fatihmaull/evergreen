@@ -20,7 +20,8 @@ const DIR = 'apps/dashboard/public/assets';
 /** Entry files that must stay free of the SDK. */
 const ENTRY_CAP = {
   'overview.js': 20_000,
-  'scanner.js': 8_000,
+  // 10 KB since the Testnet/Mainnet switch (#790); the SDK alone is ~670 KB.
+  'scanner.js': 10_000,
   'watchlist.js': 20_000,
   'blast-radius.js': 20_000,
   'archival.js': 12_000,
