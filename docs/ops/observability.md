@@ -64,3 +64,27 @@ Cloudflare's older Workers Logs page quotes 20 million events a month then $0.60
 ## Budget alert
 
 Fatih adds a Budget Alert himself (Workers & Pages, Usage, Add Budget Alert; **$5 was the suggestion**). Billing settings are his; DevOps does not change them. **Confirmed 2026-10-28, relayed through the PM: the Cloudflare Budget Alert is installed.** The amount was not relayed (`undetermined`; not readable from the CLI).
+
+## Email delivery smoke
+
+`/api/v1/health` answers 200 while email is broken. From 2026-11-30 to 2026-12-23 production
+sent no email at all: the Resend key `evergreen-prod` was restricted to the old sending
+domain, `EMAIL_FROM` had moved to `mail.useevergreen.dev`, and every `POST /emails`
+answered 403. Sign-in codes never arrived, and the F16 operator alert for a failed sign-in
+mail went out through the same key, so it failed too. Nothing in CI or monitoring saw it.
+
+[`scripts/email-delivery-smoke.sh`](../../scripts/email-delivery-smoke.sh) asks an
+environment's API for one real sign-in code, sent to a Resend test inbox
+(`delivered+<label>@resend.dev`), and fails unless the answer is 202. `502 EMAIL_NOT_SENT`
+means Resend refused the send (key, domain or sender). It runs:
+
+| Where | When |
+| --- | --- |
+| `api-deploy.yml` | after each staging and production API deploy |
+| `dev-deploy.yml` | after each dev deploy |
+| `email-smoke.yml` | daily 01:23 UTC (08:23 WIB) for production, staging and development, and on demand |
+
+A failed scheduled run is reported by GitHub's own notification email, which does not
+depend on Resend. Each run leaves one unused sign-in code row for a `resend.dev` address
+and counts against the Resend quota as one email. Run it by hand with
+`scripts/email-delivery-smoke.sh https://useevergreen.dev`.
