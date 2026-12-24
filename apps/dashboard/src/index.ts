@@ -40,6 +40,11 @@ export const ROUTES: readonly DashboardRoute[] = [
   },
   { route: '/dashboard/scanner/', does: 'The scan panel on its own page.', reads: 'live' },
   {
+    route: '/dashboard/watchtower/',
+    does: 'The mainnet contracts Stellar DeFi runs on, read live: which entry ends first, as a table or by protocol.',
+    reads: 'live',
+  },
+  {
     route: '/dashboard/contract/',
     does: 'One watched contract as a page: time left, health, autopilot, and Extend now.',
     reads: 'live',

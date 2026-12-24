@@ -1,0 +1,417 @@
+{
+  "capturedAt": "2026-12-24T02:34:10.916Z",
+  "result": {
+    "network": "mainnet",
+    "contracts": [
+      {
+        "id": "CACUXRNBUFV7BFPKUDLVJFQI6H7EHHNSJPOFJSCWJCYUUYMORM6C63AL"
+      },
+      {
+        "id": "CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ"
+      },
+      {
+        "id": "CASYAKK3SHDN6S2E6IUOBVRXT3KKPVQCVQO4GNBDTVE6XZQQMW4UMIHE"
+      },
+      {
+        "id": "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH"
+      },
+      {
+        "id": "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2"
+      },
+      {
+        "id": "CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4"
+      },
+      {
+        "id": "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK"
+      },
+      {
+        "id": "CDKFHFJIET3A73A2YN4KV7NSV32S6YGQMUFH3DNJXLBWL4SKEGVRNFKI"
+      },
+      {
+        "id": "CBOOMLVN6JY5AZT523EBAKLXJBNTZHXXLQEBPOKQEXC7WSC474325NBB"
+      },
+      {
+        "id": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75"
+      }
+    ],
+    "entries": {
+      "AAAABgAAAAEFS8WhoWvwleqg11SWCPH+Q52yS9xUyFZIsUphjos8LwAAABQAAAAB": {
+        "kind": "instance",
+        "endBehavior": "archived",
+        "contracts": [
+          "CACUXRNBUFV7BFPKUDLVJFQI6H7EHHNSJPOFJSCWJCYUUYMORM6C63AL"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 66822890,
+          "remainingLedgers": 665245
+        }
+      },
+      "AAAABgAAAAGlwGeuiz1VremaaFi29gsO5219sc8Xr1liFk33I2QKdwAAABQAAAAB": {
+        "kind": "instance",
+        "endBehavior": "archived",
+        "contracts": [
+          "CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 66772490,
+          "remainingLedgers": 614845
+        }
+      },
+      "AAAABgAAAAElgClbkcbfS0TyKODWN57Up9YCrB3DNCOdSevmEGW5RgAAABQAAAAB": {
+        "kind": "instance",
+        "endBehavior": "archived",
+        "contracts": [
+          "CASYAKK3SHDN6S2E6IUOBVRXT3KKPVQCVQO4GNBDTVE6XZQQMW4UMIHE"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 66772487,
+          "remainingLedgers": 614842
+        }
+      },
+      "AAAABgAAAAEN1ccQ6mpKI7MiB/0TDq35yc6Jn0MI6T5P/lP7rxCKBAAAABQAAAAB": {
+        "kind": "instance",
+        "endBehavior": "archived",
+        "contracts": [
+          "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 67255250,
+          "remainingLedgers": 1097605
+        }
+      },
+      "AAAABgAAAAE4ckJr1Z5KYVhQhuOIbUV5A7U/IvieNh6oBv/LB6xxnwAAABQAAAAB": {
+        "kind": "instance",
+        "endBehavior": "archived",
+        "contracts": [
+          "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 67234828,
+          "remainingLedgers": 1077183
+        }
+      },
+      "AAAABgAAAAEjWFyv4kvSLXejIeGBcd89ipgsg44eEaD8pVuDAA3WEQAAABQAAAAB": {
+        "kind": "instance",
+        "endBehavior": "archived",
+        "contracts": [
+          "CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 66660616,
+          "remainingLedgers": 502971
+        }
+      },
+      "AAAABgAAAAFgM7QlDnBOMU+wZJc9GF25IsrgvScrpb/xmqxXDxKsLwAAABQAAAAB": {
+        "kind": "instance",
+        "endBehavior": "archived",
+        "contracts": [
+          "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 68996833,
+          "remainingLedgers": 2839188
+        }
+      },
+      "AAAABgAAAAHUU5UoJPYP7BrDeKr9sq71L2DQZQp9jam6w2XySiGrFgAAABQAAAAB": {
+        "kind": "instance",
+        "endBehavior": "archived",
+        "contracts": [
+          "CDKFHFJIET3A73A2YN4KV7NSV32S6YGQMUFH3DNJXLBWL4SKEGVRNFKI"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 66667611,
+          "remainingLedgers": 509966
+        }
+      },
+      "AAAABgAAAAFc5i6t8nHQZn3WyBApd0hbPJ73XAgXuVAlxftIXP83rgAAABQAAAAB": {
+        "kind": "instance",
+        "endBehavior": "archived",
+        "contracts": [
+          "CBOOMLVN6JY5AZT523EBAKLXJBNTZHXXLQEBPOKQEXC7WSC474325NBB"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 67961963,
+          "remainingLedgers": 1804318
+        }
+      },
+      "AAAABgAAAAGt785ZruUpaPdgYdSUwlJbdWWfpClqZfSZ7ynlZHfklgAAABQAAAAB": {
+        "kind": "instance",
+        "endBehavior": "archived",
+        "contracts": [
+          "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 69095570,
+          "remainingLedgers": 2937925
+        }
+      },
+      "AAAABzEygFBUiDH2PSty43vP0LtzcbeQcTV1Xb4J7UNNdVyp": {
+        "kind": "code",
+        "endBehavior": "archived",
+        "contracts": [
+          "CACUXRNBUFV7BFPKUDLVJFQI6H7EHHNSJPOFJSCWJCYUUYMORM6C63AL"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 68081701,
+          "remainingLedgers": 1924056
+        }
+      },
+      "AAAAB8H0UCp1fiXGEfWhWbwasO72QIWtrGxoEj3KZuh/r/vC": {
+        "kind": "code",
+        "endBehavior": "archived",
+        "contracts": [
+          "CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 66679627,
+          "remainingLedgers": 521982
+        }
+      },
+      "AAAAB9c1wzlfWVEBcs9c+DiCOhOJuXz+xr8k5YDpvXfSs+aH": {
+        "kind": "code",
+        "endBehavior": "archived",
+        "contracts": [
+          "CASYAKK3SHDN6S2E6IUOBVRXT3KKPVQCVQO4GNBDTVE6XZQQMW4UMIHE"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 66689529,
+          "remainingLedgers": 531884
+        }
+      },
+      "AAAAB0w9s+vS1qKrI94fYi6quzlQFTm0YRtoYi7E5H92xLoH": {
+        "kind": "code",
+        "endBehavior": "archived",
+        "contracts": [
+          "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 67255250,
+          "remainingLedgers": 1097605
+        }
+      },
+      "AAAAB123OLBdkUgSiiQLDiwcuTXCgFGSv5ileUIarNo2TI2u": {
+        "kind": "code",
+        "endBehavior": "archived",
+        "contracts": [
+          "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 67235018,
+          "remainingLedgers": 1077373
+        }
+      },
+      "AAAAB3ITjXIMLYmDGQal9uiNz4MqvaAhJfoy6fDr8XFAQZAf": {
+        "kind": "code",
+        "endBehavior": "archived",
+        "contracts": [
+          "CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 67701918,
+          "remainingLedgers": 1544273
+        }
+      },
+      "AAAAB7Np+zGup41LrnZ4QFsbRv5jSeobmZfPZD+yP/5yhlRC": {
+        "kind": "code",
+        "endBehavior": "archived",
+        "contracts": [
+          "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 68971057,
+          "remainingLedgers": 2813412
+        }
+      },
+      "AAAAB7D+NrKylNCvhoRszEA2J5QYkHtg9vdNrnUoR66dO8oO": {
+        "kind": "code",
+        "endBehavior": "archived",
+        "contracts": [
+          "CDKFHFJIET3A73A2YN4KV7NSV32S6YGQMUFH3DNJXLBWL4SKEGVRNFKI"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 66667611,
+          "remainingLedgers": 509966
+        }
+      },
+      "AAAABxEynCRpRV9aOBWvE4PAzd22khWxZooX7wl1Fs3oXamI": {
+        "kind": "code",
+        "endBehavior": "archived",
+        "contracts": [
+          "CBOOMLVN6JY5AZT523EBAKLXJBNTZHXXLQEBPOKQEXC7WSC474325NBB"
+        ],
+        "observedAtLedger": 66157645,
+        "ttl": {
+          "status": "known",
+          "endsAtLedger": 66669383,
+          "remainingLedgers": 511738
+        }
+      }
+    },
+    "issues": [],
+    "coverage": {
+      "mode": "known-keys",
+      "dataKeysSuppliedByContract": {
+        "CACUXRNBUFV7BFPKUDLVJFQI6H7EHHNSJPOFJSCWJCYUUYMORM6C63AL": 0,
+        "CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ": 0,
+        "CASYAKK3SHDN6S2E6IUOBVRXT3KKPVQCVQO4GNBDTVE6XZQQMW4UMIHE": 0,
+        "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH": 0,
+        "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2": 0,
+        "CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4": 0,
+        "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK": 0,
+        "CDKFHFJIET3A73A2YN4KV7NSV32S6YGQMUFH3DNJXLBWL4SKEGVRNFKI": 0,
+        "CBOOMLVN6JY5AZT523EBAKLXJBNTZHXXLQEBPOKQEXC7WSC474325NBB": 0,
+        "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75": 0
+      },
+      "noDataKeysDeclaredByContract": {
+        "CACUXRNBUFV7BFPKUDLVJFQI6H7EHHNSJPOFJSCWJCYUUYMORM6C63AL": true,
+        "CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ": true,
+        "CASYAKK3SHDN6S2E6IUOBVRXT3KKPVQCVQO4GNBDTVE6XZQQMW4UMIHE": true,
+        "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH": true,
+        "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2": true,
+        "CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4": true,
+        "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK": true,
+        "CDKFHFJIET3A73A2YN4KV7NSV32S6YGQMUFH3DNJXLBWL4SKEGVRNFKI": true,
+        "CBOOMLVN6JY5AZT523EBAKLXJBNTZHXXLQEBPOKQEXC7WSC474325NBB": true,
+        "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75": true
+      }
+    }
+  },
+  "board": [
+    {
+      "id": "CARVQXFP4JF5ELLXUMQ6DALR346YVGBMQOHB4ENA7SSVXAYABXLBDDC4",
+      "name": "Soroswap Aggregator v3",
+      "protocol": "Soroswap",
+      "kind": "instance",
+      "state": "live",
+      "remainingLedgers": 502971,
+      "endsAt": "2027-01-22T05:08:25.916Z",
+      "observedAtLedger": 66157645
+    },
+    {
+      "id": "CDKFHFJIET3A73A2YN4KV7NSV32S6YGQMUFH3DNJXLBWL4SKEGVRNFKI",
+      "name": "DeFindex Factory",
+      "protocol": "DeFindex",
+      "kind": "instance",
+      "state": "live",
+      "remainingLedgers": 509966,
+      "endsAt": "2027-01-22T14:51:20.916Z",
+      "observedAtLedger": 66157645
+    },
+    {
+      "id": "CBOOMLVN6JY5AZT523EBAKLXJBNTZHXXLQEBPOKQEXC7WSC474325NBB",
+      "name": "DeFindex Blend Fixed USDC strategy v2.1",
+      "protocol": "DeFindex",
+      "kind": "code",
+      "state": "live",
+      "remainingLedgers": 511738,
+      "endsAt": "2027-01-22T17:19:00.916Z",
+      "observedAtLedger": 66157645
+    },
+    {
+      "id": "CCS4AZ5ORM6VLLPJTJUFRNXWBMHOO3L5WHHRPL2ZMILE35ZDMQFHOQMJ",
+      "name": "Blend Backstop v2.1",
+      "protocol": "Blend",
+      "kind": "code",
+      "state": "live",
+      "remainingLedgers": 521982,
+      "endsAt": "2027-01-23T07:32:40.916Z",
+      "observedAtLedger": 66157645
+    },
+    {
+      "id": "CASYAKK3SHDN6S2E6IUOBVRXT3KKPVQCVQO4GNBDTVE6XZQQMW4UMIHE",
+      "name": "Blend Comet BLND:USDC v1.1",
+      "protocol": "Blend",
+      "kind": "code",
+      "state": "live",
+      "remainingLedgers": 531884,
+      "endsAt": "2027-01-23T21:17:50.916Z",
+      "observedAtLedger": 66157645
+    },
+    {
+      "id": "CACUXRNBUFV7BFPKUDLVJFQI6H7EHHNSJPOFJSCWJCYUUYMORM6C63AL",
+      "name": "Blend Pool Factory v2.1",
+      "protocol": "Blend",
+      "kind": "instance",
+      "state": "live",
+      "remainingLedgers": 665245,
+      "endsAt": "2027-01-31T14:31:15.916Z",
+      "observedAtLedger": 66157645
+    },
+    {
+      "id": "CA4HEQTL2WPEUYKYKCDOHCDNIV4QHNJ7EL4J4NQ6VADP7SYHVRYZ7AW2",
+      "name": "Soroswap Factory",
+      "protocol": "Soroswap",
+      "kind": "instance",
+      "state": "live",
+      "remainingLedgers": 1077183,
+      "endsAt": "2027-02-24T10:39:25.916Z",
+      "observedAtLedger": 66157645
+    },
+    {
+      "id": "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH",
+      "name": "Soroswap Router",
+      "protocol": "Soroswap",
+      "kind": "instance",
+      "state": "live",
+      "remainingLedgers": 1097605,
+      "endsAt": "2027-02-25T15:01:15.916Z",
+      "observedAtLedger": 66157645
+    },
+    {
+      "id": "CBQDHNBFBZYE4MKPWBSJOPIYLW4SFSXAXUTSXJN76GNKYVYPCKWC6QUK",
+      "name": "Aquarius AMM Router",
+      "protocol": "Aquarius",
+      "kind": "code",
+      "state": "live",
+      "remainingLedgers": 2813412,
+      "endsAt": "2027-06-04T22:05:10.916Z",
+      "observedAtLedger": 66157645
+    },
+    {
+      "id": "CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75",
+      "name": "USDC (Circle) asset contract",
+      "protocol": "Circle",
+      "kind": "instance",
+      "state": "live",
+      "remainingLedgers": 2937925,
+      "endsAt": "2027-06-12T03:01:15.916Z",
+      "observedAtLedger": 66157645
+    }
+  ]
+}
