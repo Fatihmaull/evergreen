@@ -23,14 +23,23 @@ npx @evergreen-stellar/cli scan CANZNTAW7DYMCZ6EAY5BP672H4AL2O2HVRBP4O4HRUEZRATH
   generic one (#774, CLI-N42 from the 0.2.1 QA in #767).
 - **The docs link is `https://useevergreen.dev/docs/cli/`** (#707). The old
   `evergreen-stellar.pages.dev` address still redirects there.
-- **`extend` on mainnet** is still refused, and the message no longer says it
-  waits for DoD-2 (DoD-2 was met on 2026-12-08). It now reads
-  `Refusing: extend is testnet-only in the CLI, …`. Opening `extend` to mainnet
-  is a separate decision.
+- **`extend --build-only`** (#795, `PH2-E6-02`): plans and simulates the
+  extend, then prints each transaction **unsigned** (XDR, hash, payer,
+  sequence, fee, "Valid until" 30 minutes) for the payer to sign in their own
+  wallet or Stellar Lab. It works on testnet and mainnet and takes no secret:
+  `--submit`, `--dry-run`, `--secret-env` and `--max-fee-stroops` are refused
+  with it.
+- **`extend` without `--build-only` on mainnet** is still refused, and the
+  message no longer says it waits for DoD-2 (met 2026-12-08). It now reads
+  `Refusing: extend is testnet-only in the CLI, …` and points to
+  `--build-only`. Simulation and `--submit` stay testnet only.
+- **`stellar evergreen …`** (#795, `PH2-E6-03`): the package installs a second
+  bin, `stellar-evergreen`, so the Stellar CLI runs it as a plugin. Same
+  bundle, same flags, same output as `evergreen`.
 - `@stellar/stellar-sdk` 17.0.1 → 17.4.0 (#749).
 
-Unchanged: exit codes, `--json` output, option names, colour rules, and the
-read-only mainnet `scan`.
+Unchanged: exit codes, `scan --json` output, existing option names, colour
+rules, and the read-only mainnet `scan`.
 
 ## Before tagging
 

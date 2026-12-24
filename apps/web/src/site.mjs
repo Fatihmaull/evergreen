@@ -24,6 +24,8 @@ import { OG_IMAGE, OG_IMAGE_ALT, scriptTag } from './head.mjs';
 export const GITHUB = 'https://github.com/Fatihmaull/evergreen';
 export const X_ACCOUNT = 'https://x.com/evergreenTTL';
 export const NPM_PACKAGE = 'https://www.npmjs.com/package/@evergreen-stellar/cli';
+/** The agent kit's page (fatih, 2026-12-24): hero, navbar and landing all lead here. */
+export const AGENTS_PAGE = '/agents/';
 
 /** A dashboard destination, reached through sign-in. */
 export function signInFirst(path = '/dashboard/') {
@@ -60,8 +62,9 @@ const CHEVRON =
   '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg>';
 
 /**
- * "Use Evergreen" opens two ways in on hover or focus (fatih, 2026-11-30): the
- * dashboard, through sign-in, and the CLI on npm. A fixed sibling of the
+ * "Use Evergreen" opens its ways in on hover or focus (fatih, 2026-11-30): the
+ * dashboard, through sign-in, and the CLI on npm; and, since 2026-12-24, the
+ * page for AI agents. A fixed sibling of the
  * navbar rather than a child, because a backdrop filter inside another one
  * blurs only the navbar and not the page. Clicking the button itself still
  * goes to sign-in, so a touch screen loses nothing; the phone sheet lists both.
@@ -70,6 +73,7 @@ function useMenu() {
   return `<div class="usemenu" id="use-menu" aria-label="Use Evergreen">
       <a href="${signInFirst()}"><span class="t">Dashboard</span><span class="d">Sign in and watch your contracts</span></a>
       <a href="${NPM_PACKAGE}" target="_blank" rel="noopener"><span class="t">CLI</span><span class="d">Install @evergreen-stellar/cli from npm</span></a>
+      <a href="${AGENTS_PAGE}"><span class="t">For AI agents</span><span class="d">MCP server, Skill and Stellar CLI plugin</span></a>
     </div>`;
 }
 
@@ -80,7 +84,7 @@ function nav(active) {
   ).join('');
   return `<header class="gnav">${brand()}<nav class="links" aria-label="Site">${links}</nav><a class="use" href="${signInFirst()}" aria-haspopup="true" aria-expanded="false" aria-controls="use-menu">Use Evergreen${CHEVRON}</a><button class="burger" type="button" aria-label="Menu" aria-expanded="false" aria-controls="site-sheet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8h16M4 16h16"/></svg></button></header>
     ${useMenu()}
-    <nav class="sheet" id="site-sheet" aria-label="Site menu">${links}<a href="${signInFirst()}">Sign in to the dashboard</a><a href="${NPM_PACKAGE}" target="_blank" rel="noopener">Install the CLI</a></nav>`;
+    <nav class="sheet" id="site-sheet" aria-label="Site menu">${links}<a href="${signInFirst()}">Sign in to the dashboard</a><a href="${NPM_PACKAGE}" target="_blank" rel="noopener">Install the CLI</a><a href="${AGENTS_PAGE}">For AI agents</a></nav>`;
 }
 
 const FOOTER_COLUMNS = [
@@ -98,6 +102,7 @@ const FOOTER_COLUMNS = [
       { href: '/docs/', label: 'CLI reference' },
       { href: '/docs/archival/', label: 'State archival' },
       { href: '/docs/evidence/', label: 'Evidence' },
+      { href: AGENTS_PAGE, label: 'For AI agents' },
     ],
   },
   {

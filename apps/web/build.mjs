@@ -801,6 +801,8 @@ const PAGES = [
     doc: '/docs/archival/',
   },
   { module: 'src/pages/about.mjs', to: 'about/index.html' },
+  // fatih, 2026-12-24: the agent kit's page (PH2-E6-05).
+  { module: 'src/pages/agents.mjs', to: 'agents/index.html' },
   // Served by Pages, with status 404, for any path the build did not write.
   { module: 'src/pages/not-found.mjs', to: '404.html' },
   {
@@ -1396,6 +1398,10 @@ for (const file of [
 // site root like the favicons, so its absolute URL does not move with the asset pipeline.
 cpSync(join(here, 'src/assets/og-image.png'), join(out, 'og-image.png'));
 cpSync(join(here, 'data/archival.json'), join(out, 'assets/archival.json'));
+// The agent Skill, served from the repository's own file so what an agent
+// downloads is what is in git (PH2-E6-04). /agents/ links to it.
+mkdirSync(join(out, 'agents'), { recursive: true });
+cpSync(join(repo, 'skills/evergreen/SKILL.md'), join(out, 'agents/SKILL.md'));
 if (heroImage) {
   for (const file of [heroImage.file, heroImage.posterFile, heroImage.smallFile].filter(Boolean)) {
     cpSync(join(here, 'src/assets', file), join(out, 'assets', file));
