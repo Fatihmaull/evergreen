@@ -155,6 +155,13 @@ async function load(): Promise<void> {
   const status = $('ac-status');
   const since = Date.now() - 30 * DAY_MS;
 
+  // `/me` first: signed out, the page asks nothing else (QA, 2026-12-24).
+  const me = await apiRequest<unknown>('/me', { method: 'GET' }).catch(() => undefined);
+  if (me?.kind === 'error' && me.code === 'UNAUTHENTICATED') {
+    status.innerHTML = signedOutHtml('activity: what Evergreen ran for your contracts');
+    return;
+  }
+
   const watch = apiRequest<{
     items?: { contractId: string; label?: string; autopilot?: { enabled?: boolean } }[];
   }>('/watchlist', {
