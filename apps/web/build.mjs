@@ -687,6 +687,30 @@ function readScanResultType() {
 
 const heroImage = readHeroImage();
 
+/**
+ * The Watchtower's committed mainnet read (scripts/make-watchtower-snapshot.mjs),
+ * for the landing section. Refused when it is not mainnet, is empty, or does
+ * not cover core's list exactly, so the landing never names a contract the
+ * page does not show.
+ */
+function readWatchtower() {
+  const wt = readJson('data/watchtower.json');
+  if (wt.result?.network !== 'mainnet')
+    throw new Error('data/watchtower.json is not a mainnet read');
+  const ids = (wt.result.contracts ?? []).map((c) => c.id).sort();
+  const listed = readFileSync(join(repo, 'packages/core/src/watchtower-contracts.ts'), 'utf8')
+    .match(/C[A-Z2-7]{55}/g)
+    .sort();
+  if (JSON.stringify(ids) !== JSON.stringify(listed) || wt.board.length !== listed.length)
+    throw new Error(
+      'data/watchtower.json does not cover the Watchtower list in core; rerun scripts/make-watchtower-snapshot.mjs',
+    );
+  const observedAtLedger = Math.max(
+    ...Object.values(wt.result.entries).map((e) => e.observedAtLedger),
+  );
+  return { ...wt, observedAtLedger };
+}
+
 const ctx = {
   snapshot,
   snapshotLedger: Math.max(
@@ -702,6 +726,7 @@ const ctx = {
   knownEnds,
   capture,
   heroImage,
+  watchtower: readWatchtower(),
   engineConfig: readEngineConfig(),
   action: readAction(),
   scanResultType: readScanResultType(),
@@ -721,6 +746,12 @@ const PAGES = [
     entry: 'src/pages/scanner.ts',
     js: 'assets/scanner.js',
     to: 'dashboard/scanner/index.html',
+  },
+  {
+    module: 'src/pages/watchtower.mjs',
+    entry: 'src/pages/watchtower.ts',
+    js: 'assets/watchtower.js',
+    to: 'dashboard/watchtower/index.html',
   },
   {
     module: 'src/pages/watchlist.mjs',

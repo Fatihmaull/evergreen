@@ -4657,3 +4657,99 @@ button.retry:hover {
     top: calc(100% + 6px);
   }
 }
+
+/* /dashboard/watchtower/ (fatih, 2026-12-24): page A's table and page B's
+   per-protocol cards, one switch between them. The bar is decorative; the
+   figure beside it is the fact. */
+#wt-body[hidden] {
+  display: none;
+}
+.wt-bar {
+  display: inline-block;
+  width: 96px;
+  height: 6px;
+  border-radius: 100vw;
+  background: var(--rule);
+  overflow: hidden;
+  vertical-align: middle;
+  flex: none;
+}
+.wt-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+}
+.wt-bar.warn > span {
+  background: var(--warn);
+}
+.wt-bar.crit > span {
+  background: var(--crit);
+}
+.wt-runway {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.wt-cards {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 900px) {
+  .wt-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.wt-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.wt-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.wt-card-head h2 {
+  margin: 0;
+}
+.wt-contract {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin: 0 -12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.wt-contract:hover,
+.wt-contract.open {
+  background: var(--surface);
+}
+.wt-contract .name {
+  display: grid;
+  gap: 2px;
+}
+.wt-entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.wt-entries li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 72px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.wt-days {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.wt-panel-entries h3 {
+  margin: 0 0 8px;
+}
