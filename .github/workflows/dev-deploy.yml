@@ -204,3 +204,8 @@ jobs:
             sleep 10
           done
           echo "::error::dev health did not report $WANT"; exit 1
+      - name: smoke email delivery on dev (one sign-in code to a Resend test inbox)
+        run: |
+          # A dispatch of an older ref may not have the script yet.
+          if [ ! -x scripts/email-delivery-smoke.sh ]; then echo "::notice::no email smoke script at this ref"; exit 0; fi
+          scripts/email-delivery-smoke.sh https://dev.useevergreen.dev "deploy-dev-${{ github.run_id }}-${{ github.run_attempt }}"

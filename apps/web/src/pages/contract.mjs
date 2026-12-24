@@ -11,7 +11,7 @@ export const meta = {
   description:
     'One watched Soroban testnet contract: how long it has left, its health, autopilot, and Extend now.',
   active: '/dashboard/contracts/',
-  eyebrow: 'Contract · Stellar testnet',
+  eyebrow: 'Contract',
   heading: 'Contract',
   script: '/assets/contract.js',
   bare: true,

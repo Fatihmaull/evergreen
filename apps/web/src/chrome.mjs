@@ -42,6 +42,8 @@ export const NAV = [
     section: 'Tools',
     items: [
       { href: '/dashboard/scanner/', label: 'Scanner' },
+      // fatih, 2026-12-23: the mainnet Watchtower sits beside Scanner, same flow.
+      { href: '/dashboard/watchtower/', label: 'Watchtower' },
       { href: '/dashboard/blast-radius/', label: 'Blast radius' },
       { href: '/dashboard/decay/', label: 'TTL decay' },
     ],

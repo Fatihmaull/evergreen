@@ -24,11 +24,37 @@ import {
 import { chainTimeoutHtml } from './chain-timeout-view';
 import { approxDate, approxXlm, esc, formatCount } from './format';
 import { bindingFromScan } from './watchlist-view';
-import { NETWORK } from './network';
+import { MAINNET_WEB_RPC_URL, networkChoice } from './network';
 import { blastRadiusPanel, entryTable, jsonPanel, verdict, wireCopyButtons } from './ui';
 import { addOutcomeHtml, addToWatchlist, scopeFor } from './watchlist';
 
 const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
+
+/**
+ * Testnet or Mainnet, from `?network=` (fatih, 23 Dec 2026: a mainnet contract
+ * scanned on testnet returned nothing). Read once: a switch is a navigation,
+ * so one page never holds two networks. Read-only on both: nothing here signs.
+ */
+export function scanNetworkName(search: string): 'testnet' | 'mainnet' {
+  return new URLSearchParams(search).get('network') === 'mainnet' ? 'mainnet' : 'testnet';
+}
+
+/** The CLI line for the same scan. Mainnet needs an RPC: the CLI has no mainnet default. */
+export function cliCommand(id: string, network: 'testnet' | 'mainnet'): string {
+  return network === 'mainnet'
+    ? `SOROBAN_RPC_URL=${MAINNET_WEB_RPC_URL} npx @evergreen-stellar/cli scan ${id} --network mainnet`
+    : `npx @evergreen-stellar/cli scan ${id}`;
+}
+
+/** The network switch's link: the same contract on the other network, when one is typed. */
+export function scanHref(network: 'testnet' | 'mainnet', id: string): string {
+  return isValidContractId(id)
+    ? `?network=${network}&id=${encodeURIComponent(id)}`
+    : `?network=${network}`;
+}
+
+const NET_NAME = typeof location === 'undefined' ? 'testnet' : scanNetworkName(location.search);
+const NET = networkChoice(NET_NAME);
 
 /**
  * The dominant figure: the binding expiry, through the watchlist's own
@@ -88,10 +114,10 @@ async function runScan(event?: Event): Promise<void> {
           .map((k) => k.trim())
           .filter(Boolean)
       : [];
-    const result = await scanOne(id, dataKeys);
+    const result = await scanOne(id, dataKeys, NET);
     const rep = report(result);
     lastScan = { result, report: rep, id, dataKeys };
-    const cli = `npx @evergreen-stellar/cli scan ${id}`;
+    const cli = cliCommand(id, NET_NAME);
     out.innerHTML = [
       resultHead(result, rep, cli),
       `<div id="watch-result" aria-live="polite"></div>`,
@@ -117,7 +143,7 @@ async function runScan(event?: Event): Promise<void> {
     }
     out.innerHTML = `<div class="error-box"><p><strong>The scan could not be completed.</strong> ${esc(
       (error as Error).message,
-    )}</p><p class="small muted">The endpoint is <span class="mono">${esc(NETWORK.rpcUrl)}</span>. The contract is unaffected by our failure to read it.</p></div>`;
+    )}</p><p class="small muted">The endpoint is <span class="mono">${esc(NET.rpcUrl)}</span>. The contract is unaffected by our failure to read it.</p></div>`;
   } finally {
     button.disabled = false;
     button.textContent = 'Scan';
@@ -152,7 +178,7 @@ async function runCost(): Promise<void> {
   button.disabled = true;
   button.textContent = 'Pricing…';
   try {
-    const quote = await quoteRent(lastScan.result, ledgers);
+    const quote = await quoteRent(lastScan.result, ledgers, NET);
     const rows = Object.entries(quote.byEntry).sort((a, b) => Number(BigInt(b[1]) - BigInt(a[1])));
     const total = BigInt(quote.totalRentStroops);
     const [topKey, topStroops] = rows[0] ?? ['', '0'];
@@ -213,10 +239,27 @@ async function runCost(): Promise<void> {
 export function mountScanPanel(): void {
   const form = document.getElementById('scan-form');
   if (form === null) return;
+  const links = document.querySelectorAll<HTMLAnchorElement>('a[data-scan-network]');
+  links.forEach((a) => {
+    const on = a.dataset.scanNetwork === NET_NAME;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  // Keep the typed contract in the links, so switching network rescans the same ID.
+  const input = $<HTMLInputElement>('contract-id');
+  const syncLinks = () => {
+    const id = input.value.trim();
+    links.forEach((a) => {
+      a.href = scanHref(a.dataset.scanNetwork === 'mainnet' ? 'mainnet' : 'testnet', id);
+    });
+  };
+  input.addEventListener('input', syncLinks);
   form.addEventListener('submit', (e) => void runScan(e));
   const fromQuery = new URLSearchParams(location.search).get('id');
   if (fromQuery && isValidContractId(fromQuery)) {
     $<HTMLInputElement>('contract-id').value = fromQuery;
     form.dispatchEvent(new Event('submit', { cancelable: true }));
   }
+  syncLinks();
 }

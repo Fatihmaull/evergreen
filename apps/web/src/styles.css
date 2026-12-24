@@ -3023,9 +3023,16 @@ body.app a.filter {
   white-space: nowrap;
 }
 
+/* The chosen option is filled green, the others stay outlined, so the
+   selection reads at a glance (fatih, 2026-12-23). Same for links and buttons. */
 body.app a.filter.active {
-  border-color: var(--ink);
-  color: var(--ink);
+  background: var(--cta);
+  border-color: var(--cta);
+  color: #fff;
+  font-weight: 500;
+}
+body.app a.filter.active .mono {
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .filter .mono {
@@ -4049,31 +4056,117 @@ dialog.extend-now .kv .total {
 #ov-setup[hidden] {
   display: none;
 }
+.setup-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
+}
 .setup-h {
-  margin: 0 0 4px;
+  margin: 0;
   font: 400 12px/1.4 var(--sans);
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--ink-3);
 }
-.steps.setup-steps li {
-  grid-template-columns: 96px minmax(0, 1fr) auto;
-  padding: 5px 0;
-  align-items: baseline;
+/* Compact horizontal stepper (fatih, 2026-12-23). Done is a check, the
+   current step a numbered pill, later steps a plain number; a chevron sits
+   between steps. Wraps on a narrow screen instead of scrolling. */
+.setup-stepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 8px;
+  font: 400 14px/1 var(--sans);
 }
-.steps.setup-steps .step-state {
-  font-size: 12px;
+.setup-stepper li {
+  display: flex;
+  align-items: center;
   color: var(--ink-3);
 }
-.steps.setup-steps li.done {
+.setup-stepper li + li::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  margin: 0 14px 0 10px;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  opacity: 0.45;
+}
+.setup-stepper li > .step-mark,
+.setup-stepper .step-pill {
+  margin-left: 0;
+}
+.setup-stepper li:not(.now) {
+  gap: 8px;
+  padding: 6px 2px;
+}
+.setup-stepper .step-mark {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font: 500 12px/1 var(--sans);
+  border: 1px solid var(--rule);
   color: var(--ink-3);
 }
-.steps.setup-steps li.now .step-state {
-  color: var(--pine);
-  font-weight: 500;
+.setup-stepper li.done .step-mark {
+  background: var(--cta);
+  border-color: var(--cta);
+  color: #fff;
 }
-.steps.setup-steps li.waiting {
-  color: var(--ink-3);
+.setup-stepper .step-mark svg {
+  width: 14px;
+  height: 14px;
+}
+.setup-stepper .step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px 5px 6px;
+  border: 1px solid var(--rule);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(15, 15, 15, 0.06);
+}
+.setup-stepper .step-pill:hover {
+  border-color: var(--cta);
+}
+.setup-stepper .step-pill .step-mark {
+  background: var(--cta);
+  border-color: var(--cta);
+  color: #fff;
+}
+.setup .step-action {
+  font-size: 13px;
+}
+/* On a phone only the current step keeps its words; the others are marks,
+   still named for a screen reader. Four steps stay on one line. */
+@media (max-width: 640px) {
+  .setup-stepper {
+    flex-wrap: nowrap;
+  }
+  .setup-stepper li + li::before {
+    margin: 0 10px 0 6px;
+  }
+  .setup-stepper li:not(.now) .step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 
 /* Side panel: the status chip with "Open page →" beside it (DES, 2026-11-29). */
@@ -4151,9 +4244,9 @@ body.app button.filter {
   cursor: pointer;
 }
 body.app button.filter.active {
-  border-color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--ink);
-  color: var(--ink);
+  background: var(--cta);
+  border-color: var(--cta);
+  color: #fff;
   font-weight: 500;
 }
 body.app button.filter:disabled {
@@ -4563,4 +4656,100 @@ button.retry:hover {
     width: auto;
     top: calc(100% + 6px);
   }
+}
+
+/* /dashboard/watchtower/ (fatih, 2026-12-24): page A's table and page B's
+   per-protocol cards, one switch between them. The bar is decorative; the
+   figure beside it is the fact. */
+#wt-body[hidden] {
+  display: none;
+}
+.wt-bar {
+  display: inline-block;
+  width: 96px;
+  height: 6px;
+  border-radius: 100vw;
+  background: var(--rule);
+  overflow: hidden;
+  vertical-align: middle;
+  flex: none;
+}
+.wt-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+}
+.wt-bar.warn > span {
+  background: var(--warn);
+}
+.wt-bar.crit > span {
+  background: var(--crit);
+}
+.wt-runway {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  white-space: nowrap;
+}
+.wt-cards {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 900px) {
+  .wt-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.wt-card {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.wt-card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.wt-card-head h2 {
+  margin: 0;
+}
+.wt-contract {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  margin: 0 -12px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.wt-contract:hover,
+.wt-contract.open {
+  background: var(--surface);
+}
+.wt-contract .name {
+  display: grid;
+  gap: 2px;
+}
+.wt-entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.wt-entries li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 72px;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.wt-days {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.wt-panel-entries h3 {
+  margin: 0 0 8px;
 }

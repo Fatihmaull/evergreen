@@ -342,6 +342,39 @@ export function render(ctx) {
         <div class="acc">${accordion}</div>
       </section>`;
 
+  // fatih, 2026-12-24: Landing A, right after How it works. End dates, not a
+  // countdown: a date only moves when someone extends, so a committed read
+  // cannot age into a wrong number of days. The page itself reads live.
+  const wt = ctx.watchtower;
+  const dateShort = (iso) => {
+    const d = new Date(iso);
+    return `${d.getUTCDate()} ${d.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })} ${d.getUTCFullYear()}`;
+  };
+  const live = wt.board.filter((l) => l.state === 'live');
+  const longest = Math.max(1, ...live.map((l) => l.remainingLedgers));
+  const boardRows = wt.board
+    .slice(0, 6)
+    .map((l) => {
+      const pct =
+        l.state === 'live' ? Math.max(2, Math.round((l.remainingLedgers / longest) * 100)) : 0;
+      const when =
+        l.state === 'live' && l.endsAt
+          ? `~${dateShort(l.endsAt)}`
+          : l.state === 'expired'
+            ? 'archived'
+            : 'not read';
+      return `<li><div><b>${esc(l.name)}</b><span>${esc(l.protocol)} · ${esc(l.kind)}</span></div><span class="wtb${l.state === 'expired' ? ' x' : ''}" aria-hidden="true"><span style="width:${pct}%"></span></span><span class="mono d">${esc(when)}</span></li>`;
+    })
+    .join('');
+  const watch = `<section class="wtl" data-tone="dark" aria-labelledby="wtl-h"><div class="c g">
+        <div>${eyebrow('Watchtower')}<h2 id="wtl-h">The contracts Stellar DeFi runs on, watched in public.</h2>
+          <p class="lede">Lending pools, routers and vaults run on the same timer as yours. Watchtower reads ${esc(fmt(wt.board.length))} of them from mainnet, from Blend, Soroswap, Aquarius, DeFindex and Circle, and shows which entry ends first.</p>
+          <div class="cta"><a class="btn p" href="/dashboard/watchtower/">Open the Watchtower <span aria-hidden="true">→</span></a><a class="btn s" href="/dashboard/scanner/?network=mainnet">Scan your own contract <span aria-hidden="true">→</span></a></div></div>
+        <div class="board"><div class="hd"><span>Ends first</span><span class="mono">mainnet · ledger ${esc(fmt(wt.observedAtLedger))}</span></div>
+          <ol>${boardRows}</ol>
+          <p class="note">Read from mainnet on ${esc(dateLong(wt.capturedAt.slice(0, 10)))}. Dates are estimates at about five seconds a ledger, and move only when a team extends. The Watchtower reads live.</p></div>
+      </div></section>`;
+
   const capture = `<section class="pad"><div class="c agent">
         <div>${eyebrow('What the tool actually prints')}<h2>What a real scan reports, and what it cannot tell</h2>
           <p class="lede">A real scan of guinea-pig A. It reports what it read, says that a single-contract scan cannot settle whether the code entry is shared, and says that storage it was not given keys for is unread.</p>
@@ -462,5 +495,7 @@ export function render(ctx) {
       })();
     </script>`;
 
-  return [hero, logos, thesis, how, capture, four, cases, xwall, closing, carousel].join('\n');
+  return [hero, logos, thesis, how, watch, capture, four, cases, xwall, closing, carousel].join(
+    '\n',
+  );
 }

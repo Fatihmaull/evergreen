@@ -16,7 +16,7 @@ export const meta = {
   description:
     'Your Soroban testnet contracts at a glance: the one that expires first, autopilot, the allowance left, and one line per contract. Scan any contract with no wallet and no signup.',
   active: '/dashboard/',
-  eyebrow: 'Overview · Stellar testnet',
+  eyebrow: 'Overview',
   heading: 'Your contracts',
   script: '/assets/overview.js',
   bare: true,

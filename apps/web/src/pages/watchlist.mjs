@@ -11,7 +11,7 @@ export const meta = {
   description:
     'Your watched Soroban testnet contracts, one line each, ordered by what needs attention first, with healthy, at risk and undetermined kept apart.',
   active: '/dashboard/contracts/',
-  eyebrow: 'Contracts · Stellar testnet',
+  eyebrow: 'Contracts',
   heading: 'Contracts',
   script: '/assets/watchlist.js',
   bare: true,
