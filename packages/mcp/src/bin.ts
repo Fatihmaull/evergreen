@@ -3,7 +3,12 @@ import process from 'node:process';
 import console from 'node:console';
 import { rpc } from '@stellar/stellar-sdk';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { connectNetwork, priceExtend, resolveNetwork } from '@evergreen-stellar/core';
+import {
+  connectNetwork,
+  priceExtend,
+  resolveNetwork,
+  WATCHTOWER_CONTRACTS,
+} from '@evergreen-stellar/core';
 import { createEvergreenMcpServer } from './server.js';
 import { networkFromArgs } from './args.js';
 
@@ -23,6 +28,8 @@ async function main(): Promise<void> {
     network: network.name,
     connect: () => connectNetwork(network, new rpc.Server(network.rpcUrl, { timeout: 10_000 })),
     priceExtend: (args) => priceExtend(network, process.env.EVERGREEN_SOURCE_ACCOUNT, args),
+    // The dashboard Watchtower page's own list (PH2-E6-01), so both name the same contracts.
+    watchtower: WATCHTOWER_CONTRACTS,
   });
   // stdout is the protocol channel; diagnostics go to stderr only.
   await server.connect(new StdioServerTransport());

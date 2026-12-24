@@ -18,10 +18,12 @@ import {
   scanContract,
   createRpcReader,
   priceExtend,
+  planUnsignedExtension,
+  buildUnsignedExtensions,
 } from '@evergreen-stellar/core';
 import type { PreparedExtension } from '@evergreen-stellar/core';
 import { extensionPreview } from './extend.js';
-import type { ExtendReport, ExtendRequest } from './extend.js';
+import type { BuildOnlyReport, BuildOnlyRequest, ExtendReport, ExtendRequest } from './extend.js';
 import { runCli } from './command.js';
 import { takeNetworkFlag } from './network-args.js';
 import type { NetworkChoice } from '@evergreen-stellar/core';
@@ -80,6 +82,8 @@ async function main(): Promise<number> {
       // Writes stay testnet-only whatever --network says (hard rule 1):
       // runExtension compares the RPC against testnet and refuses anything else.
       run: (request, preview) => runExtension(network().rpcUrl, request, preview),
+      // PH2-E6-02: unsigned only, on the chosen network; nothing here can sign.
+      buildOnly: (request) => runBuildOnly(network(), request),
     },
     connect: () => connectNetwork(network()),
     readStorageSettings: () =>
@@ -175,4 +179,35 @@ async function runExtension(
     },
   );
   return { plan, result, previews };
+}
+
+/** `extend --build-only` wiring (`PH2-E6-02`): read, plan, simulate, return unsigned. */
+async function runBuildOnly(
+  choice: NetworkChoice,
+  request: BuildOnlyRequest,
+): Promise<BuildOnlyReport> {
+  const server = new rpc.Server(choice.rpcUrl, { timeout: 10_000 });
+  // connectNetwork compares the RPC's passphrase with the chosen network.
+  const reader = await connectNetwork(choice, server);
+  const scan = await scanContract(reader, { id: request.contractId }, request.dataKeys);
+  const settings = await readStateArchivalSettings(server);
+  const plan = planUnsignedExtension(scan, {
+    contractId: request.contractId,
+    additionalLedgers: request.additionalLedgers,
+    maxEntryTtl: settings.maxEntryTtl,
+    dataKeys: request.dataKeys,
+    includeCode: request.includeCode,
+  });
+  const toBuild = plan.entries.filter((entry) => !entry.skip);
+  const transactions =
+    toBuild.length === 0
+      ? []
+      : await buildUnsignedExtensions(server, choice.name, toBuild, request.sourceAccount);
+  return {
+    mode: 'build-only',
+    network: choice.name,
+    plan,
+    transactions,
+    skipped: plan.entries.filter((entry) => entry.skip).map((entry) => entry.entryKey),
+  };
 }

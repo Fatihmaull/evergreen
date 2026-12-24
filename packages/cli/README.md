@@ -106,7 +106,7 @@ A scan of a single contract says so explicitly, because it *cannot* know who els
 - **`SOROBAN_RPC_URL` also overrides the default public Testnet RPC.**
 - **The RPC's own network passphrase is checked before anything is read.** An endpoint that serves a different network from the one you chose is refused, with both names printed. A URL that *says* mainnet proves nothing.
 - **`--json` records the network it read**, as `"network": "testnet"` or `"mainnet"`.
-- **Writes stay testnet-only.** `extend` refuses anything but testnet, whatever `--network` says.
+- **Evergreen only signs on testnet.** `extend` simulates and `--submit`s on testnet only. On mainnet the one mode allowed is `extend --build-only`, which prints an unsigned transaction for you to sign in your own wallet (see below).
 
 `--ledgers N` means **"give me N more ledgers."** The protocol wants an absolute target rather than an increment, so the CLI computes that for you and caps it at the protocol maximum, saying so when it does.
 
@@ -200,6 +200,20 @@ Previews go to stderr **before signing**, including the prepared hash (not yet s
 Live success checks the absolute expiry ledger against the before observation and inclusion ledger plus target. Later remaining-TTL readings naturally decrease as ledgers advance. A concurrent third-party extension may also improve post-state; the CLI does not prove exclusive causation.
 
 For the sprint proof use **A's instance only** after review. Do not submit for B/C or shared A/B/C Wasm while decay proofs are pending. [D11 simulation evidence](https://github.com/Fatihmaull/evergreen/blob/main/docs/evidence/2026-09-10-manual-extend-simulation/README.md) is unsigned and is not a live extension proof.
+
+### Unsigned build for your own wallet (`--build-only`, testnet and mainnet)
+
+```bash
+SOROBAN_RPC_URL=<mainnet-rpc> npx @evergreen-stellar/cli --network mainnet \
+  extend <contract-id> --ledgers 120960 --source-account <G-public-account> --build-only
+```
+
+Plans and simulates the extend exactly as above, then prints each transaction **unsigned**: its XDR, hash, payer, sequence number, simulated fee and the time it stops being valid (30 minutes). Sign it with the payer's own wallet (Freighter, or paste the XDR into [Stellar Lab](https://lab.stellar.org/transaction/sign)) and submit it yourself; several transactions must be submitted in the order printed. Evergreen signs and sends nothing in this mode, so it takes no secret: `--submit`, `--secret-env`, `--max-fee-stroops` and `--dry-run` are refused alongside it. `--json` prints the same report as one object. This is what an AI agent should use: it can prepare an extend without ever holding a key.
+
+### As a Stellar CLI plugin
+
+The package also installs `stellar-evergreen`, so with the [Stellar CLI](https://developers.stellar.org/docs/tools/cli) on the same `PATH`, `stellar evergreen scan <contract-id>` runs exactly `evergreen scan <contract-id>` (same bundle, same flags, same output). `stellar plugin ls` lists it as `evergreen`.
+
 ## Storage advice
 
 Add `--optimize` to a scan for conditional design recommendations with evidence:

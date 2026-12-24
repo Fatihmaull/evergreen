@@ -1015,9 +1015,11 @@ commissioned in four directions, including the case that broke it.
 not a test of itself, and the most likely thing to disarm it is the commit that
 was trying to help it.
 
-### Publish exactly one package
+### Publish binary-only bundles; never `core` or `shared-types`
 
-`core` and `shared-types` are **bundled into the CLI and never published**. They stay `private: true` permanently and live in the CLI's `devDependencies`, not its `dependencies`.
+*Was "Publish exactly one package" until 2026-12-24, when the agent kit (`PH2-E6-01`) made the MCP server a second published package. The rule it protected is unchanged: each published package is one bundled binary, and the workspace libraries are never published.* `publish.yml` still publishes exactly one package per tag (`cli-v*` or `mcp-v*`), never `pnpm publish -r`.
+
+`core` and `shared-types` are **bundled into the CLI and the MCP server and never published**. They stay `private: true` permanently and live in the CLI's `devDependencies`, not its `dependencies`.
 
 Three defects in two days came from workspace packages reaching a published artifact:
 

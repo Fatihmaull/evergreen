@@ -18,7 +18,8 @@
   },
   "type": "module",
   "bin": {
-    "evergreen": "./dist/evergreen.mjs"
+    "evergreen": "./dist/evergreen.mjs",
+    "stellar-evergreen": "./dist/evergreen.mjs"
   },
   "files": [
     "dist/evergreen.mjs",

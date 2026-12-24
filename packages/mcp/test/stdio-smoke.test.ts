@@ -89,13 +89,13 @@ afterAll(() => {
 });
 
 describe('evergreen-mcp over stdio (built bundle)', () => {
-  it('lists exactly the read-only tools scan and cost', async () => {
+  it('lists exactly the read-only tools scan, cost and watchtower', async () => {
     const { result } = await request('tools/list');
     const tools = (result?.tools ?? []) as {
       name: string;
       annotations?: { readOnlyHint?: boolean };
     }[];
-    expect(tools.map((t) => t.name).sort()).toEqual(['cost', 'scan']);
+    expect(tools.map((t) => t.name).sort()).toEqual(['cost', 'scan', 'watchtower']);
     for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true);
   });
 
@@ -104,6 +104,9 @@ describe('evergreen-mcp over stdio (built bundle)', () => {
     ['scan', { network: 'mainnet' }],
     ['cost', { rpcUrl: 'https://rpc.example.invalid' }],
     ['cost', { network: 'mainnet' }],
+    // PH2-E6-01: the agent kit's rule, pinned at the process boundary too.
+    ['scan', { secret: 'SDONOTECHOTHISSECRET' }],
+    ['cost', { secret: 'SDONOTECHOTHISSECRET' }],
   ] as const) {
     it(`rejects ${tool} with a ${Object.keys(extra)[0]} argument (strict schema)`, async () => {
       const args = tool === 'scan' ? { contractIds: [A], ...extra } : { contractId: A, ...extra };
@@ -117,6 +120,7 @@ describe('evergreen-mcp over stdio (built bundle)', () => {
       expect(text).toMatch(/unrecognized|invalid/i);
       expect(text).not.toContain('"network":"testnet"');
       expect(text).not.toContain('rpc.example.invalid');
+      expect(text).not.toContain('SDONOTECHOTHISSECRET');
     });
   }
 

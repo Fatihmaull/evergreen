@@ -13,6 +13,7 @@ import { extensionKey } from './extend.js';
 import { validateExtensionEnvelope } from './ed25519-signer.js';
 import { bytesToHex } from './encoding.js';
 import { NETWORKS } from './networks.js';
+import type { NetworkName } from '@evergreen-stellar/shared-types';
 
 export interface ExtensionRpc {
   getNetwork(): Promise<{ passphrase: string }>;
@@ -46,13 +47,43 @@ export async function prepareExtension(
     throw new Error('RPC is not Stellar Testnet');
   const account = await server.getAccount(sourceAccount);
   if (account.accountId() !== sourceAccount) throw new Error('RPC returned another payer');
-  const tx = new TransactionBuilder(new Account(sourceAccount, account.sequenceNumber()), {
+  return assembleExtension(
+    server,
+    entry,
+    new Account(sourceAccount, account.sequenceNumber()),
+    NETWORKS.testnet.passphrase,
+    SIGNABLE_VALIDITY_SECONDS,
+  );
+}
+
+/** What `prepareExtension` builds for Evergreen's own testnet signer. */
+const SIGNABLE_VALIDITY_SECONDS = 60;
+/**
+ * `extend --build-only` (`PH2-E6-02`): long enough for a person to open a wallet
+ * or Stellar Lab and sign, short enough that a stale simulation does not linger.
+ */
+export const UNSIGNED_VALIDITY_SECONDS = 1_800;
+
+/**
+ * Simulate, assemble and self-check one extend. `account` is the caller's, and
+ * TransactionBuilder advances its sequence on build, so a caller that reuses one
+ * Account gets consecutive sequence numbers.
+ */
+async function assembleExtension(
+  server: ExtensionRpc,
+  entry: PlannedExtension,
+  account: Account,
+  networkPassphrase: string,
+  validitySeconds: number,
+): Promise<PreparedExtension> {
+  const sourceAccount = account.accountId();
+  const tx = new TransactionBuilder(account, {
     fee: '100',
-    networkPassphrase: NETWORKS.testnet.passphrase,
+    networkPassphrase,
   })
     .addOperation(Operation.extendFootprintTtl({ extendTo: entry.extendToLedgers }))
     .setSorobanData(new SorobanDataBuilder().setReadOnly([extensionKey(entry.entryKey)]).build())
-    .setTimeout(60)
+    .setTimeout(validitySeconds)
     .build();
   const simulation = await server.simulateTransaction(tx);
   if (
@@ -69,13 +100,17 @@ export async function prepareExtension(
   const prepared = rpc.assembleTransaction(tx, simulation).build();
   const transactionXdr = prepared.toXDR();
   const transactionHash = bytesToHex(prepared.hash());
-  validateExtensionEnvelope(transactionXdr, {
-    sourceAccount,
-    entryKey: entry.entryKey,
-    extendToLedgers: entry.extendToLedgers,
-    expectedHash: transactionHash,
-    maxFeeStroops: prepared.fee,
-  });
+  validateExtensionEnvelope(
+    transactionXdr,
+    {
+      sourceAccount,
+      entryKey: entry.entryKey,
+      extendToLedgers: entry.extendToLedgers,
+      expectedHash: transactionHash,
+      maxFeeStroops: prepared.fee,
+    },
+    { networkPassphrase, maxValiditySeconds: validitySeconds },
+  );
   return {
     entry,
     sourceAccount,
@@ -84,6 +119,59 @@ export async function prepareExtension(
     feeStroops: prepared.fee,
     simulatedAtLedger: simulation.latestLedger,
   };
+}
+
+/** One unsigned extend envelope, for a human to sign in their own wallet. */
+export interface UnsignedExtension extends PreparedExtension {
+  readonly network: NetworkName;
+  readonly networkPassphrase: string;
+  readonly sequence: string;
+  /** The envelope's maxTime as ISO 8601 UTC: after it, the network rejects it. */
+  readonly validUntil: string;
+}
+
+/**
+ * `evergreen extend --build-only` (`PH2-E6-02`): build, simulate and self-check
+ * the extend for each entry, and return the envelopes UNSIGNED. There is no
+ * signer and no send here, on any network; the human signs and submits. The
+ * RPC's passphrase must match the chosen network, so a mislabelled endpoint
+ * cannot produce an envelope for the wrong chain. Entries get consecutive
+ * sequence numbers and must be submitted in order.
+ */
+export async function buildUnsignedExtensions(
+  server: Pick<ExtensionRpc, 'getNetwork' | 'getAccount' | 'simulateTransaction'>,
+  network: NetworkName,
+  entries: readonly PlannedExtension[],
+  sourceAccount: string,
+): Promise<UnsignedExtension[]> {
+  if (!StrKey.isValidEd25519PublicKey(sourceAccount)) throw new Error('Invalid extension payer');
+  if (entries.some((entry) => entry.skip)) throw new Error('A no-op entry cannot be built');
+  const networkPassphrase = NETWORKS[network].passphrase;
+  if ((await server.getNetwork()).passphrase !== networkPassphrase)
+    throw new Error('RPC serves another network');
+  const loaded = await server.getAccount(sourceAccount);
+  if (loaded.accountId() !== sourceAccount) throw new Error('RPC returned another payer');
+  const account = new Account(sourceAccount, loaded.sequenceNumber());
+  const built: UnsignedExtension[] = [];
+  for (const entry of entries) {
+    const prepared = await assembleExtension(
+      server as ExtensionRpc,
+      entry,
+      account,
+      networkPassphrase,
+      UNSIGNED_VALIDITY_SECONDS,
+    );
+    const tx = TransactionBuilder.fromXDR(prepared.transactionXdr, networkPassphrase);
+    if (!(tx instanceof Transaction) || !tx.timeBounds) throw new Error('Missing validity bound');
+    built.push({
+      ...prepared,
+      network,
+      networkPassphrase,
+      sequence: tx.sequence,
+      validUntil: new Date(Number(tx.timeBounds.maxTime) * 1000).toISOString(),
+    });
+  }
+  return built;
 }
 
 export type ExtensionConfirmation =

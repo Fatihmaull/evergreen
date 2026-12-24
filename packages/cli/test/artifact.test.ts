@@ -129,3 +129,18 @@ describe.skipIf(!existsSync(BIN))('the built artifact refuses extend on mainnet'
     expect(stderr).toContain('A valid public payer is required');
   });
 });
+
+// PH2-E6-03: `stellar evergreen …` runs `stellar-evergreen` from PATH. The
+// plugin name is a second bin pointing at the SAME bundle, so its answers are
+// the CLI's by construction; this pins that mapping and that the bundle runs
+// under the plugin's name.
+describe('the Stellar CLI plugin name', () => {
+  const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+    bin: Record<string, string>;
+  };
+
+  it('maps stellar-evergreen to the same bundle as evergreen', () => {
+    expect(pkg.bin['stellar-evergreen']).toBe(pkg.bin.evergreen);
+    expect(Object.keys(pkg.bin).sort()).toEqual(['evergreen', 'stellar-evergreen']);
+  });
+});
