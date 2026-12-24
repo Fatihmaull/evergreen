@@ -96,13 +96,49 @@ for (const [dep, range] of Object.entries(cli.dependencies ?? {})) {
   }
 }
 
+// PH2-E6-01: the MCP server is the second published package (approved with the
+// agent kit, 2026-12-24). Same class of rules as the CLI: binary-only, the
+// bundle is the only file, workspace packages bundled, runtime deps pinned.
+// Still never `pnpm publish -r`: publish.yml publishes exactly one package per tag.
+const mcp = read('packages/mcp/package.json');
+if (mcp.private !== false) {
+  problems.push(
+    'packages/mcp must be publishable (private:false) — it ships as @evergreen-stellar/mcp.',
+  );
+}
+if (mcp.main !== undefined || mcp.types !== undefined || mcp.exports !== undefined) {
+  problems.push(
+    'packages/mcp exposes a library entry point, but only its evergreen-mcp binary is bundled.',
+  );
+}
+const mcpBin = './dist/evergreen-mcp.mjs';
+if (mcp.bin?.['evergreen-mcp'] !== mcpBin || Object.keys(mcp.bin ?? {}).length !== 1) {
+  problems.push(`packages/mcp must expose exactly one binary: evergreen-mcp -> ${mcpBin}.`);
+}
+const mcpFiles = ['dist/evergreen-mcp.mjs', 'dist/evergreen-mcp.mjs.map'];
+if (
+  !Array.isArray(mcp.files) ||
+  mcp.files.length !== mcpFiles.length ||
+  mcpFiles.some((file, index) => mcp.files[index] !== file)
+) {
+  problems.push(`packages/mcp files must be exactly ${JSON.stringify(mcpFiles)}.`);
+}
+for (const [dep, range] of Object.entries(mcp.dependencies ?? {})) {
+  if (dep.startsWith('@evergreen-stellar/')) {
+    problems.push(`packages/mcp declares ${dep} as a RUNTIME dependency; it is bundled.`);
+  }
+  if (/^[\^~]/.test(range)) {
+    problems.push(`packages/mcp pins ${dep} loosely ("${range}").`);
+  }
+}
+
 if (problems.length > 0) {
   console.error('✖ publishing safety:\n');
   for (const p of problems) console.error(`  ${p}\n`);
-  console.error('  See docs/CONVENTIONS.md § publish exactly one package.');
+  console.error('  See docs/CONVENTIONS.md § publish binary-only bundles.');
   process.exit(1);
 }
 
 console.log(
-  '✓ publishing safety: one binary-only package, workspace deps bundled, runtime deps pinned',
+  '✓ publishing safety: two binary-only packages (cli, mcp), workspace deps bundled, runtime deps pinned',
 );

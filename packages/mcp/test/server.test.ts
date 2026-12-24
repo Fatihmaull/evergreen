@@ -5,7 +5,11 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { NetworkMismatchError } from '@evergreen-stellar/core';
 import type { ExtendPrice } from '@evergreen-stellar/core';
 import type { Stroops } from '@evergreen-stellar/shared-types';
-import { createEvergreenMcpServer, DEFAULT_ADDITIONAL_LEDGERS } from '../src/server.js';
+import {
+  createEvergreenMcpServer,
+  DEFAULT_ADDITIONAL_LEDGERS,
+  SERVER_VERSION,
+} from '../src/server.js';
 import type { McpDependencies } from '../src/server.js';
 import { networkFromArgs } from '../src/args.js';
 import { runCli } from '../../cli/src/command.js';
@@ -57,6 +61,13 @@ function text(result: Awaited<ReturnType<Client['callTool']>>): string {
 }
 
 describe('MCP server — the decided shape (PH2-E1-07)', () => {
+  it('reports the version it is published as (PH2-E6-01)', async () => {
+    const pkg = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as {
+      version: string;
+    };
+    expect(SERVER_VERSION).toBe(pkg.version);
+  });
+
   it('exposes exactly two tools, scan and cost, both marked read-only', async () => {
     const client = await connected(deps());
     const { tools } = await client.listTools();
@@ -78,12 +89,14 @@ describe('MCP server — the decided shape (PH2-E1-07)', () => {
 
   // Guard: the schemas are strict. Removing `.strict()` makes these calls succeed
   // with the extra argument silently ignored, and this test fails.
-  it('refuses an rpcUrl or network argument instead of ignoring it', async () => {
+  it('refuses an rpcUrl, network or secret argument instead of ignoring it', async () => {
     const d = deps();
     const client = await connected(d);
     for (const [name, args] of [
       ['scan', { contractIds: [A], rpcUrl: 'https://example.invalid' }],
       ['cost', { contractId: A, network: 'mainnet' }],
+      ['scan', { contractIds: [A], secret: 'S' + 'A'.repeat(55) }],
+      ['cost', { contractId: A, secret: 'S' + 'A'.repeat(55) }],
     ] as const) {
       const result = await client.callTool({ name, arguments: args });
       expect(result.isError).toBe(true);

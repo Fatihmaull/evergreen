@@ -23,7 +23,7 @@ import type { NetworkName, ScanResult } from '@evergreen-stellar/shared-types';
  *   refused rather than ignored.
  */
 export const SERVER_NAME = 'evergreen';
-export const SERVER_VERSION = '0.0.0';
+export const SERVER_VERSION = '0.1.0';
 
 /** Ceiling on contracts per call, so one tool call cannot fan out into an unbounded read. */
 export const MAX_CONTRACTS_PER_CALL = 10;

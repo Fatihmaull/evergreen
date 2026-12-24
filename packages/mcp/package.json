@@ -1,7 +1,7 @@
 {
   "name": "@evergreen-stellar/mcp",
-  "version": "0.0.0",
-  "private": true,
+  "version": "0.1.0",
+  "private": false,
   "description": "A read-only MCP server for Evergreen: scan Soroban contracts for TTL health and price an extend. Never signs or submits.",
   "license": "MIT",
   "repository": {
@@ -9,6 +9,19 @@
     "url": "git+https://github.com/Fatihmaull/evergreen.git",
     "directory": "packages/mcp"
   },
+  "homepage": "https://useevergreen.dev",
+  "bugs": {
+    "url": "https://github.com/Fatihmaull/evergreen/issues"
+  },
+  "keywords": [
+    "stellar",
+    "soroban",
+    "mcp",
+    "model-context-protocol",
+    "ttl",
+    "archival",
+    "ai-agent"
+  ],
   "engines": {
     "node": ">=24"
   },
@@ -22,12 +35,16 @@
   ],
   "scripts": {
     "build": "tsc --build",
-    "bundle": "esbuild src/bin.ts --bundle --platform=node --format=esm --external:@stellar/stellar-sdk --external:@modelcontextprotocol/sdk --external:zod --sourcemap --outfile=dist/evergreen-mcp.mjs"
+    "bundle": "esbuild src/bin.ts --bundle --platform=node --format=esm --external:@stellar/stellar-sdk --external:@modelcontextprotocol/sdk --external:zod --sourcemap --outfile=dist/evergreen-mcp.mjs",
+    "prepack": "pnpm build && pnpm bundle"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.2",
     "@stellar/stellar-sdk": "17.5.0",
     "zod": "4.6.7"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "devDependencies": {
     "@evergreen-stellar/core": "workspace:*",

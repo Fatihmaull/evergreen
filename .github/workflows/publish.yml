@@ -1,6 +1,7 @@
-name: Publish CLI to npm
+name: Publish to npm
 
-# Issue #741. Publishes @evergreen-stellar/cli with npm Trusted Publishing
+# Issue #741. Publishes @evergreen-stellar/cli or @evergreen-stellar/mcp
+# (PH2-E6-01, the agent kit) with npm Trusted Publishing
 # (OIDC): no NPM_TOKEN / NODE_AUTH_TOKEN anywhere, and provenance is attached
 # automatically because both the repo and the package are public.
 #
@@ -9,26 +10,30 @@ name: Publish CLI to npm
 # `environment:` to the job, breaks publishing until the npm config is deleted
 # and recreated to match.
 #
-# Trigger: pushing a `cli-v<version>` tag, the shape every release so far has
-# used (cli-v0.1.0 … cli-v0.2.1). The tag must name the version already on main
-# in packages/cli/package.json, and must point at a commit on main.
+# Trigger: pushing a `cli-v<version>` tag (the shape every CLI release so far
+# has used, cli-v0.1.0 … cli-v0.2.2) or an `mcp-v<version>` tag. The tag must
+# name the version already on main in that package's package.json, and must
+# point at a commit on main. One file for both packages on purpose: each npm
+# package's Trusted Publisher entry names this filename, so both entries say
+# `publish.yml`.
 #
-# Exactly one package publishes (docs/CONVENTIONS.md § publish exactly one
-# package): never `pnpm publish -r`.
+# Exactly one package publishes per tag (docs/CONVENTIONS.md § publish
+# binary-only bundles): never `pnpm publish -r`.
 
 on:
   push:
     tags:
       - 'cli-v*'
+      - 'mcp-v*'
 
 # Never cancel a publish half-way. A second tag waits for the first.
 concurrency:
-  group: publish-cli
+  group: publish-${{ startsWith(github.ref_name, 'mcp-v') && 'mcp' || 'cli' }}
   cancel-in-progress: false
 
 jobs:
   publish:
-    name: publish @evergreen-stellar/cli
+    name: publish ${{ github.ref_name }}
     # GitHub-hosted only: Trusted Publishing does not accept self-hosted runners.
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -43,19 +48,33 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Check the tag is on main and matches the CLI version
+      - name: Choose the package from the tag
+        id: pkg
         shell: bash
         run: |
-          version="$(node -p "require('./packages/cli/package.json').version")"
-          if [ "${GITHUB_REF_NAME}" != "cli-v${version}" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} does not match packages/cli/package.json (${version}). Expected cli-v${version}."
+          case "${GITHUB_REF_NAME}" in
+            cli-v*) echo "dir=packages/cli" >> "${GITHUB_OUTPUT}"; echo "prefix=cli-v" >> "${GITHUB_OUTPUT}" ;;
+            mcp-v*) echo "dir=packages/mcp" >> "${GITHUB_OUTPUT}"; echo "prefix=mcp-v" >> "${GITHUB_OUTPUT}" ;;
+            *) echo "::error::Unknown release tag ${GITHUB_REF_NAME}"; exit 1 ;;
+          esac
+
+      - name: Check the tag is on main and matches the package version
+        shell: bash
+        env:
+          PKG_DIR: ${{ steps.pkg.outputs.dir }}
+          PREFIX: ${{ steps.pkg.outputs.prefix }}
+        run: |
+          version="$(node -p "require('./${PKG_DIR}/package.json').version")"
+          name="$(node -p "require('./${PKG_DIR}/package.json').name")"
+          if [ "${GITHUB_REF_NAME}" != "${PREFIX}${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match ${PKG_DIR}/package.json (${version}). Expected ${PREFIX}${version}."
             exit 1
           fi
           if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
             echo "::error::Tag ${GITHUB_REF_NAME} points at ${GITHUB_SHA}, which is not on main. Publish only from a merge commit on main."
             exit 1
           fi
-          echo "Publishing @evergreen-stellar/cli@${version} from ${GITHUB_SHA}"
+          echo "Publishing ${name}@${version} from ${GITHUB_SHA}"
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
@@ -82,21 +101,21 @@ jobs:
       # bundled and private, and the built binary runs (artifact.test.ts).
       - run: pnpm build
       - run: pnpm check:publish
-      - run: pnpm exec vitest run packages/cli --coverage.enabled=false
+      - run: pnpm exec vitest run ${{ steps.pkg.outputs.dir }} --coverage.enabled=false
 
-      # `pnpm pack` runs the CLI's prepack (build + bundle) and rewrites the
+      # `pnpm pack` runs the package's prepack (build + bundle) and rewrites the
       # `workspace:*` devDependencies, as the manual 0.1.x/0.2.x `pnpm publish`
       # releases did.
       # `npm publish` then uploads that exact tarball, because only the npm CLI
       # does the OIDC exchange.
       - name: Pack
         id: pack
-        working-directory: packages/cli
+        working-directory: ${{ steps.pkg.outputs.dir }}
         shell: bash
         run: |
-          mkdir -p "${RUNNER_TEMP}/cli-pack"
-          pnpm pack --pack-destination "${RUNNER_TEMP}/cli-pack"
-          tarball="$(ls "${RUNNER_TEMP}"/cli-pack/*.tgz)"
+          mkdir -p "${RUNNER_TEMP}/pack"
+          pnpm pack --pack-destination "${RUNNER_TEMP}/pack"
+          tarball="$(ls "${RUNNER_TEMP}"/pack/*.tgz)"
           echo "tarball=${tarball}" >> "${GITHUB_OUTPUT}"
           tar -tzf "${tarball}"
           # npm pack/publish would leave `workspace:*` literal (EUNSUPPORTEDPROTOCOL
@@ -106,7 +125,7 @@ jobs:
             exit 1
           fi
           sha="$(sha256sum "${tarball}" | cut -d' ' -f1)"
-          echo "### @evergreen-stellar/cli ${GITHUB_REF_NAME}" >> "${GITHUB_STEP_SUMMARY}"
+          echo "### ${GITHUB_REF_NAME}" >> "${GITHUB_STEP_SUMMARY}"
           echo "- commit: \`${GITHUB_SHA}\`" >> "${GITHUB_STEP_SUMMARY}"
           echo "- tarball SHA-256: \`${sha}\`" >> "${GITHUB_STEP_SUMMARY}"
 
@@ -114,8 +133,9 @@ jobs:
         shell: bash
         env:
           TARBALL: ${{ steps.pack.outputs.tarball }}
+          PKG_DIR: ${{ steps.pkg.outputs.dir }}
         run: |
-          version="$(node -p "require('./packages/cli/package.json').version")"
+          version="$(node -p "require('./${PKG_DIR}/package.json').version")"
           # A prerelease (e.g. 0.3.0-rc.1) must not become `latest`.
           tag_args=()
           case "${version}" in *-*) tag_args=(--tag next) ;; esac
