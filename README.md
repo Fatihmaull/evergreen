@@ -36,7 +36,7 @@ The engine's signing key is a hot key on **your** server, paying from **your** f
 **Works today from npm.** Needs Node 24.
 
 ```bash
-npx @evergreen-stellar/cli@0.2.1 scan CANZNTAW7DYMCZ6EAY5BP672H4AL2O2HVRBP4O4HRUEZRATHQRRLXL6L
+npx @evergreen-stellar/cli@0.2.2 scan CANZNTAW7DYMCZ6EAY5BP672H4AL2O2HVRBP4O4HRUEZRATHQRRLXL6L
 ```
 
 > **Keep the leading `@`.** Drop it and npm reads `evergreen-stellar/cli` as a
@@ -149,7 +149,7 @@ a contract's storage, so coverage is printed with every scan.
 ### Run the published CLI
 
 ```bash
-npx @evergreen-stellar/cli@0.2.1 scan <contract-id>
+npx @evergreen-stellar/cli@0.2.2 scan <contract-id>
 ```
 
 ## Use it in CI
