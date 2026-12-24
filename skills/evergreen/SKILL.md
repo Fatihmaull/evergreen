@@ -34,6 +34,8 @@ Use the `evergreen` MCP server (`npx -y @evergreen-stellar/mcp`, add `--network 
 
 Suggest one only when an entry is WARNING or CRITICAL, or the user asks. Before recommending, always show: the entry, its remaining ledgers, the requested `--ledgers N`, the target, and the estimated cost from `cost`. Prefer a modest increment (for example 120,960 ledgers, ~1 week, or 518,400, ~30 days) over the maximum unless the user asks. Never extend shared code without saying who else it affects (`--include-code` is deliberate).
 
+**Match the price to the scope.** `cost` prices the instance and code entries together, while `extend` builds the instance only unless `--include-code` is given, and the code entry is often most of the rent. Quote the fee the `--build-only` output prints for what will actually be signed, and say which entries it covers.
+
 ## Preparing an extend: the hard rules
 
 1. **Never ask for, accept, read or store a secret key**, a seed phrase, or a signed transaction from anyone. If the user offers a secret, tell them not to share it and continue without it.
