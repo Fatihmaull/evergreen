@@ -682,7 +682,7 @@ Fatih keeps dashboard, README, troubleshooting, demo video, and evidence assembl
 - [~] **PH2-E6-02** (F · CEF) **M** `evergreen extend --build-only`: unsigned extend XDR for a human to sign, the only `extend` mode allowed on mainnet; `--submit` stays testnet-only.
 - [~] **PH2-E6-03** (F · CEF) **S** Stellar CLI plugin: second bin `stellar-evergreen` in the CLI package, then a PR to Stellar's plugin list.
 - [~] **PH2-E6-04** (F · CEF) **S** Evergreen Skill (`skills/evergreen/SKILL.md`), tested on 3 agent scenarios, results in `docs/agent-kit/SKILL-TESTS.md`.
-- [ ] **PH2-E6-05** (S · R + F) **S** Release: npm MCP 0.1.0 and the CLI release with `--build-only`, "Use with AI agents" docs page, testnet + mainnet `--build-only` evidence. *Depends on `PH2-E6-01`..`PH2-E6-04`.*
+- [~] **PH2-E6-05** (S · R + F) **S** Release: npm MCP 0.1.0 and the CLI release with `--build-only`, "Use with AI agents" docs page, testnet + mainnet `--build-only` evidence. *Depends on `PH2-E6-01`..`PH2-E6-04`.*
 
 ### BL — Phase 2 backlog, unscheduled
 

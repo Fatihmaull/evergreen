@@ -19,7 +19,7 @@
  * `knownEnds`, never typed here.
  */
 import { dateLong, esc, fmt } from './_shared.mjs';
-import { ARROW, GITHUB, NPM_PACKAGE, checks, eyebrow, signInFirst } from '../site.mjs';
+import { AGENTS_PAGE, ARROW, GITHUB, NPM_PACKAGE, checks, eyebrow, signInFirst } from '../site.mjs';
 
 const B = 'CCYGO7KQ6FCAZBZAUWAPCAX4RBDIPZK4BJR2KGKISEIGARTJPB7KLTTQ';
 const IMG = '/assets/site';
@@ -266,10 +266,20 @@ export function render(ctx) {
   }
   const command = `npx ${ctx.cli.packageName}@${ctx.cli.version} scan <contract-id>`;
 
+  // fatih, 2026-12-24: "Install the CLI" is one button that opens two choices
+  // on hover or focus, For agents and For humans; on a phone, or any screen
+  // without hover, it is two separate buttons. Both are plain links, so the
+  // choices work with JavaScript off; the script only adds aria-expanded,
+  // Escape and the arrow key.
+  const HUMANS = '/docs/quickstart/';
+  const install = `<div class="inst" id="inst"><button type="button" class="btn s ib" aria-haspopup="true" aria-expanded="false" aria-controls="inst-menu">Install the CLI <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+            <div class="im" id="inst-menu"><a href="${AGENTS_PAGE}"><span class="t">For agents</span><span class="d">MCP server, Skill and Stellar CLI plugin</span></a><a href="${HUMANS}"><span class="t">For humans</span><span class="d">The evergreen CLI in your terminal</span></a></div></div>
+          <a class="btn s i2" href="${AGENTS_PAGE}">Install for agents <span aria-hidden="true">→</span></a><a class="btn s i2" href="${HUMANS}">Install for humans <span aria-hidden="true">→</span></a>`;
+
   const hero = `<section class="hero" data-tone="dark"><div class="c">
         <div class="hcopy"><h1>Your contract expires. You just don't know when.</h1>
           <p class="sub">Soroban state runs on a timer measured in ledgers, about five seconds each, and nothing tells you it is running out.</p>
-          <div class="cta"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a><a class="btn s" href="${NPM_PACKAGE}">Install the CLI <span aria-hidden="true">→</span></a></div>
+          <div class="cta"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a>${install}</div>
           ${checks(['No key and no account to scan', 'Stellar testnet', 'Public on GitHub under MIT'])}
         </div>
         <div class="shot"><div class="glass"><div class="photo" style="background-image:url(${IMG}/stock-office.jpg)">
@@ -375,6 +385,41 @@ export function render(ctx) {
           <p class="note">Read from mainnet on ${esc(dateLong(wt.capturedAt.slice(0, 10)))}. Dates are estimates at about five seconds a ledger, and move only when a team extends. The Watchtower reads live.</p></div>
       </div></section>`;
 
+  // fatih, 2026-12-24: the agent kit, right after the Watchtower band. Claims
+  // only what the kit does: read-only tools, unsigned extends, no key.
+  const agentKit = [
+    {
+      t: 'MCP server',
+      d: '<span class="mono">scan</span>, <span class="mono">cost</span> and <span class="mono">watchtower</span> for Claude Code, Cursor or any MCP client. Read-only, testnet or mainnet.',
+      to: `${AGENTS_PAGE}#mcp`,
+    },
+    {
+      t: 'Agent Skill',
+      d: 'When an extend is worth suggesting, how to read a scan honestly, and the rule to show ledgers and cost first.',
+      to: `${AGENTS_PAGE}#skill`,
+    },
+    {
+      t: 'Stellar CLI plugin',
+      d: '<span class="mono">stellar evergreen scan &lt;id&gt;</span>, for agents that already drive the Stellar CLI.',
+      to: `${AGENTS_PAGE}#plugin`,
+    },
+    {
+      t: 'Unsigned extend',
+      d: '<span class="mono">extend --build-only</span> prepares the transaction. The payer signs it in their own wallet.',
+      to: `${AGENTS_PAGE}#extend`,
+    },
+  ]
+    .map(
+      (k) => `<a href="${k.to}"><h3>${k.t}</h3><p>${k.d}</p><span class="go">${ARROW}</span></a>`,
+    )
+    .join('');
+  const agents = `<section class="pad akit" id="agents"><div class="c">
+        <div class="head"><div>${eyebrow('For AI agents')}<h2>Your agent can watch TTL too. It never holds a key.</h2>
+          <p class="lede">Evergreen ships an MCP server, an agent Skill and a Stellar CLI plugin. Agents read the chain and prepare extends; a person signs.</p></div>
+          <a class="lk r" href="${AGENTS_PAGE}">${ARROW}Set up your agent</a></div>
+        <div class="akg">${agentKit}</div>
+      </div></section>`;
+
   const capture = `<section class="pad"><div class="c agent">
         <div>${eyebrow('What the tool actually prints')}<h2>What a real scan reports, and what it cannot tell</h2>
           <p class="lede">A real scan of guinea-pig A. It reports what it read, says that a single-contract scan cannot settle whether the code entry is shared, and says that storage it was not given keys for is unread.</p>
@@ -475,6 +520,23 @@ export function render(ctx) {
 
   const carousel = `<script>
       (function () {
+        var box = document.getElementById('inst');
+        var b = box && box.querySelector('.ib');
+        if (!b) return;
+        var set = function (open) { box.classList.toggle('open', open); b.setAttribute('aria-expanded', String(open)); };
+        b.addEventListener('click', function () { set(!box.classList.contains('open')); });
+        box.addEventListener('mouseenter', function () { if (matchMedia('(hover: hover)').matches) set(true); });
+        box.addEventListener('mouseleave', function () { set(false); });
+        box.addEventListener('focusout', function (e) { if (!box.contains(e.relatedTarget)) set(false); });
+        b.addEventListener('keydown', function (e) {
+          if (e.key === 'ArrowDown') { e.preventDefault(); set(true); box.querySelector('.im a').focus(); }
+        });
+        box.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && box.classList.contains('open')) { set(false); b.focus(); }
+        });
+        document.addEventListener('click', function (e) { if (!box.contains(e.target)) set(false); });
+      })();
+      (function () {
         var w = document.getElementById('xs');
         if (!w) return;
         var i = 0, t;
@@ -495,7 +557,18 @@ export function render(ctx) {
       })();
     </script>`;
 
-  return [hero, logos, thesis, how, watch, capture, four, cases, xwall, closing, carousel].join(
-    '\n',
-  );
+  return [
+    hero,
+    logos,
+    thesis,
+    how,
+    watch,
+    agents,
+    capture,
+    four,
+    cases,
+    xwall,
+    closing,
+    carousel,
+  ].join('\n');
 }

@@ -240,6 +240,11 @@ export const ROUTES: readonly DashboardRoute[] = [
     does: 'Who builds this, under which grant, and the method.',
     reads: 'committed',
   },
+  {
+    route: '/agents/',
+    does: 'The agent kit: MCP server, Skill and Stellar CLI plugin, and the unsigned extend.',
+    reads: 'committed',
+  },
 ];
 
 /** `/x/` → `x/index.html`, the file the build writes and Pages serves. */
