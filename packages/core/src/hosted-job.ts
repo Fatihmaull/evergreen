@@ -31,6 +31,7 @@ export type PreflightReason =
   | 'margin-unset'
   | 'budget'
   | 'daily-limit'
+  | 'nothing-to-extend'
   | 'allowance-short'
   | 'balance-short';
 
@@ -66,6 +67,9 @@ export function preflightHostedJob(
   if (input.network !== (input.expectedNetwork ?? 'testnet'))
     return { ok: false, reason: 'not-testnet' };
   if (input.simulatedRentStroops === undefined) return { ok: false, reason: 'simulation-failed' };
+  // Every entry is already past extend_to: the extend would move no TTL, so pull nothing and
+  // charge no fee (prod mainnet job 51d77ea0, 23 Dec 2026, booked a fee for a no-op).
+  if (input.simulatedRentStroops === 0n) return { ok: false, reason: 'nothing-to-extend' };
   const pull = pullAmountStroops(
     {
       simulatedRentStroops: input.simulatedRentStroops,

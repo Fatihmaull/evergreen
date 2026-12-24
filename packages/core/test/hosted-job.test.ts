@@ -46,6 +46,16 @@ describe('preflightHostedJob', () => {
     });
   });
 
+  it('refuses an extend that would move no TTL, so no pull and no fee (job 51d77ea0)', () => {
+    for (const kind of ['extend-now', 'autopilot'] as const) {
+      expect(preflightHostedJob({ ...ready, kind, simulatedRentStroops: 0n })).toEqual({
+        ok: false,
+        reason: 'nothing-to-extend',
+      });
+    }
+    expect(preflightHostedJob({ ...ready, simulatedRentStroops: 1n }).ok).toBe(true);
+  });
+
   it('stops an extend-now at the daily limit and leaves autopilot uncapped by it', () => {
     expect(
       preflightHostedJob({

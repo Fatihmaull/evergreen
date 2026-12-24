@@ -213,6 +213,7 @@ const PREFLIGHT_REASON: Record<string, string> = {
   'margin-unset': 'the engine’s retry margin is not set',
   budget: 'over the budget set for this contract',
   'daily-limit': 'the daily Extend now limit was reached',
+  'nothing-to-extend': 'the contract already had more ledgers left than its Extend to',
   'allowance-short': 'the allowance is below this extend',
   'balance-short': 'the wallet balance is below this extend',
 };
