@@ -68,7 +68,7 @@ export const EXTEND_HELP = `usage: evergreen extend <contract-id> --ledgers N
                        SOROBAN_RPC_URL). Takes no secret: refused with --submit,
                        --secret-env, --max-fee-stroops or --dry-run.
 
-Simulate and --submit are testnet only: refused on mainnet (--network mainnet or
+Testnet only for simulation and --submit: refused on mainnet (--network mainnet or
 EVERGREEN_NETWORK=mainnet), where --build-only is the one extend mode allowed.
 Default: simulate, never sign or submit. Supply a public payer
 with --source-account or EVERGREEN_SOURCE_ACCOUNT; there is no fallback payer.
