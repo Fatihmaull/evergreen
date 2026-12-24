@@ -229,7 +229,24 @@ async function watchtower(deps: McpDependencies): Promise<CallToolResult> {
  * code entry wins and ranks first; otherwise the live entry that ends soonest;
  * a contract with nothing readable ranks last.
  */
-export function rankWatchtower(result: ScanResult, listed: readonly WatchtowerListing[]) {
+export interface WatchtowerBoard {
+  readonly network: ScanResult['network'];
+  readonly rankedBy: string;
+  readonly daysAre: string;
+  readonly contracts: readonly ({
+    readonly id: string;
+    readonly name: string;
+    readonly protocol: string;
+    readonly source: string;
+    readonly health: string;
+  } & Record<string, unknown>)[];
+  readonly issues: ScanResult['issues'];
+}
+
+export function rankWatchtower(
+  result: ScanResult,
+  listed: readonly WatchtowerListing[],
+): WatchtowerBoard {
   const rows = listed.map((listing) => {
     const own = Object.values(result.entries).filter(
       (e) => (e.kind === 'instance' || e.kind === 'code') && e.contracts.includes(listing.id),

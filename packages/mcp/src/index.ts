@@ -9,5 +9,5 @@ export {
   SERVER_NAME,
   SERVER_VERSION,
 } from './server.js';
-export type { McpDependencies, WatchtowerListing } from './server.js';
+export type { McpDependencies, WatchtowerBoard, WatchtowerListing } from './server.js';
 export { networkFromArgs } from './args.js';
