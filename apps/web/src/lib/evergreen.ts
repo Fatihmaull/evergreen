@@ -201,12 +201,21 @@ export async function scanOne(
   return withChainTimeout((async () => scanContract(await reader(net), { id }, dataKeys))());
 }
 
-export async function scanMany(ids: readonly string[]): Promise<ScanResult> {
+/**
+ * `noDataKeys` declares that no data keys are passed for any contract, so the
+ * coverage says "none declared" instead of "none supplied" (the Watchtower
+ * reads third-party contracts whose storage keys it cannot know).
+ */
+export async function scanMany(
+  ids: readonly string[],
+  net: NetworkChoice = NETWORK,
+  opts: { readonly noDataKeys?: boolean } = {},
+): Promise<ScanResult> {
   return withChainTimeout(
     (async () =>
       scanContracts(
-        await reader(),
-        ids.map((id) => ({ contract: { id } })),
+        await reader(net),
+        ids.map((id) => ({ contract: { id }, ...(opts.noDataKeys ? { noDataKeys: true } : {}) })),
       ))(),
   );
 }
