@@ -4,7 +4,7 @@
  *
  * `pnpm build && node apps/web/build.mjs` runs before the tests in CI.
  */
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
@@ -68,5 +68,27 @@ describe('files a crawler and a researcher ask for', () => {
     expect(routes).toContain('/robots.txt');
     expect(routes).toContain('/.well-known/security.txt');
     expect(routes).toContain('/404.html');
+  });
+});
+
+describe('email obfuscation', () => {
+  test('every page body is one email_off region, so `cli@0.2.2` reaches curl and agents as written', () => {
+    const pages: string[] = [];
+    const walk = (dir: string): void => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const p = join(dir, e.name);
+        if (e.isDirectory()) walk(p);
+        else if (e.name.endsWith('.html')) pages.push(p);
+      }
+    };
+    walk(PUBLIC);
+    expect(pages.length).toBeGreaterThan(10);
+    for (const p of pages) {
+      const html = readFileSync(p, 'utf8');
+      if (!html.includes('<body')) continue;
+      expect(html, p).toMatch(/<body[^>]*><!--email_off-->/);
+      expect(html, p).toContain('<!--/email_off--></body>');
+      expect(html.split('<!--email_off-->').length, p).toBe(2);
+    }
   });
 });

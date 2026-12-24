@@ -514,7 +514,7 @@ export function render(ctx) {
 
   const closing = `<section class="ctab"><h2>Ready to see what expires first in your Soroban contracts?</h2>
         <p class="lede">Open the dashboard, run the CLI against any contract, or read the evidence we recorded doing it. Stellar testnet. You need no key and no account to scan; an account is optional, and <a href="/docs/account/">what it does today</a> is written down.</p>
-        <!--email_off--><div class="cmd"><span>$ <code>${esc(command)}</code></span><button type="button" data-copy="${esc(command)}" hidden>Copy</button></div><!--/email_off-->
+        <div class="cmd"><span>$ <code>${esc(command)}</code></span><button type="button" data-copy="${esc(command)}" hidden>Copy</button></div>
         <div class="row"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a><a class="btn s" href="${GITHUB}">View on GitHub</a></div>
       </section></div>`;
 
