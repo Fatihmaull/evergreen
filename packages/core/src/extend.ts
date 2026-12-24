@@ -44,9 +44,26 @@ export function extensionKey(text: string): xdr.LedgerKey {
 }
 
 export function planExtension(scan: ScanResult, options: ExtensionOptions): ExtensionPlan {
+  if (scan.network !== 'testnet') throw new Error('Extension requires a valid Testnet contract');
+  return planAny(scan, options);
+}
+
+/**
+ * The same plan on either network, for `extend --build-only` (`PH2-E6-02`) only:
+ * its output is an UNSIGNED envelope a human signs in their own wallet. Nothing
+ * in core signs or submits a non-testnet transaction (the signer,
+ * `submitExtension` and `confirmExtension` keep their testnet checks), so this
+ * widens what can be described, never what Evergreen can send.
+ */
+export function planUnsignedExtension(scan: ScanResult, options: ExtensionOptions): ExtensionPlan {
+  if (scan.network !== 'testnet' && scan.network !== 'mainnet')
+    throw new Error('Extension requires a known network');
+  return planAny(scan, options);
+}
+
+function planAny(scan: ScanResult, options: ExtensionOptions): ExtensionPlan {
   const { contractId, additionalLedgers, maxEntryTtl } = options;
-  if (scan.network !== 'testnet' || !isValidContractId(contractId))
-    throw new Error('Extension requires a valid Testnet contract');
+  if (!isValidContractId(contractId)) throw new Error('Extension requires a valid contract');
   if (
     !Number.isSafeInteger(additionalLedgers) ||
     additionalLedgers <= 0 ||

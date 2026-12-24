@@ -20,12 +20,28 @@ export function stroopBudget(value: string): bigint {
   return BigInt(value);
 }
 
+/**
+ * How an envelope may differ from a signable testnet one. Only
+ * `buildUnsignedExtensions` passes this (`PH2-E6-02`): an unsigned build may
+ * name mainnet and live longer, because a human signs it in their own wallet.
+ * It is deliberately NOT part of `ExtensionPolicy`, so the signer below can
+ * never receive it and keeps both testnet defaults.
+ */
+export interface EnvelopeAllowance {
+  readonly networkPassphrase: string;
+  readonly maxValiditySeconds: number;
+}
+
 /** Check the decoded envelope, not the caller's description of its contents. */
 export function validateExtensionEnvelope(
   transactionXdr: string,
   policy: ExtensionPolicy,
+  allowance: EnvelopeAllowance = {
+    networkPassphrase: NETWORKS.testnet.passphrase,
+    maxValiditySeconds: 60,
+  },
 ): Transaction {
-  const tx = TransactionBuilder.fromXDR(transactionXdr, NETWORKS.testnet.passphrase);
+  const tx = TransactionBuilder.fromXDR(transactionXdr, allowance.networkPassphrase);
   if (
     !(tx instanceof Transaction) ||
     !StrKey.isValidEd25519PublicKey(policy.sourceAccount) ||
@@ -65,7 +81,7 @@ export function validateExtensionEnvelope(
   if (
     !tx.timeBounds ||
     BigInt(tx.timeBounds.maxTime) <= BigInt(now) ||
-    BigInt(tx.timeBounds.maxTime) > BigInt(now + 60) ||
+    BigInt(tx.timeBounds.maxTime) > BigInt(now + allowance.maxValiditySeconds) ||
     BigInt(tx.timeBounds.minTime) > BigInt(now) ||
     tx.extraSigners?.length ||
     tx.minAccountSequence !== undefined ||

@@ -3,6 +3,7 @@ import type {
   ExtensionExecutionResult,
   ExtensionPlan,
   PreparedExtension,
+  UnsignedExtension,
 } from '@evergreen-stellar/core';
 import type { CliOutput } from './command.js';
 
@@ -21,6 +22,22 @@ export interface ExtendReport {
   readonly result: ExtensionExecutionResult;
   readonly previews: readonly PreparedExtension[];
 }
+/** `--build-only` (`PH2-E6-02`): what was built, unsigned. Nothing was signed or sent. */
+export interface BuildOnlyRequest {
+  readonly contractId: string;
+  readonly additionalLedgers: number;
+  readonly sourceAccount: string;
+  readonly dataKeys: readonly string[];
+  readonly includeCode: boolean;
+}
+export interface BuildOnlyReport {
+  readonly mode: 'build-only';
+  readonly network: string;
+  readonly plan: ExtensionPlan;
+  readonly transactions: readonly UnsignedExtension[];
+  /** Entries whose target is already met: no envelope is built for them. */
+  readonly skipped: readonly string[];
+}
 export interface ExtendCliDependencies {
   readonly sourceAccount?: string;
   readKeysFile(path: string): Promise<string>;
@@ -32,17 +49,28 @@ export interface ExtendCliDependencies {
    * testnet). A name only: refusing mainnet must not need a mainnet RPC.
    */
   network?(): string;
+  /** Unsigned build on the chosen network. Absent: `--build-only` is refused. */
+  buildOnly?(request: BuildOnlyRequest): Promise<BuildOnlyReport>;
 }
+
+/** Where a human can sign a pasted XDR without Evergreen ever seeing a key. */
+export const SIGN_ELSEWHERE_URL = 'https://lab.stellar.org/transaction/sign';
 
 export const EXTEND_HELP = `usage: evergreen extend <contract-id> --ledgers N
   [--source-account G...] [--keys-file path] [--include-code] [--json]
-  [--submit --secret-env NAME --max-fee-stroops N]
+  [--submit --secret-env NAME --max-fee-stroops N | --build-only]
 --dry-run              simulate only and say so. This is already the default; the flag
                        exists so a script can state its own safety rather than rely on
                        an absence. Mutually exclusive with --submit.
+--build-only           build the extend as UNSIGNED transaction XDR and stop. Sign it in
+                       your own wallet or Stellar Lab, then submit it yourself. Valid for
+                       30 minutes. Works on testnet and mainnet (mainnet needs
+                       SOROBAN_RPC_URL). Takes no secret: refused with --submit,
+                       --secret-env, --max-fee-stroops or --dry-run.
 
-Testnet only: refused on mainnet (--network mainnet or EVERGREEN_NETWORK=mainnet);
-scan still reads mainnet. Default: simulate, never sign or submit. Supply a public payer
+Simulate and --submit are testnet only: refused on mainnet (--network mainnet or
+EVERGREEN_NETWORK=mainnet), where --build-only is the one extend mode allowed.
+Default: simulate, never sign or submit. Supply a public payer
 with --source-account or EVERGREEN_SOURCE_ACCOUNT; there is no fallback payer.
 --ledgers N adds N ledgers to each selected entry's current remaining TTL.
 The operation target is capped at max_entry_ttl - 1; capping is reported.
@@ -78,10 +106,15 @@ export async function runExtendCli(
   // `run`, names the real reason. Anything that is not testnet is refused, so a
   // future network in core's table cannot become writable by omission.
   const network = deps.network?.() ?? 'testnet';
-  if (network !== 'testnet')
+  // PH2-E6-02: `--build-only` signs and sends nothing, so it is the one mode
+  // allowed off testnet. Checked by presence here, before parsing, so the
+  // refusal below still comes first for every other mode.
+  const buildOnly = args.includes('--build-only');
+  if (network !== 'testnet' && !(buildOnly && network === 'mainnet'))
     return fail(
       `Refusing: extend is testnet-only in the CLI, and the chosen network is ${network} (--network or EVERGREEN_NETWORK).\n` +
-        '  `evergreen scan --network mainnet` reads mainnet and never writes. To extend, choose testnet.',
+        '  `evergreen scan --network mainnet` reads mainnet and never writes. To extend, choose testnet,\n' +
+        '  or add --build-only on mainnet to get an unsigned transaction you sign in your own wallet.',
     );
   const contractId = args[1];
   if (args[0] !== 'extend' || !contractId || !isValidContractId(contractId))
@@ -122,7 +155,8 @@ export async function runExtendCli(
       if (values.has(name)) return fail('Repeated extend option.');
       if (value === '') return fail('Missing extend option value.');
       values.set(name, value);
-    } else if (['--submit', '--dry-run', '--json', '--include-code'].includes(arg)) flags.add(arg);
+    } else if (['--submit', '--dry-run', '--json', '--include-code', '--build-only'].includes(arg))
+      flags.add(arg);
     else return fail('Unknown or conflicting extend option.\n' + EXTEND_HELP);
   }
   const rawLedgers = values.get('--ledgers') ?? '';
@@ -141,6 +175,19 @@ export async function runExtendCli(
     return fail(
       '--submit and --dry-run are mutually exclusive.\n' +
         '  Dry-run is already the default; drop --dry-run to submit, or drop --submit to simulate.',
+    );
+  // `--build-only` takes no secret and no budget: anything that only means
+  // something for a signature here is refused, not ignored.
+  if (
+    buildOnly &&
+    (flags.has('--submit') ||
+      flags.has('--dry-run') ||
+      values.has('--secret-env') ||
+      values.has('--max-fee-stroops'))
+  )
+    return fail(
+      '--build-only cannot be combined with --submit, --dry-run, --secret-env or --max-fee-stroops.\n' +
+        '  It never signs: it prints an unsigned transaction for you to sign in your own wallet.',
     );
   const submit = flags.has('--submit');
   const secretEnv = values.get('--secret-env');
@@ -175,6 +222,27 @@ export async function runExtendCli(
       dataKeys = parsed.dataKeys;
     } catch {
       return fail('Unable to read a valid keys file.');
+    }
+  }
+  if (buildOnly) {
+    if (deps.buildOnly === undefined) return fail('--build-only is not available here.');
+    try {
+      const report = await deps.buildOnly({
+        contractId,
+        additionalLedgers,
+        sourceAccount,
+        dataKeys,
+        includeCode: flags.has('--include-code'),
+      });
+      return {
+        stdout: flags.has('--json') ? JSON.stringify(report, null, 2) : formatBuildOnly(report),
+        stderr: '',
+        exitCode: 0,
+      };
+    } catch {
+      return fail(
+        `Unsigned build failed. Check the ${network} RPC (SOROBAN_RPC_URL), that the payer account exists on ${network}, and the selected keys. Nothing was signed or sent.`,
+      );
     }
   }
   try {
@@ -217,4 +285,35 @@ export async function runExtendCli(
       'Extension preparation failed. Check Testnet RPC, selected live keys, public payer and network configuration. No raw provider details are printed.',
     );
   }
+}
+
+/** Human output for `--build-only`: what to sign, in which order, and until when. */
+export function formatBuildOnly(report: BuildOnlyReport): string {
+  const lines = [
+    `Mode: build-only on ${report.network}. Nothing was signed or sent.`,
+    ...report.plan.warnings,
+  ];
+  report.transactions.forEach((t, i) => {
+    lines.push(
+      '',
+      `Transaction ${i + 1} of ${report.transactions.length}: extend ${t.entry.kind} ${t.entry.entryKey}`,
+      `  Payer (signs): ${t.sourceAccount}, sequence ${t.sequence}`,
+      `  TTL now: live until ledger ${t.entry.before.endsAtLedger}; target remaining ${t.entry.extendToLedgers} ledgers${t.entry.wasCapped ? ' (CAPPED)' : ''}`,
+      `  Fee: ${t.feeStroops} stroops (simulated at ledger ${t.simulatedAtLedger})`,
+      `  Valid until: ${t.validUntil}`,
+      `  Hash: ${t.transactionHash}`,
+      `  Unsigned XDR:`,
+      t.transactionXdr,
+    );
+  });
+  for (const key of report.skipped) lines.push('', `${key}: no-op (target already satisfied)`);
+  if (report.transactions.length > 0)
+    lines.push(
+      '',
+      `Sign with the payer's own wallet (Freighter, or paste the XDR at ${SIGN_ELSEWHERE_URL}), on ${report.network},`,
+      report.transactions.length > 1
+        ? 'and submit the transactions in the order above, before they expire.'
+        : 'and submit it before it expires.',
+    );
+  return lines.join('\n');
 }

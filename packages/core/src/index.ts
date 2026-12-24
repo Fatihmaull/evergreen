@@ -141,6 +141,7 @@ export type { EngineRun, EngineHealthReport } from './engine.js';
 export {
   extensionKey,
   planExtension,
+  planUnsignedExtension,
   executeExtensions,
   executeExtensionEntries,
 } from './extend.js';
@@ -152,8 +153,19 @@ export type {
   ExtensionExecutionResult,
   ExtensionExecutionOptions,
 } from './extend.js';
-export { prepareExtension, submitExtension, confirmExtension } from './extend-rpc.js';
-export type { PreparedExtension, ExtensionRpc, ExtensionConfirmation } from './extend-rpc.js';
+export {
+  prepareExtension,
+  submitExtension,
+  confirmExtension,
+  buildUnsignedExtensions,
+  UNSIGNED_VALIDITY_SECONDS,
+} from './extend-rpc.js';
+export type {
+  PreparedExtension,
+  ExtensionRpc,
+  ExtensionConfirmation,
+  UnsignedExtension,
+} from './extend-rpc.js';
 export { createEd25519Signer, isValidPayerAccount } from './ed25519-signer.js';
 export { analyzeStorage } from './optimizer.js';
 export type {
