@@ -68,10 +68,10 @@ describe('MCP server — the decided shape (PH2-E1-07)', () => {
     expect(SERVER_VERSION).toBe(pkg.version);
   });
 
-  it('exposes exactly two tools, scan and cost, both marked read-only', async () => {
+  it('exposes exactly three tools, scan, cost and watchtower, all marked read-only', async () => {
     const client = await connected(deps());
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(['cost', 'scan']);
+    expect(tools.map((t) => t.name).sort()).toEqual(['cost', 'scan', 'watchtower']);
     for (const tool of tools) {
       expect(tool.annotations?.readOnlyHint).toBe(true);
       expect(tool.annotations?.destructiveHint).toBe(false);

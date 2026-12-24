@@ -17,3 +17,7 @@ Stellar CLI `30.0.1` (`f2a7b741`), with the branch bundle on `PATH` as `stellar-
 
 - `stellar plugin ls` lists `evergreen`;
 - `stellar evergreen scan CANZ…XL6L --no-data-keys --json` and `evergreen scan CANZ…XL6L --no-data-keys --json` returned identical JSON apart from `scannedAt`; both exit 0.
+
+## 2026-12-24 · MCP `watchtower` on mainnet (`PH2-E6-01`)
+
+Branch bundle `evergreen-mcp --network mainnet`, `SOROBAN_RPC_URL=https://rpc.lightsail.network`, one `tools/call watchtower {}` over stdio at about 02:50 UTC. All 10 contracts read and healthy; soonest first: Soroswap Aggregator v3 (instance, 502,855 ledgers left, ~29 days), DeFindex Factory, DeFindex Blend Fixed USDC strategy v2.1, Blend Backstop v2.1, Blend Comet BLND:USDC v1.1, Blend Pool Factory v2.1, Soroswap Factory, Soroswap Router, Aquarius AMM Router, USDC (Circle) asset contract (~170 days). The order is identical to the Watchtower page's committed snapshot (`apps/web/data/watchtower.json`, captured 02:34 UTC).

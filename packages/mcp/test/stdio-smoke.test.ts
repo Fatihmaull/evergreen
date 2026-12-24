@@ -89,13 +89,13 @@ afterAll(() => {
 });
 
 describe('evergreen-mcp over stdio (built bundle)', () => {
-  it('lists exactly the read-only tools scan and cost', async () => {
+  it('lists exactly the read-only tools scan, cost and watchtower', async () => {
     const { result } = await request('tools/list');
     const tools = (result?.tools ?? []) as {
       name: string;
       annotations?: { readOnlyHint?: boolean };
     }[];
-    expect(tools.map((t) => t.name).sort()).toEqual(['cost', 'scan']);
+    expect(tools.map((t) => t.name).sort()).toEqual(['cost', 'scan', 'watchtower']);
     for (const tool of tools) expect(tool.annotations?.readOnlyHint).toBe(true);
   });
 

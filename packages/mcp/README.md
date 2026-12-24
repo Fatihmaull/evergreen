@@ -39,6 +39,7 @@ Drop `--network mainnet` and `SOROBAN_RPC_URL` for testnet.
 All read-only (`readOnlyHint: true`).
 
 - `scan` — `{ contractIds, dataKeys? }` (at most **10 contracts per call**, `MAX_CONTRACTS_PER_CALL` in `src/server.ts`; a longer list is refused, not truncated) → the `ScanResult` that `evergreen scan --json` returns for the same scope.
+- `watchtower` — `{}` → the largest Stellar DeFi contracts on mainnet (Blend, Soroswap, Aquarius, DeFindex, Circle's USDC; the list on useevergreen.dev's Watchtower page, `WATCHTOWER_CONTRACTS` in core) ranked by soonest expiry: archived first, then each contract's soonest-ending instance or code entry, with remaining ledgers, end ledger, health and approximate days (rounded down). Same rule as the page. Needs a server started with `--network mainnet`.
 - `cost` — `{ contractId, dataKeys?, additionalLedgers? }` → a simulated estimate of what an extend would cost (default 518,400 ledgers, about 30 days, as the CLI's `--cost`). An estimate to budget against, not a quoted price.
 
 ## Configuration is the server's, never a tool argument's
