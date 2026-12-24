@@ -51,9 +51,21 @@ if (cli.main !== undefined || cli.types !== undefined || cli.exports !== undefin
       'Publishing tsc library output would import the private core/shared-types packages at runtime.',
   );
 }
+// Two NAMES, one bundle: `stellar-evergreen` is the Stellar CLI plugin name
+// (`stellar evergreen …` runs any `stellar-<name>` on PATH; PH2-E6-03). Pointing
+// both at the same file is what makes the plugin's answers the CLI's answers.
 const expectedBin = './dist/evergreen.mjs';
-if (cli.bin?.evergreen !== expectedBin || Object.keys(cli.bin ?? {}).length !== 1) {
-  problems.push(`packages/cli must expose exactly one binary: evergreen -> ${expectedBin}.`);
+const binNames = Object.keys(cli.bin ?? {}).sort();
+if (
+  binNames.length !== 2 ||
+  binNames[0] !== 'evergreen' ||
+  binNames[1] !== 'stellar-evergreen' ||
+  cli.bin.evergreen !== expectedBin ||
+  cli.bin['stellar-evergreen'] !== expectedBin
+) {
+  problems.push(
+    `packages/cli must expose exactly two binary names, evergreen and stellar-evergreen, both -> ${expectedBin}.`,
+  );
 }
 const expectedFiles = ['dist/evergreen.mjs', 'dist/evergreen.mjs.map'];
 if (
