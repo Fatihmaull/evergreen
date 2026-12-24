@@ -1047,7 +1047,7 @@ async function buildPage(page) {
    * template fixes today's and not tomorrow's — this is the whole class, at
    * the one place every page is written.
    */
-  writeFileSync(target, html.replace(/[ \t]+$/gm, ''));
+  writeFileSync(target, emailOff(html).replace(/[ \t]+$/gm, ''));
   /**
    * Report the HTML, not the intention.
    *
@@ -1515,7 +1515,7 @@ function writeStaticFiles() {
     scriptModule: false,
     preloadImage: '',
   });
-  writeFileSync(join(out, '404.html'), notFound.replace(/[ \t]+$/gm, ''));
+  writeFileSync(join(out, '404.html'), emailOff(notFound).replace(/[ \t]+$/gm, ''));
 
   writeFileSync(
     join(out, 'robots.txt'),
@@ -1685,3 +1685,23 @@ writeRouteManifest();
 
 if (process.argv.includes('--commission')) await commission();
 console.log('done');
+
+/**
+ * Keep Cloudflare Email Obfuscation off every page (QA, 2026-12-24).
+ *
+ * The zone rewrites anything shaped like `name@host.tld` into a
+ * `/cdn-cgi/l/email-protection` link, so `npx @evergreen-stellar/cli@0.2.2`
+ * reached curl, agents and no-JS readers as `@evergreen-stellar/[email protected]`.
+ * The site publishes no address it needs to hide, so the whole body is
+ * wrapped once here instead of chasing each command block. Wrapping a page
+ * that already has a marker would nest them, and Cloudflare ends the region
+ * at the first closing marker, so templates must not add their own.
+ */
+function emailOff(html) {
+  if (html.includes('<!--email_off-->')) {
+    throw new Error('email_off markers are added by build.mjs; remove them from the template');
+  }
+  return html
+    .replace(/(<body[^>]*>)/, '$1<!--email_off-->')
+    .replace('</body>', '<!--/email_off--></body>');
+}

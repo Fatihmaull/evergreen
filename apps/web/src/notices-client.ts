@@ -131,6 +131,10 @@ document.addEventListener('evergreen:allowance', (ev) => {
 });
 
 async function load(): Promise<void> {
+  // Signed out (or no API): no bell, and nothing else is asked. `/me` first so
+  // a signed-out page sends only `/me`, never `/watchlist` or `/jobs` (QA).
+  const me = await apiRequest<unknown>('/me', { method: 'GET' }).catch(() => undefined);
+  if (me?.kind === 'error' && me.code === 'UNAUTHENTICATED') return;
   const [watch, jobs] = await Promise.all([
     apiRequest<{ items?: unknown }>('/watchlist', { method: 'GET' }).catch(() => undefined),
     apiRequest<{ items?: unknown }>('/jobs?limit=100', { method: 'GET' }).catch(() => undefined),
