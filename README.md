@@ -4,7 +4,7 @@
 
 Soroban ledger entries expire. An entry is still live on its final ledger — remaining TTL zero means one ledger left, not expired. After that, what happens depends on the entry type: **persistent, instance and code entries are archived** and the contract stops working until someone pays to restore them (since Protocol 23 the next invocation can do that automatically, at restore cost), while **temporary entries are deleted outright and cannot be recovered at all.** Stellar has no dedicated tooling to automate this today, so developers track TTL by hand. Evergreen fixes that.
 
-> 🚧 **In active development.** Built by [Apex](#team) during a 30-day Stellar Instawards engagement (2026-09-03 → 2026-10-02). Testnet only for now.
+> 🚧 **In active development.** Built by [Apex](#team) under two Stellar Instawards engagements (SOW 1: 2026-09-03 → 2026-10-02; SOW 2: 2026-11-14 → 2026-12-14). Scanning reads testnet and mainnet. The hosted autopilot runs on testnet; mainnet is not described here until it is verified in production.
 
 ## What's in the box
 
@@ -27,7 +27,7 @@ So Evergreen never asks for authority over your contract, because no such author
 Two consequences worth stating plainly:
 
 - **You always pay your own rent.** Evergreen supplies the automation, not the money. Apex never funds another party's extend fees — see [`docs/adr/ADR-004`](docs/adr/ADR-004-payment-model.md).
-- **Scanning does not ask for a wallet.** Paste a contract ID and read TTL health, with no wallet or signup. The dashboard has no "extend now" today. That path was cut on 2026-09-10 (`W4-D24-04`). Where a signature does appear — `evergreen extend` — it authorizes a payment, never access, and the command simulates unless you pass `--submit`.
+- **Scanning does not ask for a wallet.** Paste a contract ID and read TTL health, with no wallet or signup. Signed-in dashboard users can press **Extend now** on a watched contract; it runs through the same hosted autopilot job and spends only under the allowance they signed (see the [custody statement](https://useevergreen.dev/docs/custody/)). Where a signature appears in the CLI — `evergreen extend` — it authorizes a payment, never access, and the command simulates unless you pass `--submit`.
 
 The engine's signing key is a hot key on **your** server, paying from **your** funded account. Stage 1 checks operations and fees in its normal execution path, but a leaked raw key can bypass those software checks. A hardened policy signer is **not currently available**; the accepted v1 disposition is to ship policy scoping as partial and defer full scoping to SOW 2. [`docs/POLICY-SIGNER.md`](docs/POLICY-SIGNER.md) explains the implemented path and its limits.
 
@@ -36,7 +36,7 @@ The engine's signing key is a hot key on **your** server, paying from **your** f
 **Works today from npm.** Needs Node 24.
 
 ```bash
-npx @evergreen-stellar/cli@0.1.1 scan CANZNTAW7DYMCZ6EAY5BP672H4AL2O2HVRBP4O4HRUEZRATHQRRLXL6L
+npx @evergreen-stellar/cli@0.2.1 scan CANZNTAW7DYMCZ6EAY5BP672H4AL2O2HVRBP4O4HRUEZRATHQRRLXL6L
 ```
 
 > **Keep the leading `@`.** Drop it and npm reads `evergreen-stellar/cli` as a
@@ -149,7 +149,7 @@ a contract's storage, so coverage is printed with every scan.
 ### Run the published CLI
 
 ```bash
-npx @evergreen-stellar/cli@0.1.1 scan <contract-id>
+npx @evergreen-stellar/cli@0.2.1 scan <contract-id>
 ```
 
 ## Use it in CI
@@ -216,9 +216,9 @@ This repo is built with heavy agent assistance, so context lives in files rather
 
 ## Scope boundaries (v1)
 
-Testnet only. No mainnet auto-bump, no hosted billing, no rent subsidy, no multi-sig custody, no non-Soroban chains, no audit tooling. The engine is self-hosted by you; we do not run infrastructure on anyone's behalf. Those are deliberate non-goals for this grant — see [`docs/PRD.md`](docs/PRD.md) §3.
+These were the SOW 1 boundaries. v1 was testnet only. No mainnet auto-bump, no hosted billing, no rent subsidy, no multi-sig custody, no non-Soroban chains, no audit tooling. The engine is self-hosted by you; we do not run infrastructure on anyone's behalf. Those are deliberate non-goals for this grant — see [`docs/PRD.md`](docs/PRD.md) §3.
 
-**Phase 2 (testnet).** The hosted pieces now store email accounts, the wallet addresses linked to them, and watchlists on testnet. What the sign-in, the wallet link and the watchlist do today: [Account and watchlist](https://useevergreen.dev/docs/account/).
+**Phase 2 (SOW 2).** useevergreen.dev now has email sign-in, linked wallets, watchlists, email alerts, and a hosted autopilot that extends watched contracts on a schedule (every 15 minutes), funded by a capped XLM allowance the user signs. The CLI reads mainnet with `--network mainnet` and a mainnet `SOROBAN_RPC_URL`; its writes stay testnet-only. What the sign-in, the wallet link and the watchlist do today: [Account and watchlist](https://useevergreen.dev/docs/account/). What the autopilot can move: [custody statement](https://useevergreen.dev/docs/custody/).
 
 ## Team
 
