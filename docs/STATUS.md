@@ -38,6 +38,12 @@
 
 ---
 
+## Current — agent kit (`PH2-E6`), 2026-12-25
+
+CLI 0.2.2 and MCP 0.1.0 are on npm, and `/agents/` is live. `PH2-E6-02` is done: one `--build-only` transaction per network is signed and on chain ([record](evidence/2026-12-25-build-only-signed/README.md)). The clearer `--build-only` errors from #806 are on `main` and ship with the next CLI release; 0.2.2 does not have them.
+
+Open: the first release through an `mcp-v*` tag (`PH2-E6-01`), the PR to Stellar's plugin list (`PH2-E6-03`), and a Skill run in a separate agent session (`PH2-E6-04`).
+
 ## Current — QA auth and scheduler fixes, 2026-12-04
 
 No backlog ID. Login CSRF on the pre-auth email routes, per-client sign-in limits, and overlapping scheduler ticks that could both submit a pull. A missing `cf-connecting-ip` is not refused: the Pages proxy forwards the request it was given, and this repo cannot prove the service-binding hop still carries that header, so those requests use the per-address cap and a route-only log. A live sign-in code is kept until it expires or is used. The watchlist 24-hour count and 30-day spend both use the database clock. The fixes are in the PR for this note. `0020` was not added: preview `HOSTED_MODE=live` would fail closed on a new column until a migration is applied, and this session does not apply migrations or deploy. The claim reuses `jobs.attempts` (previously unwritten) and `updated_at`. Notion sync is pending: there is no task ID to mirror.

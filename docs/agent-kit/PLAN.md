@@ -57,16 +57,16 @@ Each part is its own commit on one branch and one PR, so any part can be dropped
 
 ## Definition of done
 
-Same list as the approved scope doc:
+Same list as the approved scope doc, as of 2026-12-25:
 
-- [ ] `npx @evergreen-stellar/mcp` runs in Claude Code with the README config, and `tools/list` returns `scan`, `cost`, `watchtower`.
-- [ ] An agent answers "which mainnet DeFi contract expires first" with the same numbers as the Watchtower page.
-- [ ] `evergreen extend <id> --ledgers N --build-only` produces XDR that signs and submits in Stellar Lab: one testnet and one mainnet hash.
-- [ ] No path in the kit reads or asks for a secret key; MCP tools refuse `secret`, `rpcUrl` and `network` arguments (tested).
-- [ ] `stellar evergreen scan <id>` gives the same result as `evergreen scan <id>`.
-- [ ] Skill tested on 3 scenarios, results in the repo.
-- [ ] Packages on npm, Stellar plugin-list PR open, "Use with AI agents" docs live.
-- [ ] CI green, no skipped tests.
+- [ ] `npx @evergreen-stellar/mcp` runs in Claude Code with the README config, and `tools/list` returns `scan`, `cost`, `watchtower`. *The published 0.1.0 does this over stdio; not yet tried inside Claude Code.*
+- [ ] An agent answers "which mainnet DeFi contract expires first" with the same numbers as the Watchtower page. *Only the agent that built the kit has, so far ([SKILL-TESTS.md](SKILL-TESTS.md)).*
+- [x] `evergreen extend <id> --ledgers N --build-only` produces XDR that signs and submits in Stellar Lab: one testnet and one mainnet hash. *Mainnet was signed and submitted in Stellar Lab. Testnet was signed by a script, not in Lab ([record](../evidence/2026-12-25-build-only-signed/README.md)).*
+- [x] No path in the kit reads or asks for a secret key; MCP tools refuse `secret`, `rpcUrl` and `network` arguments (tested).
+- [x] `stellar evergreen scan <id>` gives the same result as `evergreen scan <id>`.
+- [ ] Skill tested on 3 scenarios, results in the repo. *Run by the agent that built the kit; a run in a separate agent session is still open.*
+- [ ] Packages on npm, Stellar plugin-list PR open, "Use with AI agents" docs live. *Packages and [docs](https://useevergreen.dev/agents/) are live; the plugin-list PR is not open yet.*
+- [x] CI green, no skipped tests.
 
 ## Who does what
 
