@@ -23,6 +23,7 @@ import {
 } from '../lib/evergreen';
 import { esc } from '../lib/format';
 import { NETWORK } from '../lib/network';
+import { focusPanel } from '../lib/panel-focus';
 import { wireCopyButtons } from '../lib/ui';
 import type { WatchItem } from '../lib/watchlist-view';
 
@@ -77,8 +78,7 @@ function render(): void {
 function select(id: string | undefined): void {
   setParam('sel', selected() === id ? undefined : id);
   render();
-  if (selected() !== undefined)
-    $('side-panel').querySelector<HTMLElement>('[data-panel-close]')?.focus();
+  if (selected() !== undefined) focusPanel($('side-panel'));
 }
 
 async function scan(ids: readonly string[]): Promise<void> {

@@ -10,6 +10,7 @@ import { WATCHTOWER_CONTRACTS } from '../../../../packages/core/src/index';
 import { isChainTimeout, scanMany, type ScanResult } from '../lib/evergreen';
 import { esc, formatCount, stamp } from '../lib/format';
 import { networkChoice } from '../lib/network';
+import { focusPanel } from '../lib/panel-focus';
 import { addOutcomeHtml, addToWatchlist } from '../lib/watchlist';
 import {
   filtersHtml,
@@ -86,7 +87,7 @@ function setOpen(id: string | undefined): void {
   setParam('c', id);
   renderList();
   renderPanel();
-  if (id !== undefined) $('side-panel').querySelector<HTMLElement>('[data-panel-close]')?.focus();
+  if (id !== undefined) focusPanel($('side-panel'));
 }
 
 function readLine(note: string): void {
