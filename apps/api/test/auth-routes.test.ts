@@ -196,6 +196,31 @@ describe('wallet linking (SEP-10)', () => {
     });
   });
 
+  it('links a wallet that is on mainnet, with no network switch', async () => {
+    const s = await signIn();
+    const kp = Keypair.random();
+    const chRes = await call('POST', '/wallets/challenge', {
+      ...s,
+      body: { account: kp.publicKey(), network: 'mainnet' },
+    });
+    const ch = (await chRes.json()) as { challengeXdr: string; networkPassphrase: string };
+    expect(ch.networkPassphrase).toBe(Networks.PUBLIC);
+    const tx = TransactionBuilder.fromXDR(ch.challengeXdr, Networks.PUBLIC);
+    tx.sign(kp);
+    const res = await call('POST', '/wallets', { ...s, body: { challengeXdr: tx.toXDR() } });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ wallet: { account: kp.publicKey() } });
+  });
+
+  it('refuses a challenge for a network it does not know', async () => {
+    const s = await signIn();
+    const res = await call('POST', '/wallets/challenge', {
+      ...s,
+      body: { account: Keypair.random().publicKey(), network: 'futurenet' },
+    });
+    expect(res.status).toBe(400);
+  });
+
   it('from an extra origin: CSRF passes and the challenge names that host', async () => {
     const extra = 'https://revamp-dashboard.example.test';
     deps = { ...deps, extraOrigins: [extra] };
