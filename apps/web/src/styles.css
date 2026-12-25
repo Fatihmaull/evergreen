@@ -4753,3 +4753,45 @@ button.retry:hover {
 .wt-panel-entries h3 {
   margin: 0 0 8px;
 }
+
+/* Selected row, and a panel that stays where the person is (fatih, 2026-12-25).
+   Clicking the last contract of a long list used to jump the page to the top
+   and mark the row with a 4% grey nobody could see. Now the panel is sticky
+   beside the list on wide screens, and the open row carries one mark on every
+   page: a pine tint and a pine bar on its left edge. */
+@media (min-width: 761px) {
+  body.panel-open .with-panel > main.main {
+    border-right: 1px solid var(--rule);
+  }
+  .panel-side {
+    border-left: 0;
+    position: sticky;
+    top: 0;
+    align-self: start;
+    max-height: 100vh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+table.list th:first-child,
+table.list td:first-child {
+  padding-left: 14px;
+}
+table.list tr.open td,
+table.list tbody tr.open:hover td {
+  background: rgba(26, 58, 46, 0.09);
+}
+table.list tr.open td:first-child {
+  box-shadow: inset 3px 0 0 var(--pine);
+}
+.wt-contract.open,
+.strip.open {
+  background: rgba(26, 58, 46, 0.09);
+  box-shadow: inset 3px 0 0 var(--pine);
+}
+.wt-contract.open .name > :first-child,
+.strip.open .name > span:first-child,
+table.list tr.open .name > :first-child {
+  font-weight: 600;
+  color: var(--pine);
+}
