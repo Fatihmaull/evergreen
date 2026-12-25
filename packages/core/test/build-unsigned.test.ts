@@ -9,7 +9,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import { instanceKey } from '../src/rpc.js';
 import { buildUnsignedExtensions, UNSIGNED_VALIDITY_SECONDS } from '../src/extend-rpc.js';
-import { planExtension, planUnsignedExtension } from '../src/extend.js';
+import { ExtensionBuildError, planExtension, planUnsignedExtension } from '../src/extend.js';
 import type { ScanResult } from '@evergreen-stellar/shared-types';
 
 // PH2-E6-02: `extend --build-only` builds UNSIGNED envelopes, on testnet or
@@ -108,6 +108,77 @@ describe('buildUnsignedExtensions (PH2-E6-02)', () => {
   });
 });
 
+// A public RPC is several nodes behind one URL. Two of their answers pass on a
+// second try: a node one ledger behind the scan (7 of 90 pairs measured on
+// rpc.lightsail.network, 2026-12-25) and a node shedding load. The check that a
+// simulation is not older than the scan stays.
+describe('buildUnsignedExtensions on a busy or lagging public RPC', () => {
+  type Rpc = ReturnType<typeof server>;
+  type Answer = Awaited<ReturnType<Rpc['simulateTransaction']>>;
+  /** An RPC error answer: no transactionData and no fee, as the SDK parses it. */
+  const refused = (error: string) =>
+    ({ _parsed: true, id: '1', latestLedger: 1001, events: [], error }) as unknown as Answer;
+  const noWait = () => vi.fn<(ms: number) => Promise<void>>(async () => {});
+  const build = (s: Rpc, wait: (ms: number) => Promise<void>) =>
+    buildUnsignedExtensions(s, 'mainnet', [ENTRY], SOURCE, { wait });
+  /** The usable answer `server` gives, with its call not counted. */
+  async function usable(s: Rpc): Promise<Answer> {
+    const answer = await s.simulateTransaction();
+    s.simulateTransaction.mockClear();
+    return answer;
+  }
+
+  it.each([
+    ['a node a ledger behind the scan', (good: Answer) => ({ ...good, latestLedger: 999 })],
+    ['a node shedding load', () => refused('preflight queue full; retry later')],
+  ])('asks again after %s, and builds the same envelope', async (_label, first) => {
+    const s = server(Networks.PUBLIC);
+    s.simulateTransaction.mockResolvedValueOnce(first(await usable(s)));
+    const wait = noWait();
+    const [built] = await build(s, wait);
+    expect(s.simulateTransaction).toHaveBeenCalledTimes(2);
+    expect(wait.mock.calls).toEqual([[1_000]]);
+    // Asking again must not spend a sequence number: 41 on chain, so 42.
+    expect(built!.sequence).toBe('42');
+    expect(built!.simulatedAtLedger).toBe(1001);
+  });
+
+  it('stops after three tries and still refuses a simulation older than the scan', async () => {
+    const s = server(Networks.PUBLIC);
+    s.simulateTransaction.mockResolvedValue({ ...(await usable(s)), latestLedger: 999 });
+    const wait = noWait();
+    await expect(build(s, wait)).rejects.toMatchObject({ step: 'simulation' });
+    expect(s.simulateTransaction).toHaveBeenCalledTimes(3);
+    expect(wait.mock.calls).toEqual([[1_000], [2_000]]);
+  });
+
+  it('takes any other simulation error as final', async () => {
+    const s = server(Networks.PUBLIC);
+    s.simulateTransaction.mockResolvedValue(refused('HostError: Error(Storage, MissingValue)'));
+    const wait = noWait();
+    await expect(build(s, wait)).rejects.toMatchObject({ step: 'simulation' });
+    expect(s.simulateTransaction).toHaveBeenCalledTimes(1);
+    expect(wait).not.toHaveBeenCalled();
+  });
+
+  it("names the step and drops the provider's text, which can carry the endpoint and its key", async () => {
+    const leak = new Error('GET https://rpc.example/v1/SECRETKEY failed');
+    const noPayer = server(Networks.PUBLIC);
+    noPayer.getAccount.mockRejectedValue(leak);
+    const noSimulation = server(Networks.PUBLIC);
+    noSimulation.simulateTransaction.mockRejectedValue(leak);
+    for (const [s, step] of [
+      [noPayer, 'payer'],
+      [noSimulation, 'simulation'],
+    ] as const) {
+      const error: unknown = await build(s, noWait()).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ExtensionBuildError);
+      expect((error as ExtensionBuildError).step).toBe(step);
+      expect(String(error)).not.toContain('SECRETKEY');
+    }
+  });
+});
+
 describe('planUnsignedExtension (PH2-E6-02)', () => {
   const scan = (network: 'testnet' | 'mainnet'): ScanResult =>
     ({
@@ -132,6 +203,21 @@ describe('planUnsignedExtension (PH2-E6-02)', () => {
     const plan = planUnsignedExtension(scan('mainnet'), options);
     expect(plan.entries).toHaveLength(1);
     expect(plan.entries[0]!.extendToLedgers).toBe(120);
+  });
+
+  it('tells an unanswered read apart from an entry that cannot be extended', () => {
+    const step = (changed: ScanResult): string => {
+      try {
+        planUnsignedExtension(changed, options);
+        return 'planned';
+      } catch (error) {
+        return error instanceof ExtensionBuildError ? error.step : 'other';
+      }
+    };
+    const empty = { ...scan('mainnet'), entries: {} };
+    expect(step(empty)).toBe('selection');
+    const unread = { kind: 'rpc-error' as const, contracts: [CONTRACT], message: 'read failed' };
+    expect(step({ ...empty, issues: [unread] })).toBe('rpc');
   });
 
   it('leaves planExtension, the signing path, testnet-only', () => {
