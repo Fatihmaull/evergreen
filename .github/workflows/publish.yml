@@ -8,7 +8,9 @@ name: Publish to npm
 # npm's Trusted Publisher config matches this FILENAME (`publish.yml`, case
 # sensitive) and the job's environment (none). Renaming the file, or adding an
 # `environment:` to the job, breaks publishing until the npm config is deleted
-# and recreated to match.
+# and recreated to match. So "Environment name" stays empty in that config. npm
+# also expires a new config that has not published within 48 hours, so create it
+# just before the first tag (GitHub changelog, 2026-10-02).
 #
 # Trigger: pushing a `cli-v<version>` tag (the shape every CLI release so far
 # has used, cli-v0.1.0 … cli-v0.2.2) or an `mcp-v<version>` tag. The tag must

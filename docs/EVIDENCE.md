@@ -5,6 +5,21 @@ The grant is judged on this file. Record evidence **the day it is produced**, no
 **Deadline:** 2026-10-02 · **Reviewer:** the Ambassador Chapter Lead (Indonesia chapter)
 **Requirement source:** SOW §6.1 — evidence must be clear, verifiable, and reviewable *with minimal technical expertise*.
 
+## PH2-E6-02 — `extend --build-only`, signed and on chain (2026-12-24 and 2026-12-25)
+
+[Full record, RPC responses and how to check them offline](evidence/2026-12-25-build-only-signed/README.md).
+`@evergreen-stellar/cli@0.2.2` from npm built both transactions unsigned. They
+were signed outside Evergreen, which never held a key.
+
+| Network | Transaction | Entry | Live until, before → after | Signed by |
+|---|---|---|---|---|
+| **Mainnet**, ledger 66,187,096, 2026-12-25 19:28 UTC | [`5c1385bc91afafef61034f5a549fb35e176c5c5a66c6b31d2e9e0c6b2791c0ff`](https://stellar.expert/explorer/public/tx/5c1385bc91afafef61034f5a549fb35e176c5c5a66c6b31d2e9e0c6b2791c0ff) | Soroswap Router instance `CAG5LRYQ…AJDDH`, a third-party contract | 67,255,250 → **67,256,390** | Fatih, in Stellar Lab |
+| Testnet, ledger 6,420,625, 2026-12-24 15:39 UTC | [`e59a61d50b5da6f1c95daec834435f49d1307a4c603f0054ec027d62bde0f6cb`](https://stellar.expert/explorer/testnet/tx/e59a61d50b5da6f1c95daec834435f49d1307a4c603f0054ec027d62bde0f6cb) | guinea-pig A instance `CANZNTAW…RLXL6L` | 9,521,336 → **9,522,338** | a script with a throwaway key, not a person |
+
+The mainnet hash differs from the one the CLI printed, because Stellar Lab
+simulated again and raised the fee cap by 13 stroops. Nothing else in the
+transaction changed.
+
 ## PH2-E4-08 — Fee router deployed to Testnet (2026-10-23)
 
 The [ADR-009](adr/ADR-009-router-scope-and-fee-destination.md) router
