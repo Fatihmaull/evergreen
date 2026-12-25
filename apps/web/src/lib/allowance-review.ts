@@ -378,11 +378,16 @@ export function defaultBudget(
   const perExtend = roundUp(pull.totalStroops, BUDGET_STEP_STROOPS);
   const atLeastPerJob = (n: bigint): bigint => (n < perJob ? perJob : n);
   if (cadence !== undefined && cadence.gapLedgers > 0) {
-    const month =
-      (cadence.spent30Stroops ?? 0n) + perExtend * BigInt(extendsPerMonth(cadence.gapLedgers));
+    const spent = cadence.spent30Stroops ?? 0n;
+    const month = spent + perExtend * BigInt(extendsPerMonth(cadence.gapLedgers));
+    // The engine lets a job run only while per 30 days − spent ≥ per job, so the
+    // floor is per job plus the spend, not per job alone: "Use suggested amount"
+    // left fatih's mainnet row one 0.0025 XLM fee short of a job (25 Dec 2026).
+    const floor = roundUp(perJob + spent, BUDGET_STEP_STROOPS);
+    const wanted = roundUp(month, BUDGET_STEP_STROOPS);
     return {
       perJobMaxStroops: perJob,
-      per30DaysMaxStroops: atLeastPerJob(roundUp(month, BUDGET_STEP_STROOPS)),
+      per30DaysMaxStroops: wanted < floor ? floor : wanted,
     };
   }
   const wanted = perExtend * extendsToCover;
