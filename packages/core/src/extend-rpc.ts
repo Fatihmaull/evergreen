@@ -9,7 +9,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import type { PlannedExtension } from './extend.js';
-import { extensionKey } from './extend.js';
+import { ExtensionBuildError, extensionKey } from './extend.js';
 import { validateExtensionEnvelope } from './ed25519-signer.js';
 import { bytesToHex } from './encoding.js';
 import { NETWORKS } from './networks.js';
@@ -36,10 +36,16 @@ export interface PreparedExtension {
   readonly simulatedAtLedger: number;
 }
 
+/** Test seam: how to wait before a simulation is asked for again. */
+export interface SimulationOptions {
+  readonly wait?: (ms: number) => Promise<void>;
+}
+
 export async function prepareExtension(
   server: ExtensionRpc,
   entry: PlannedExtension,
   sourceAccount: string,
+  options: SimulationOptions = {},
 ): Promise<PreparedExtension> {
   if (!StrKey.isValidEd25519PublicKey(sourceAccount) || entry.skip)
     throw new Error('Invalid extension payer or no-op');
@@ -53,6 +59,7 @@ export async function prepareExtension(
     new Account(sourceAccount, account.sequenceNumber()),
     NETWORKS.testnet.passphrase,
     SIGNABLE_VALIDITY_SECONDS,
+    options,
   );
 }
 
@@ -64,17 +71,51 @@ const SIGNABLE_VALIDITY_SECONDS = 60;
  */
 export const UNSIGNED_VALIDITY_SECONDS = 1_800;
 
+/** The waits before a simulation is asked for again, so three tries in all. */
+const SIMULATION_WAITS_MS = [1_000, 2_000] as const;
+
+/**
+ * One public RPC URL is several nodes, and two of their answers mean "ask
+ * again", not "this extend is wrong":
+ *
+ * - a node one ledger behind the node that served the scan. 7 of 90 scan and
+ *   simulate pairs on rpc.lightsail.network did this on 2026-12-25, and the
+ *   ledger check in `assembleExtension` rightly refuses each one;
+ * - a node shedding load: "preflight queue full; retry later", seen on the same
+ *   endpoint on 2026-12-23.
+ *
+ * Simulating only reads, so asking again is safe; nothing is signed or sent
+ * here. Every other answer, and the last try, goes back to the caller's checks.
+ */
+async function simulateExtend(
+  server: Pick<ExtensionRpc, 'simulateTransaction'>,
+  tx: Transaction,
+  observedAtLedger: number,
+  wait: (ms: number) => Promise<void>,
+): Promise<rpc.Api.SimulateTransactionResponse> {
+  for (let tries = 0; ; tries++) {
+    const simulation = await server.simulateTransaction(tx);
+    const behind = simulation.latestLedger < observedAtLedger;
+    const busy =
+      rpc.Api.isSimulationError(simulation) && /queue full|retry later/i.test(simulation.error);
+    const pause = SIMULATION_WAITS_MS[tries];
+    if ((!behind && !busy) || pause === undefined) return simulation;
+    await wait(pause);
+  }
+}
+
 /**
  * Simulate, assemble and self-check one extend. `account` is the caller's, and
  * TransactionBuilder advances its sequence on build, so a caller that reuses one
  * Account gets consecutive sequence numbers.
  */
 async function assembleExtension(
-  server: ExtensionRpc,
+  server: Pick<ExtensionRpc, 'simulateTransaction'>,
   entry: PlannedExtension,
   account: Account,
   networkPassphrase: string,
   validitySeconds: number,
+  options: SimulationOptions,
 ): Promise<PreparedExtension> {
   const sourceAccount = account.accountId();
   const tx = new TransactionBuilder(account, {
@@ -85,7 +126,12 @@ async function assembleExtension(
     .setSorobanData(new SorobanDataBuilder().setReadOnly([extensionKey(entry.entryKey)]).build())
     .setTimeout(validitySeconds)
     .build();
-  const simulation = await server.simulateTransaction(tx);
+  const simulation = await simulateExtend(
+    server,
+    tx,
+    entry.before.observedAtLedger,
+    options.wait ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+  );
   if (
     !rpc.Api.isSimulationSuccess(simulation) ||
     'restorePreamble' in simulation ||
@@ -96,7 +142,10 @@ async function assembleExtension(
     simulation.latestLedger > entry.before.endsAtLedger ||
     simulation.transactionData.build().resourceFee !== BigInt(simulation.minResourceFee)
   )
-    throw new Error('Extension simulation failed or returned invalid resources');
+    throw new ExtensionBuildError(
+      'simulation',
+      'Extension simulation failed or returned invalid resources',
+    );
   const prepared = rpc.assembleTransaction(tx, simulation).build();
   const transactionXdr = prepared.toXDR();
   const transactionHash = bytesToHex(prepared.hash());
@@ -143,23 +192,33 @@ export async function buildUnsignedExtensions(
   network: NetworkName,
   entries: readonly PlannedExtension[],
   sourceAccount: string,
+  options: SimulationOptions = {},
 ): Promise<UnsignedExtension[]> {
   if (!StrKey.isValidEd25519PublicKey(sourceAccount)) throw new Error('Invalid extension payer');
   if (entries.some((entry) => entry.skip)) throw new Error('A no-op entry cannot be built');
   const networkPassphrase = NETWORKS[network].passphrase;
   if ((await server.getNetwork()).passphrase !== networkPassphrase)
     throw new Error('RPC serves another network');
-  const loaded = await server.getAccount(sourceAccount);
+  const loaded = await server.getAccount(sourceAccount).catch(() => {
+    throw new ExtensionBuildError('payer', 'The payer account could not be loaded');
+  });
   if (loaded.accountId() !== sourceAccount) throw new Error('RPC returned another payer');
   const account = new Account(sourceAccount, loaded.sequenceNumber());
+  const simulator: Pick<ExtensionRpc, 'simulateTransaction'> = {
+    simulateTransaction: (tx) =>
+      server.simulateTransaction(tx).catch(() => {
+        throw new ExtensionBuildError('simulation', 'The RPC did not answer the simulation');
+      }),
+  };
   const built: UnsignedExtension[] = [];
   for (const entry of entries) {
     const prepared = await assembleExtension(
-      server as ExtensionRpc,
+      simulator,
       entry,
       account,
       networkPassphrase,
       UNSIGNED_VALIDITY_SECONDS,
+      options,
     );
     const tx = TransactionBuilder.fromXDR(prepared.transactionXdr, networkPassphrase);
     if (!(tx instanceof Transaction) || !tx.timeBounds) throw new Error('Missing validity bound');

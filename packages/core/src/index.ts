@@ -139,6 +139,7 @@ export { approachingCritical, bumpFailed, bumpSucceeded } from './notification-t
 export type { Notification } from './notification-templates.js';
 export type { EngineRun, EngineHealthReport } from './engine.js';
 export {
+  ExtensionBuildError,
   extensionKey,
   planExtension,
   planUnsignedExtension,
@@ -146,6 +147,7 @@ export {
   executeExtensionEntries,
 } from './extend.js';
 export type {
+  ExtensionBuildStep,
   ExtensionPlan,
   ExtensionOptions,
   PlannedExtension,
