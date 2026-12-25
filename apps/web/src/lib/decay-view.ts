@@ -204,7 +204,7 @@ export function stripsHtml(
         const why = (r.why ?? 'it could not be established').replace(/\.$/, '');
         cell = `<p class="note">No expiry to draw: ${esc(why.charAt(0).toLowerCase() + why.slice(1))}.</p>`;
       }
-      return `<li class="strip${open}" data-open="${esc(id)}" tabindex="0" role="button" aria-label="${esc(`Chart ${nameOf(r)}`)}">
+      return `<li class="strip${open}" data-open="${esc(id)}" tabindex="0" role="button" aria-label="${esc(`Chart ${nameOf(r)}`)}"${open === '' ? '' : ' aria-current="true"'}>
         <div class="name"><span>${esc(nameOf(r))}</span>${stateChip(r)}</div>
         <div class="spark-cell">${cell}</div>
         <p class="mono num-cell">${num}</p>

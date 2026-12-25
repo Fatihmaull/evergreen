@@ -59,6 +59,17 @@ describe('Watchtower', () => {
     );
   });
 
+  test('the open contract is marked in both views, and only that one', () => {
+    const id = WATCHTOWER_CONTRACTS[WATCHTOWER_CONTRACTS.length - 1]!.id;
+    for (const html of [tableHtml(rows, id, NOW), protocolCardsHtml(rows, id, NOW)]) {
+      expect(html.match(/aria-current="true"/g)?.length).toBe(1);
+      expect(html).toMatch(
+        new RegExp(`data-open="${id}"[^>]*aria-current="true"|class="open" aria-current="true"`),
+      );
+    }
+    expect(protocolCardsHtml(rows, undefined, NOW)).not.toContain('aria-current');
+  });
+
   test('the panel offers Scan in Scanner on mainnet and Add to my watchlist, and claims no extend', () => {
     const html = panelHtml(rows[0]!, NOW);
     expect(html).toContain(`/dashboard/scanner/?network=mainnet&amp;id=${rows[0]!.contract.id}`);
