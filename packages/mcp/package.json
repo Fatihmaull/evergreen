@@ -39,7 +39,7 @@
     "prepack": "pnpm build && pnpm bundle"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.2",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@stellar/stellar-sdk": "17.5.0",
     "zod": "4.6.7"
   },
