@@ -152,6 +152,20 @@ a contract's storage, so coverage is printed with every scan.
 npx @evergreen-stellar/cli@0.2.2 scan <contract-id>
 ```
 
+## Use with AI agents
+
+Evergreen ships an agent kit, so an AI agent can run the same TTL check. Setup for each client is at [useevergreen.dev/agents/](https://useevergreen.dev/agents/).
+
+- **MCP server** ([`@evergreen-stellar/mcp`](packages/mcp/README.md)) with three read-only tools: `scan`, `cost`, and `watchtower` (the ten mainnet DeFi contracts on the [Watchtower](https://useevergreen.dev/dashboard/watchtower/)).
+
+  ```bash
+  claude mcp add evergreen -- npx -y @evergreen-stellar/mcp
+  ```
+
+- **Stellar CLI plugin.** After `npm i -g @evergreen-stellar/cli`, run `stellar evergreen scan <contract-id>`.
+- **Skill.** [`skills/evergreen/SKILL.md`](skills/evergreen/SKILL.md) tells an agent how to read a scan and when to suggest an extend.
+- **Unsigned extend.** `evergreen extend <contract-id> --ledgers <n> --source-account <G...> --build-only` prints an unsigned transaction. A person signs it in their own wallet. No part of the kit takes a secret key.
+
 ## Use it in CI
 
 `evergreen-check` fails a job when any watched ledger entry is at or below your
