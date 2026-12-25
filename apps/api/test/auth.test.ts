@@ -390,6 +390,40 @@ describe('wallet linking by signed challenge', () => {
     expect(await verify(s, mangle(challengeXdr))).toBeNull();
   });
 
+  it('🔴 links a wallet on mainnet too, without switching networks', async () => {
+    const s = store();
+    const issued = await issueWalletChallenge({
+      serverKeypair: server,
+      account: wallet.publicKey(),
+      domains,
+      timeoutSeconds: 300,
+      sessionTokenHash: 'session-a',
+      now: NOW,
+      store: s,
+      network: 'mainnet',
+    });
+    expect(issued.networkPassphrase).toBe(Networks.PUBLIC);
+    const tx = TransactionBuilder.fromXDR(issued.challengeXdr, Networks.PUBLIC);
+    tx.sign(wallet);
+    expect(await verify(s, tx.toXDR())).toBe(wallet.publicKey());
+  });
+
+  it('🔴 refuses a mainnet challenge signed for testnet', async () => {
+    const s = store();
+    const issued = await issueWalletChallenge({
+      serverKeypair: server,
+      account: wallet.publicKey(),
+      domains,
+      timeoutSeconds: 300,
+      sessionTokenHash: 'session-a',
+      now: NOW,
+      store: s,
+      network: 'mainnet',
+    });
+    // The wallet's signature covers the testnet hash, which is not the one issued.
+    expect(await verify(s, sign(issued.challengeXdr, wallet))).toBeNull();
+  });
+
   it('🔴 refuses a challenge another server issued', async () => {
     const s = store();
     const foreign = WebAuth.buildChallengeTx(

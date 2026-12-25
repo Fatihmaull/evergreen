@@ -139,6 +139,8 @@ async function call<T>(
 export interface Wallet {
   connect(): Promise<{ account: string } | WalletFailure>;
   assertTestnet(): Promise<true | WalletFailure>;
+  /** The passphrase the wallet reports right now, whichever network it is. */
+  reportedNetwork(): Promise<{ passphrase: string } | WalletFailure>;
   signTransaction(
     xdr: string,
     opts: { networkPassphrase: string; address: string },
@@ -187,6 +189,14 @@ export function createWallet(
       const present = await installed();
       if (present !== true) return present;
       return onTestnet();
+    },
+
+    async reportedNetwork() {
+      const present = await installed();
+      if (present !== true) return present;
+      const r = await call(() => port.getNetworkDetails(), timeoutMs);
+      if ('failed' in r) return r.failed;
+      return { passphrase: r.ok.networkPassphrase };
     },
 
     /**

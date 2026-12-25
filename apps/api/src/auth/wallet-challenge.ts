@@ -4,8 +4,12 @@ import { Networks, WebAuth, type Keypair } from '@stellar/stellar-sdk';
  * Wallet linking by signed challenge, the SEP-10 pattern (ADR-008,
  * docs/API.md §4), on the pinned SDK's `WebAuth` helpers.
  *
- * **Testnet only** until DoD-2 is met (`PH2-E5-02`): the passphrase is fixed
- * here rather than passed in, so no caller can make a mainnet challenge.
+ * **Either network.** A link proves who holds a key, and a G… key is the same
+ * on testnet and mainnet, so the page asks for a challenge on whichever network
+ * the wallet is on (fatih, 25 Dec 2026: linking must not make the user switch
+ * networks). Only the two passphrases below are accepted. The challenge ID is
+ * the hash, which covers the passphrase, so a challenge issued for one network
+ * cannot be redeemed as the other.
  *
  * **Single use, and bound to the session that asked for it.** A signed
  * challenge is valid for its timeout, so without this, anyone who obtained one
@@ -14,6 +18,15 @@ import { Networks, WebAuth, type Keypair } from '@stellar/stellar-sdk';
  * the signed copy carries the same ID as the issued one.
  */
 export const CHALLENGE_NETWORK_PASSPHRASE = Networks.TESTNET;
+
+/** Every passphrase a link challenge may be issued and verified under. */
+export const CHALLENGE_NETWORK_PASSPHRASES: readonly string[] = [Networks.TESTNET, Networks.PUBLIC];
+
+export type ChallengeNetwork = 'testnet' | 'mainnet';
+
+export function challengePassphrase(network: ChallengeNetwork): string {
+  return network === 'mainnet' ? Networks.PUBLIC : Networks.TESTNET;
+}
 
 export interface ChallengeDomains {
   /** The home domain the challenge names (the dashboard's host). */
@@ -41,29 +54,32 @@ export async function issueWalletChallenge(args: {
   readonly sessionTokenHash: string;
   readonly now: number;
   readonly store: ChallengeStore;
+  /** Defaults to testnet, the answer before either network was accepted. */
+  readonly network?: ChallengeNetwork;
 }): Promise<{
   readonly challengeXdr: string;
   readonly networkPassphrase: string;
   readonly expiresAt: number;
 }> {
+  const passphrase = challengePassphrase(args.network ?? 'testnet');
   const challengeXdr = WebAuth.buildChallengeTx(
     args.serverKeypair,
     args.account,
     args.domains.homeDomain,
     args.timeoutSeconds,
-    CHALLENGE_NETWORK_PASSPHRASE,
+    passphrase,
     args.domains.webAuthDomain,
   );
   const { tx } = WebAuth.readChallengeTx(
     challengeXdr,
     args.serverKeypair.publicKey(),
-    CHALLENGE_NETWORK_PASSPHRASE,
+    passphrase,
     args.domains.homeDomain,
     args.domains.webAuthDomain,
   );
   const expiresAt = args.now + args.timeoutSeconds;
   await args.store.remember(hex(new Uint8Array(tx.hash())), args.sessionTokenHash, expiresAt);
-  return { challengeXdr, networkPassphrase: CHALLENGE_NETWORK_PASSPHRASE, expiresAt };
+  return { challengeXdr, networkPassphrase: passphrase, expiresAt };
 }
 
 /**
@@ -78,28 +94,46 @@ export async function verifyWalletChallenge(args: {
   readonly sessionTokenHash: string;
   readonly store: ChallengeStore;
 }): Promise<string | null> {
-  let account: string;
-  let id: string;
+  let found: { account: string; id: string } | null = null;
+  // Our server signature covers the hash, and the hash covers the passphrase,
+  // so a challenge reads under exactly one of them; the rest refuse.
+  for (const passphrase of CHALLENGE_NETWORK_PASSPHRASES) {
+    found = verifyUnder(args, passphrase);
+    if (found !== null) break;
+  }
+  if (found === null) return null;
+  // Consumed last, so a forged or mis-signed attempt cannot burn the real one.
+  return (await args.store.consume(found.id, args.sessionTokenHash)) ? found.account : null;
+}
+
+function verifyUnder(
+  args: {
+    readonly signedXdr: string;
+    readonly serverPublicKey: string;
+    readonly domains: ChallengeDomains;
+  },
+  passphrase: string,
+): { account: string; id: string } | null {
   try {
     const read = WebAuth.readChallengeTx(
       args.signedXdr,
       args.serverPublicKey,
-      CHALLENGE_NETWORK_PASSPHRASE,
+      passphrase,
       args.domains.homeDomain,
       args.domains.webAuthDomain,
     );
-    account = read.clientAccountID;
-    id = hex(new Uint8Array(read.tx.hash()));
+    const account = read.clientAccountID;
     // Throws InvalidChallengeError unless the client account signed (tested:
     // unsigned and stranger-signed both refuse), so its result needs no check.
     WebAuth.verifyChallengeTxSigners(
       args.signedXdr,
       args.serverPublicKey,
-      CHALLENGE_NETWORK_PASSPHRASE,
+      passphrase,
       [account],
       args.domains.homeDomain,
       args.domains.webAuthDomain,
     );
+    return { account, id: hex(new Uint8Array(read.tx.hash())) };
   } catch (error) {
     // The SDK wraps every refusal it understands in InvalidChallengeError,
     // garbage XDR included (checked against 17.0.1). Anything else is a fault
@@ -109,6 +143,4 @@ export async function verifyWalletChallenge(args: {
     if (error instanceof WebAuth.InvalidChallengeError) return null;
     throw error;
   }
-  // Consumed last, so a forged or mis-signed attempt cannot burn the real one.
-  return (await args.store.consume(id, args.sessionTokenHash)) ? account : null;
 }
