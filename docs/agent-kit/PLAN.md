@@ -65,7 +65,7 @@ Same list as the approved scope doc, as of 2026-12-25:
 - [x] No path in the kit reads or asks for a secret key; MCP tools refuse `secret`, `rpcUrl` and `network` arguments (tested).
 - [x] `stellar evergreen scan <id>` gives the same result as `evergreen scan <id>`.
 - [ ] Skill tested on 3 scenarios, results in the repo. *Run by the agent that built the kit; a run in a separate agent session is still open.*
-- [ ] Packages on npm, Stellar plugin-list PR open, "Use with AI agents" docs live. *Packages and [docs](https://useevergreen.dev/agents/) are live; the plugin-list PR is not open yet.*
+- [ ] Packages on npm, Stellar plugin-list PR open, "Use with AI agents" docs live. *Packages and [docs](https://useevergreen.dev/agents/) are live. The listing takes no PR: [Stellar's docs](https://developers.stellar.org/docs/tools/cli/plugins) ask for the topic `stellar-cli-plugin` on the plugin's GitHub repository, and this one does not have it yet.*
 - [x] CI green, no skipped tests.
 
 ## Who does what

@@ -42,7 +42,7 @@
 
 CLI 0.2.2 and MCP 0.1.0 are on npm, and `/agents/` is live. `PH2-E6-02` is done: one `--build-only` transaction per network is signed and on chain ([record](evidence/2026-12-25-build-only-signed/README.md)). The clearer `--build-only` errors from #806 are on `main` and ship with the next CLI release; 0.2.2 does not have them.
 
-Open: the first release through an `mcp-v*` tag (`PH2-E6-01`), the PR to Stellar's plugin list (`PH2-E6-03`), and a Skill run in a separate agent session (`PH2-E6-04`).
+Open: the first release through an `mcp-v*` tag (`PH2-E6-01`), the GitHub topic that lists the Stellar CLI plugin (`PH2-E6-03`), and a Skill run in a separate agent session (`PH2-E6-04`).
 
 ## Current — QA auth and scheduler fixes, 2026-12-04
 
