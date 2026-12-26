@@ -1949,6 +1949,11 @@ body.app {
 .statusbar .right {
   margin-left: auto;
 }
+/* A network whose ledger read failed: grey dot, so a stale or wrong network is
+   not shown with the same green as a live one. */
+.statusbar .status-item.off .dot {
+  background: var(--ink-3);
+}
 .status-item.dim,
 .dim {
   color: var(--ink-3);
@@ -3648,7 +3653,8 @@ body.app .panel-links button {
 }
 /* One line on a phone: the cadence note stays on desktop only (DES, #670). */
 @media (max-width: 760px) {
-  .statusbar .status-item.dim {
+  .statusbar .status-item.dim,
+  .statusbar .status-item.net .dim {
     display: none;
   }
 }
