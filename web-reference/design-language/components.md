@@ -335,7 +335,8 @@ Slack, or webhook is named on the screen. Email is the only user channel in
 the alerts design; a Telegram module in the engine is not a preference.
 No fee amount, no custody wording, no mainnet promise, no "always on".
 "Stellar testnet" is in the eyebrow, "testnet only" is in the sidebar, and
-the status bar says "Soroban testnet". The status bar's dot is the shell's
+the status bar names both networks with their live ledgers ("Mainnet ledger …",
+"Testnet ledger …", since 2026-12-26). The status bar's dots are the shell's
 network readout. This page does not add a second dot, and that dot is not
 an alert verdict.
 

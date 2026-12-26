@@ -26,6 +26,7 @@
 import { resolveNetwork } from '../../../../packages/core/src/index';
 import type { NetworkChoice } from '../../../../packages/core/src/index';
 import type { NetworkName } from '../../../../packages/shared-types/src/index';
+import { MAINNET_WEB_RPC_URL } from './mainnet-rpc';
 
 declare const __EVERGREEN_NETWORK__: string | undefined;
 declare const __EVERGREEN_WEB_RPC_URL__: string | undefined;
@@ -60,14 +61,9 @@ const rpcUrl =
 
 export const NETWORK: NetworkChoice = resolveNetwork({ env: network, rpcUrl });
 
-/**
- * The public keyless mainnet RPC the browser reads and simulates through on
- * /dashboard/allowance/ (fase B3d). Lightsail Quasar, the first of the
- * scheduler's `MAINNET_RPC_URLS`, and fine for reads, simulation and one
- * submit a person signs. `verifiedServer` checks it reports the mainnet
- * passphrase before any call. The scheduler's money path uses its own keyed RPC.
- */
-export const MAINNET_WEB_RPC_URL = 'https://rpc.lightsail.network/';
+// The mainnet RPC lives in its own module so the shell's status bar can read
+// it without pulling core into the bundle every page loads.
+export { MAINNET_WEB_RPC_URL };
 
 /**
  * The network a page asked for, as a full choice: the build's own when the

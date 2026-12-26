@@ -4,11 +4,12 @@
  * the sign-in item "Account" when a session exists. No SDK, no core, nothing
  * signed.
  *
- * TWO READS, not one, and the first is the network. A URL that says testnet
- * proves nothing about what it serves, and this script runs on every page of a
- * site whose footer says "Testnet only." A ledger number from another network rendered under that
- * sentence is the product's own failure mode — a confident figure with nothing
- * behind it. Rakha found the gap on #345.
+ * The bar names mainnet and testnet, each with its own ledger (fatih,
+ * 2026-12-26: it said "Soroban testnet" on a product that extends on both).
+ * TWO READS per network, and the first is the network. A URL that says testnet
+ * proves nothing about what it serves. A ledger number from another network
+ * rendered under a network's name is the product's own failure mode — a
+ * confident figure with nothing behind it. Rakha found the gap on #345.
  *
  * The URL and the expected passphrase arrive as `define`d literals rather than
  * through `lib/network.ts`, which would pull `resolveNetwork` and core's
@@ -17,16 +18,30 @@
  * `packages/core/src/networks.ts` and refuses if that file moves, so there is
  * still no passphrase typed anywhere in `apps/`.
  */
+import { MAINNET_WEB_RPC_URL } from './lib/mainnet-rpc';
 import { sessionProbe } from './lib/session-probe';
 
 declare const __EVERGREEN_RPC_URL__: string;
 declare const __EVERGREEN_PASSPHRASE__: string;
+declare const __EVERGREEN_MAINNET_PASSPHRASE__: string;
 
-const RPC_URL = typeof __EVERGREEN_RPC_URL__ === 'undefined' ? '' : __EVERGREEN_RPC_URL__;
-const PASSPHRASE = typeof __EVERGREEN_PASSPHRASE__ === 'undefined' ? '' : __EVERGREEN_PASSPHRASE__;
+/** The two networks the status bar reads: each with its own RPC and passphrase. */
+const READS: Record<string, { rpc: string; passphrase: string }> = {
+  testnet: {
+    rpc: typeof __EVERGREEN_RPC_URL__ === 'undefined' ? '' : __EVERGREEN_RPC_URL__,
+    passphrase: typeof __EVERGREEN_PASSPHRASE__ === 'undefined' ? '' : __EVERGREEN_PASSPHRASE__,
+  },
+  mainnet: {
+    rpc: MAINNET_WEB_RPC_URL,
+    passphrase:
+      typeof __EVERGREEN_MAINNET_PASSPHRASE__ === 'undefined'
+        ? ''
+        : __EVERGREEN_MAINNET_PASSPHRASE__,
+  },
+};
 
-async function call(method: string): Promise<unknown> {
-  const response = await fetch(RPC_URL, {
+async function call(rpcUrl: string, method: string): Promise<unknown> {
+  const response = await fetch(rpcUrl, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', id: method, method }),
@@ -34,24 +49,34 @@ async function call(method: string): Promise<unknown> {
   return ((await response.json()) as { result?: unknown }).result;
 }
 
-async function fillLiveLedger(): Promise<void> {
-  const slot = document.querySelector('[data-live-ledger]');
-  if (!slot) return;
+async function fillOne(slot: Element): Promise<void> {
+  const name = slot.getAttribute('data-live-ledger') ?? '';
+  const read = READS[name];
+  const item = slot.closest('.status-item');
+  const fail = (text: string): void => {
+    slot.textContent = text;
+    item?.classList.add('off');
+  };
+  if (!read || !read.rpc || !read.passphrase) return fail('unavailable');
   try {
-    const network = (await call('getNetwork')) as { passphrase?: string } | undefined;
-    if (network?.passphrase !== PASSPHRASE) {
+    const network = (await call(read.rpc, 'getNetwork')) as { passphrase?: string } | undefined;
+    if (network?.passphrase !== read.passphrase) {
       // Say which failure this is. "unavailable" would read as a flaky RPC and
       // send someone looking in the wrong place for an afternoon.
-      slot.textContent = 'wrong network';
-      return;
+      return fail('wrong network');
     }
-    const health = (await call('getHealth')) as { latestLedger?: number } | undefined;
+    const health = (await call(read.rpc, 'getHealth')) as { latestLedger?: number } | undefined;
     const latest = health?.latestLedger;
     if (typeof latest !== 'number') throw new Error('no latestLedger in response');
     slot.textContent = latest.toLocaleString('en-US');
   } catch {
-    slot.textContent = 'unavailable';
+    fail('unavailable');
   }
+}
+
+/** Each network's ledger, read on its own so one slow RPC does not hold the other. */
+async function fillLiveLedger(): Promise<void> {
+  await Promise.all([...document.querySelectorAll('[data-live-ledger]')].map(fillOne));
 }
 
 /** "Try again" on a sentence about the API not answering: read the page again. */
