@@ -128,7 +128,7 @@ function footer() {
         </div></div>
         <div class="cols">${cols}</div>
       </div>
-      <div class="bot"><span>Built for Stellar, funded by an SCF Instawards grant.</span><span class="st"><i></i>Testnet only.</span></div>
+      <div class="bot"><span>Built for Stellar, funded by an SCF Instawards grant.</span><span class="st"><i></i>Testnet and mainnet.</span></div>
     </div></footer>`;
 }
 
@@ -314,7 +314,7 @@ export function authShell({ title, description, body, script, scriptModule = fal
         <main class="box" id="main">
 ${body}
         </main>
-        <p class="legal">Built for Stellar, funded by an SCF Instawards grant. Testnet only.</p>
+        <p class="legal">Built for Stellar, funded by an SCF Instawards grant. Testnet and mainnet.</p>
       </div>
       <aside class="art" aria-hidden="true" data-tone="dark">
         <div>
