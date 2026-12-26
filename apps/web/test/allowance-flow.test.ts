@@ -29,7 +29,7 @@ import {
   readAllowance,
   type AllowanceChain,
 } from '../src/lib/allowance';
-import { createApprover } from '../src/lib/allowance-approve';
+import { approveMayHaveSent, createApprover } from '../src/lib/allowance-approve';
 import {
   ALLOWANCE_RETRY_MARGIN_STROOPS,
   MAX_ALLOWANCE_EXTENSION_LEDGERS,
@@ -341,6 +341,59 @@ describe('approve guards', () => {
     expect(disclosure).toContain(exactXlm(25_000n).stroops);
     expect(disclosure).toContain(`ledger ${terms.liveUntilLedger.toLocaleString('en-US')}`);
     expect(disclosure).not.toContain(exactXlm(25_004n).stroops);
+  });
+
+  test('an approve that expired unincluded does not lock: the next one is signed and sent', async () => {
+    // bb2ca496… on 26 Dec 2026: accepted as PENDING, never included, dropped at maxTime.
+    const { Account, Operation, TransactionBuilder } = await import('@stellar/stellar-sdk');
+    const SOURCE = 'GAK4TOWXK6OP5YSUSANEEPCOQKT76RMEDWOKBUGB47ZNS3PIGBYYAAWW';
+    const bounded = new TransactionBuilder(new Account(SOURCE, '1'), {
+      fee: '1000',
+      networkPassphrase: NETWORK.passphrase,
+    })
+      .addOperation(Operation.bumpSequence({ bumpTo: '2' }))
+      .setTimebounds(0, 1_800_000_000)
+      .build()
+      .toXDR();
+    const w = wallet();
+    w.signTransaction = async (xdr, opts) => {
+      w.asked.push({ xdr, opts });
+      return { signedXdr: bounded };
+    };
+    const m = money();
+    let included = false;
+    m.status = async () =>
+      included
+        ? { status: 'SUCCESS', ledger: 9 }
+        : { status: 'NOT_FOUND', latestLedgerCloseTime: 1_800_000_001 };
+    const sent: string[] = [];
+    const approver = createApprover({
+      wallet: w,
+      spender: SPENDER,
+      allowanceChain: chain('100'),
+      moneyChain: m,
+      sleep: async () => {},
+      onSent: (h) => sent.push(h),
+    });
+    const ask = {
+      amountStroops: 10n,
+      liveUntilLedger: terms.liveUntilLedger,
+      observedAtLedger: OBSERVED,
+      shownCurrentStroops: '100',
+    };
+    expect(await approver.approve(ME, ask)).toEqual({ kind: 'expired', hash: 'H1' });
+    expect(approveMayHaveSent({ kind: 'expired', hash: 'H1' })).toBe(false);
+    expect(approver.locked).toBe(false);
+    expect(approver.available).toBe(true);
+    included = true;
+    expect(await approver.approve(ME, ask)).toEqual({ hash: 'H1', ledger: 9 });
+    expect(approver.locked).toBe(true);
+    expect(m.sent).toHaveLength(2);
+    expect(sent).toEqual(['H1', 'H1']);
+  });
+
+  test('pending still locks: its outcome is not known', () => {
+    expect(approveMayHaveSent({ kind: 'pending', hash: 'H1' })).toBe(true);
   });
 
   test('an expiry past the ceiling never reaches the chain', async () => {

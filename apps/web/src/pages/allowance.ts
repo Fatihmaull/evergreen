@@ -130,8 +130,21 @@ const ALLOWANCE_RETRY_MARGIN_STROOPS = retryMarginFor(NET_NAME);
 let networkOpen = !MAINNET;
 
 const wallet = createWallet(freighterPort(), { network: NET });
-const revoker = createRevoker({ wallet, net: NET });
-const approver = createApprover({ wallet, net: NET });
+/** Shown once the network has accepted a transaction and the page is waiting for its ledger. */
+const sentHtml = (what: string, hash: string) =>
+  `<p class="muted">The network accepted the ${what} (transaction <span class="mono">${esc(
+    short(hash),
+  )}</span>). Waiting for it to be included; if it is not, this page says so within about five minutes and lets you sign again.</p>`;
+const revoker = createRevoker({
+  wallet,
+  net: NET,
+  onSent: (hash) => ($('revoke-result').innerHTML = sentHtml('revoke', hash)),
+});
+const approver = createApprover({
+  wallet,
+  net: NET,
+  onSent: (hash) => ($('approve-result').innerHTML = sentHtml('approve', hash)),
+});
 let account: string | undefined;
 
 /*

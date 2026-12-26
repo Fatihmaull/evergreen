@@ -52,6 +52,7 @@ const NOTHING_SENT: ReadonlySet<string> = new Set<string>([
   'wrong-network',
   'account-mismatch',
   'unavailable',
+  'expired',
 ]);
 
 export function approveMayHaveSent(outcome: ApproveOutcome): boolean {
@@ -66,6 +67,8 @@ export interface ApproverDeps {
   allowanceChain?: AllowanceChain;
   moneyChain?: ChainPort;
   sleep?: (ms: number) => Promise<void>;
+  /** Called with the hash once the network has accepted the approve. */
+  onSent?: (hash: string) => void;
 }
 
 export interface Approver {
@@ -76,7 +79,7 @@ export interface Approver {
 }
 
 export function createApprover(deps: ApproverDeps): Approver {
-  const { wallet, allowanceChain, moneyChain, sleep, net } = deps;
+  const { wallet, allowanceChain, moneyChain, sleep, net, onSent } = deps;
   const spender = spenderFrom(deps);
   let busy = false;
   let locked = false;
@@ -129,6 +132,7 @@ export function createApprover(deps: ApproverDeps): Approver {
           ...(net ? { net } : {}),
           ...(moneyChain ? { chain: moneyChain } : {}),
           ...(sleep ? { sleep } : {}),
+          ...(onSent ? { onSent } : {}),
         });
         if (approveMayHaveSent(outcome)) locked = true;
         return outcome;

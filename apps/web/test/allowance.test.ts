@@ -289,6 +289,7 @@ describe('every outcome renders distinctly', () => {
     { kind: 'submit-failed', detail: 'd' },
     { kind: 'failed-on-chain', hash: 'H1', detail: 'd' },
     { kind: 'pending', hash: 'H1' },
+    { kind: 'expired', hash: 'H1' },
     { kind: 'rejected' },
     { kind: 'spender-unset' },
     { kind: 'already-sent' },
@@ -326,6 +327,12 @@ describe('every outcome renders distinctly', () => {
 
   test('the unset-spender sentence is the one the read panel shows', () => {
     expect(text(revokeOutcomeHtml({ kind: 'spender-unset' }))).toContain(SPENDER_UNSET_TEXT);
+  });
+
+  test('expired keeps the hash and says signing again is safe', () => {
+    const expired = text(revokeOutcomeHtml({ kind: 'expired', hash: 'H1' }));
+    expect(expired).toContain('H1');
+    expect(expired).toContain('nothing was revoked and you can sign again');
   });
 });
 
