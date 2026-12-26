@@ -108,7 +108,7 @@ export function render() {
       has <strong>Turn off</strong>, which changes the stored setting and leaves any allowance on the
       chain. <strong>No control on this site turns autopilot on except the last step of the allowance
       page, and no step grants an allowance except the approve your own wallet signs there.</strong>
-      Testnet only.
+      Testnet and mainnet; the mainnet caps are in the <a href="/docs/custody/">custody statement</a>.
     </p>
     <p>
       <a href="/dashboard/allowance/">The allowance page</a> sizes a cap from your watchlist and shows what you

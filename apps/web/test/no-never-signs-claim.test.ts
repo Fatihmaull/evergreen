@@ -42,7 +42,7 @@ describe('the retired "never signs" claim', () => {
     });
     expect(hits.map((p) => p.slice(OUT.length))).toEqual([]);
   });
-  test('the footer still says Testnet only', () => {
-    expect(readFileSync(join(OUT, 'index.html'), 'utf8')).toContain('Testnet only.');
+  test('the footer names both networks', () => {
+    expect(readFileSync(join(OUT, 'index.html'), 'utf8')).toContain('Testnet and mainnet.');
   });
 });
