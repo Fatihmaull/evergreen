@@ -19,6 +19,14 @@
  * `pending` means the network accepted the transaction and our polling ended
  * before a final status: the outcome is UNDETERMINED, not failed.
  *
+ * `expired` is the one NOT_FOUND that is final. The RPC answered NOT_FOUND
+ * about a ledger that closed after the transaction's `maxTime`, so no ledger
+ * can include it any more: nothing was applied and signing again is safe. The
+ * comparison uses the RPC's own ledger close time, never the browser's clock.
+ * While the signed transaction has a time bound, read-back keeps going until
+ * that answer (or `maxWaitMs`), so an accepted-then-dropped transaction ends
+ * as `expired` instead of locking the page as `pending` (26 Dec 2026).
+ *
  * Whether `prepareTransaction` auto-restores archived entries under protocol
  * 23 (CAP-0066 `archivedEntries`) is undetermined here; a restore the
  * simulation asks for is reported as `restore-required`, not attempted.
@@ -35,7 +43,8 @@ export type MoneyFailure =
   | { kind: 'possibly-signed' } // the prompt outlived our deadline; do not retry blind
   | { kind: 'submit-failed'; detail: string }
   | { kind: 'failed-on-chain'; hash: string; detail: string }
-  | { kind: 'pending'; hash: string }; // accepted, outcome undetermined
+  | { kind: 'pending'; hash: string } // accepted, outcome undetermined
+  | { kind: 'expired'; hash: string }; // never included before its time bound: nothing applied
 
 export type MoneyResult = { hash: string; ledger: number } | WalletFailure | MoneyFailure;
 
@@ -46,6 +55,7 @@ const MONEY_FAILURE_KINDS: ReadonlySet<string> = new Set<MoneyFailure['kind']>([
   'submit-failed',
   'failed-on-chain',
   'pending',
+  'expired',
 ]);
 
 export function isMoneyFailure(value: unknown): value is MoneyFailure {
@@ -61,13 +71,16 @@ export interface ChainPort {
   /** Simulate and assemble. Returns the prepared XDR or a failure. */
   prepare(xdr: string): Promise<{ xdr: string } | MoneyFailure>;
   send(signedXdr: string): Promise<{ hash: string } | MoneyFailure>;
-  /** One status read; `NOT_FOUND` means not yet in a closed ledger. */
+  /**
+   * One status read; `NOT_FOUND` means not in any ledger up to the RPC's latest.
+   * `latestLedgerCloseTime` (unix seconds) is that latest ledger's close time.
+   */
   status(
     hash: string,
   ): Promise<
     | { status: 'SUCCESS'; ledger: number }
     | { status: 'FAILED'; detail: string }
-    | { status: 'NOT_FOUND' }
+    | { status: 'NOT_FOUND'; latestLedgerCloseTime?: number }
   >;
 }
 
@@ -75,9 +88,25 @@ export interface MoneyOptions {
   /** The network to sign for and submit to: the build's by default (mainnet on the B3d allowance screen). */
   net?: NetworkChoice;
   pollIntervalMs?: number;
-  /** How long to read back before answering `pending`. A default, not a measurement. */
+  /** How long to read back before answering `pending` when the transaction has no time bound. */
   pollTimeoutMs?: number;
+  /** With a time bound: the longest read-back before answering `pending` anyway. */
+  maxWaitMs?: number;
   sleep?: (ms: number) => Promise<void>;
+  /** Called once with the hash as soon as the network has accepted the transaction. */
+  onSent?: (hash: string) => void;
+}
+
+/** The signed transaction's `maxTime` in unix seconds, or undefined when it has none. */
+export function maxTimeOf(signedXdr: string, passphrase: string): number | undefined {
+  try {
+    const env = TransactionBuilder.fromXDR(signedXdr, passphrase);
+    const tx = 'innerTransaction' in env ? env.innerTransaction : env;
+    const max = Number(tx.timeBounds?.maxTime ?? 0);
+    return Number.isFinite(max) && max > 0 ? max : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -91,7 +120,9 @@ export async function signAndSubmit(
     chain = rpcChain(net),
     pollIntervalMs = 2_000,
     pollTimeoutMs = 60_000,
+    maxWaitMs = 420_000,
     sleep = wait,
+    onSent,
   }: MoneyOptions & { chain?: ChainPort } = {},
 ): Promise<MoneyResult> {
   const prepared = await chain.prepare(xdr);
@@ -105,15 +136,31 @@ export async function signAndSubmit(
 
   const sent = await chain.send(signed.signedXdr);
   if ('kind' in sent) return sent;
+  onSent?.(sent.hash);
 
+  const maxTime = maxTimeOf(signed.signedXdr, net.passphrase);
+  const giveUpMs = maxTime === undefined ? pollTimeoutMs : Math.max(pollTimeoutMs, maxWaitMs);
   for (let waited = 0; ; waited += pollIntervalMs) {
     // The transaction is already submitted: a read-back error must not lose
     // the hash (a retry would charge twice), so it counts as not found yet.
-    const s = await chain.status(sent.hash).catch(() => ({ status: 'NOT_FOUND' as const }));
+    const s = await chain
+      .status(sent.hash)
+      .catch((): { status: 'NOT_FOUND'; latestLedgerCloseTime?: number } => ({
+        status: 'NOT_FOUND',
+      }));
     if (s.status === 'SUCCESS') return { hash: sent.hash, ledger: s.ledger };
     if (s.status === 'FAILED')
       return { kind: 'failed-on-chain', hash: sent.hash, detail: s.detail };
-    if (waited >= pollTimeoutMs) return { kind: 'pending', hash: sent.hash };
+    // NOT_FOUND about a ledger that closed after maxTime is final: no later
+    // ledger can include the transaction. A failed read has no close time,
+    // so it never counts as expired.
+    if (
+      maxTime !== undefined &&
+      s.latestLedgerCloseTime !== undefined &&
+      s.latestLedgerCloseTime > maxTime
+    )
+      return { kind: 'expired', hash: sent.hash };
+    if (waited >= giveUpMs) return { kind: 'pending', hash: sent.hash };
     await sleep(pollIntervalMs);
   }
 }
@@ -166,7 +213,10 @@ export function rpcChain(net: NetworkChoice = NETWORK): ChainPort {
       if (r.status === rpc.Api.GetTransactionStatus.FAILED) {
         return { status: 'FAILED', detail: readableResult(r.resultXdr) };
       }
-      return { status: 'NOT_FOUND' };
+      const closed = Number(r.latestLedgerCloseTime);
+      return Number.isFinite(closed) && closed > 0
+        ? { status: 'NOT_FOUND', latestLedgerCloseTime: closed }
+        : { status: 'NOT_FOUND' };
     },
   };
 }
