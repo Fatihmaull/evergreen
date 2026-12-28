@@ -10,6 +10,7 @@ import { SECONDS_PER_LEDGER } from '../../../../packages/core/src/index';
 import type { NetworkName } from '../../../../packages/shared-types/src/index';
 import { readAllowance, type ReadResult } from '../lib/allowance';
 import { apiRequest } from '../lib/api';
+import { NETWORK, networkChoice } from '../lib/network';
 import { sessionProbe, watchlistAllowed } from '../lib/session-probe';
 import { isValidContractId, type ScanResult } from '../lib/evergreen';
 import { readSession } from '../lib/login';
@@ -121,13 +122,20 @@ async function scanRows(paint = true): Promise<void> {
   showChainNote($('ov-next'), chainTimeoutNoteHtml(timedOut), () => void scanRows());
 }
 
-function fromRead(wallet: string, read: ReadResult): AllowanceFact {
+function fromRead(wallet: string, network: NetworkName, read: ReadResult): AllowanceFact {
   if (read.kind !== 'read') return { kind: 'unread' };
   const { amountStroops, liveUntilLedger, observedAtLedger } = read.raw;
   const amount = BigInt(amountStroops);
   if (amount > 0n && liveUntilLedger !== null && liveUntilLedger > observedAtLedger)
-    return { kind: 'live', wallet, amountStroops: amount, liveUntilLedger, observedAtLedger };
-  return { kind: 'none', wallet };
+    return {
+      kind: 'live',
+      wallet,
+      network,
+      amountStroops: amount,
+      liveUntilLedger,
+      observedAtLedger,
+    };
+  return { kind: 'none', wallet, network };
 }
 
 async function load(): Promise<void> {
@@ -180,21 +188,25 @@ async function load(): Promise<void> {
   // Rows the engine has not observed yet: this browser reads their expiry.
   const scanned = scanRows(false);
 
-  // The allowance: the payer autopilot names, else the first linked wallet.
-  const payer = items
-    .map((i) => (i.autopilot?.enabled === true ? i.autopilot.payerWallet : undefined))
-    .find((p): p is string => typeof p === 'string');
+  // The allowance: the payer autopilot names, on that row's own network (a
+  // mainnet payer approves the mainnet engine, which a testnet read never
+  // sees), mainnet first; else the first linked wallet on this build's network.
+  const autoOn = items.filter(
+    (i) => i.autopilot?.enabled === true && typeof i.autopilot.payerWallet === 'string',
+  );
+  const on = autoOn.find((i) => i.network === 'mainnet') ?? autoOn[0];
+  const network: NetworkName = on?.network ?? NETWORK.name;
   const wallet =
-    payer ??
+    (on?.autopilot?.enabled === true ? on.autopilot.payerWallet : undefined) ??
     (await readSession()
       .then((s) => (s.kind === 'signed-in' ? s.me.wallets[0]?.account : undefined))
       .catch(() => undefined));
   const read =
     wallet === undefined
       ? Promise.resolve((allowance = { kind: 'no-wallet' }))
-      : readAllowance(wallet)
+      : readAllowance(wallet, { net: networkChoice(network) })
           .catch((e: unknown) => ({ kind: 'read-failed', detail: String(e) }) as const)
-          .then((r) => (allowance = fromRead(wallet, r)));
+          .then((r) => (allowance = fromRead(wallet, network, r)));
   const ran = readRecentJobs().then((j) => {
     jobs = j;
     renderSummary();

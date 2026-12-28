@@ -50,7 +50,8 @@ export function render() {
       not fire. Those are different situations that look identical from an inbox, which is why a
       missed run is meant to be alerted on separately rather than inferred from quiet. Today, if
       the scheduler stops running for about 45 minutes, the team is alerted; a single missed run
-      is not, and user alerts are not switched on yet, so quiet in your inbox still proves nothing.
+      is not. Users are emailed when autopilot is refused and on every Extend now, but the email
+      for an entry nearing expiry is not sent yet, so quiet in your inbox still proves nothing.
       <a class="site-more" href="/docs/engine/">What the engine is</a>
     </p>
   `;
