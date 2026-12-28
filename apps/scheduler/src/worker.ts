@@ -23,6 +23,7 @@ import type {
   MainnetHostedEnv,
 } from './hosted-run.js';
 import type { ObserveSummary } from './observe.js';
+import { shouldRunAuthPrune, type PruneCounts } from './prune.js';
 import type { SweepEnv, SweepTickCounts } from './sweep.js';
 import { TickError } from './tick.js';
 
@@ -83,6 +84,12 @@ export interface Runtime {
    * earlier stages did. Counts only are logged. A failure never fails the tick.
    */
   readonly observe?: () => Promise<ObserveSummary>;
+  /**
+   * #421: delete expired wallet challenges and old auth rate-limit counters by calling
+   * `public.prune_auth_tables()`. Runs after a successful heartbeat, hourly on cron and on
+   * every manual `POST /tick`. A failure never fails the tick.
+   */
+  readonly prune?: () => Promise<PruneCounts>;
   readonly log: (entry: Readonly<Record<string, unknown>>) => void;
 }
 
@@ -275,6 +282,33 @@ async function sweepStep(
   }
 }
 
+/** Prune counts. A bug is rethrown. Any other failure stays off the heartbeat. */
+async function pruneStep(
+  env: Env,
+  prune: NonNullable<Runtime['prune']>,
+  runtime: Runtime,
+  trigger: 'cron' | 'manual',
+): Promise<void> {
+  try {
+    const counts = await prune();
+    runtime.log({
+      event: 'scheduler.prune',
+      trigger,
+      environment: environmentOf(env),
+      challengesDeleted: counts.challengesDeleted,
+      countersDeleted: counts.countersDeleted,
+    });
+  } catch (error) {
+    if (error instanceof TypeError || error instanceof ReferenceError) throw error;
+    runtime.log({
+      event: 'scheduler.prune_failed',
+      trigger,
+      environment: environmentOf(env),
+      code: 'PRUNE_FAILED',
+    });
+  }
+}
+
 /** Observation counts. A bug is rethrown. Any other failure stays off the heartbeat. */
 async function observeStep(
   env: Env,
@@ -334,7 +368,12 @@ async function stages(
 }
 
 /** Runs one tick and logs what happened: a code on failure, never a message. A fault of ours is logged as INTERNAL and rethrown. */
-async function tick(env: Env, runtime: Runtime, trigger: 'cron' | 'manual') {
+async function tick(
+  env: Env,
+  runtime: Runtime,
+  trigger: 'cron' | 'manual',
+  scheduledTime?: number,
+) {
   try {
     const { observedLedger, rpcMs } = await runtime.runTick();
     runtime.log({
@@ -345,6 +384,10 @@ async function tick(env: Env, runtime: Runtime, trigger: 'cron' | 'manual') {
       observedLedger,
       ...(rpcMs === undefined ? {} : { rpcMs }),
     });
+    // After the heartbeat log and before Stage 1's early return, so a Stage 0 tick still prunes.
+    if (runtime.prune !== undefined && shouldRunAuthPrune(trigger, scheduledTime)) {
+      await pruneStep(env, runtime.prune, runtime, trigger);
+    }
     const result = await stages(env, runtime, trigger, observedLedger);
     if (runtime.observe !== undefined) await observeStep(env, runtime.observe, runtime, trigger);
     return result;
@@ -363,8 +406,12 @@ async function tick(env: Env, runtime: Runtime, trigger: 'cron' | 'manual') {
 }
 
 /** The cron handler. A failure is thrown, so the platform records the run as failed. */
-export async function handleScheduled(env: Env, runtime: Runtime): Promise<void> {
-  await tick(env, runtime, 'cron');
+export async function handleScheduled(
+  env: Env,
+  runtime: Runtime,
+  scheduledTime?: number,
+): Promise<void> {
+  await tick(env, runtime, 'cron', scheduledTime);
 }
 
 export async function handleFetch(request: Request, env: Env, runtime: Runtime): Promise<Response> {
