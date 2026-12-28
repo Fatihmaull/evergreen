@@ -211,14 +211,27 @@ export type AllowanceFact =
   | { readonly kind: 'reading' }
   | { readonly kind: 'no-wallet' }
   | { readonly kind: 'unread' }
-  | { readonly kind: 'none'; readonly wallet: string }
+  | { readonly kind: 'none'; readonly wallet: string; readonly network?: string }
   | {
       readonly kind: 'live';
       readonly wallet: string;
+      /** The network the read was taken on: the autopilot payer's row's. Absent = testnet. */
+      readonly network?: string;
       readonly amountStroops: bigint;
       readonly liveUntilLedger: number;
       readonly observedAtLedger: number;
     };
+
+const isMainnet = (network: string | undefined): boolean =>
+  network !== undefined && network !== 'testnet';
+const allowancePage = (network: string | undefined): string =>
+  isMainnet(network)
+    ? `/dashboard/allowance/?network=${encodeURIComponent(network ?? '')}`
+    : '/dashboard/allowance/';
+const onNet = (network: string | undefined): string =>
+  isMainnet(network) ? ` on ${esc(network ?? '')}` : '';
+const netTagOf = (network: string | undefined): string =>
+  isMainnet(network) ? ` <span class="net-tag">${esc(network ?? '')}</span>` : '';
 
 function allowanceCell(a: AllowanceFact, now: Date): string {
   const k = '<p class="k">Allowance left</p>';
@@ -230,9 +243,9 @@ function allowanceCell(a: AllowanceFact, now: Date): string {
     case 'unread':
       return `${k}<p class="v"><span class="chip undetermined"><span class="shape"></span>undetermined</span></p><p class="s">the chain did not answer</p>`;
     case 'none':
-      return `${k}<p class="v"><a href="/dashboard/allowance/">Not approved</a></p><p class="s">for <span class="mono">${esc(short(a.wallet, 4, 4))}</span></p>`;
+      return `${k}<p class="v"><a href="${allowancePage(a.network)}">Not approved</a></p><p class="s">for <span class="mono">${esc(short(a.wallet, 4, 4))}</span>${onNet(a.network)}</p>`;
     case 'live':
-      return `${k}<p class="v">${esc(formatCount(a.amountStroops))}</p><p class="s">stroops · until ledger <span class="mono">${esc(
+      return `${k}<p class="v">${esc(formatCount(a.amountStroops))}${netTagOf(a.network)}</p><p class="s">stroops · until ledger <span class="mono">${esc(
         formatCount(a.liveUntilLedger),
       )}</span> (${esc(approxDateOfLedger(a.liveUntilLedger, a.observedAtLedger, now))})</p>`;
   }

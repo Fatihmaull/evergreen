@@ -23,6 +23,8 @@ export type JobStatus =
 
 export interface ApiJob {
   readonly id: string;
+  /** The job's network (§7). Absent only in replies older than fase B3: those were testnet. */
+  readonly network?: 'testnet' | 'mainnet';
   readonly contractId: string;
   readonly kind: 'extend-now' | 'autopilot';
   readonly payerWallet?: string;
@@ -47,8 +49,15 @@ export interface ApiLedgerRow {
 
 export const DAY_MS = 86_400_000;
 const NONE = '<span class="none">—</span>';
-const TX = (hash: string): string =>
-  `<a class="mono" href="https://stellar.expert/explorer/testnet/tx/${encodeURIComponent(hash)}" rel="noopener" target="_blank">${esc(short(hash, 4, 4))}</a>`;
+/** A transaction link on the job's own network's explorer: a mainnet hash is not on testnet. */
+export const txHref = (hash: string, network: ApiJob['network']): string =>
+  `https://stellar.expert/explorer/${network === 'mainnet' ? 'public' : 'testnet'}/tx/${encodeURIComponent(hash)}`;
+const TX = (hash: string, network: ApiJob['network']): string =>
+  `<a class="mono" href="${txHref(hash, network)}" rel="noopener" target="_blank">${esc(short(hash, 4, 4))}</a>`;
+
+/** The overview's mainnet tag; testnet, the default, gets none. */
+const netTag = (network: ApiJob['network']): string =>
+  network === 'mainnet' ? ' <span class="net-tag">mainnet</span>' : '';
 
 const n = (stroops: string | bigint): string => formatCount(BigInt(stroops));
 
@@ -190,7 +199,7 @@ export function listHtml(
           : `<td class="num mono hide-m">${esc(n(v))}</td>`;
       return `<tr data-open="${esc(j.id)}" tabindex="0"${j.id === openId ? ' class="open" aria-current="true"' : ''}>
         <td class="mono muted-cell nowrap">${esc(when(j.createdAt))}</td>
-        <td class="nowrap clip">${esc(nameOf(labels, j.contractId))}</td>
+        <td class="nowrap clip">${esc(nameOf(labels, j.contractId))}${netTag(j.network)}</td>
         <td>${EVENT[j.kind]}${
           j.status === 'extended' ? '' : `<span class="only-m"><br />${statusHtml(j.status)}</span>`
         }</td>
@@ -218,8 +227,8 @@ const PREFLIGHT_REASON: Record<string, string> = {
   'balance-short': 'the wallet balance is below this extend',
 };
 
-function step(name: string, what: string, tx?: string): string {
-  return `<li><span>${name}</span><span>${what}</span><span>${tx === undefined ? '' : TX(tx)}</span></li>`;
+function step(name: string, what: string, tx?: string, network?: ApiJob['network']): string {
+  return `<li><span>${name}</span><span>${what}</span><span>${tx === undefined ? '' : TX(tx, network)}</span></li>`;
 }
 
 /** The side panel for one job: its figures, its steps with transaction links, and the identity. */
@@ -227,7 +236,7 @@ export function panelHtml(job: ApiJob, money: Money, labels: Labels): string {
   const s = job.steps;
   const top = `<div class="panel-top"><div><h2>${EVENT[job.kind]}</h2><p class="note">${esc(
     nameOf(labels, job.contractId),
-  )} · ${esc(when(job.createdAt))} UTC</p></div><button class="close" type="button" data-panel-close>Close</button></div>
+  )}${netTag(job.network)} · ${esc(when(job.createdAt))} UTC</p></div><button class="close" type="button" data-panel-close>Close</button></div>
     <p>${panelStatus(job.status)}</p>`;
 
   // A job that never pulled charged nothing: that is a fact, not a missing value.
@@ -266,6 +275,7 @@ export function panelHtml(job: ApiJob, money: Money, labels: Labels): string {
           ? 'confirmed'
           : `<span class="mono">${esc(n(s.pull.amountStroops))}</span>`,
         s.pull.txHash,
+        job.network,
       ),
     );
   }
@@ -278,6 +288,7 @@ export function panelHtml(job: ApiJob, money: Money, labels: Labels): string {
           ? 'not confirmed'
           : `<span class="nowrap">charged <span class="mono">${esc(n(r))}</span></span>`,
         s.extendTx.txHash,
+        job.network,
       ),
     );
   }
@@ -289,6 +300,7 @@ export function panelHtml(job: ApiJob, money: Money, labels: Labels): string {
           ? 'sent'
           : `<span class="mono">${esc(n(s.refund.amountStroops))}</span>`,
         s.refund.txHash,
+        job.network,
       ),
     );
   }

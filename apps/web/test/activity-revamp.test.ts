@@ -92,6 +92,21 @@ test('🔴 the 30-day facts are "not yet available" unless the whole window was 
   expect(whole).toContain('121,445');
 });
 
+test('a mainnet job links its transactions to the public explorer, not testnet', () => {
+  const html = panelHtml(
+    { ...extended, network: 'mainnet' },
+    moneyByJob(ledger).get('j1')!,
+    labels,
+  );
+  for (const h of ['aaaa1111bbbb', 'cccc2222dddd', 'eeee3333ffff'])
+    expect(html).toContain(`https://stellar.expert/explorer/public/tx/${h}`);
+  expect(html).not.toContain('explorer/testnet');
+  expect(html).toContain('<span class="net-tag">mainnet</span>');
+  expect(listHtml([{ ...extended, network: 'mainnet' }], moneyByJob(ledger), labels)).toContain(
+    '<span class="net-tag">mainnet</span>',
+  );
+});
+
 test('the panel lists the steps with transaction links and closes the identity', () => {
   const html = panelHtml(extended, moneyByJob(ledger).get('j1')!, labels);
   expect(html).toContain('rent simulated at <span class="mono">141,960</span></span>');
