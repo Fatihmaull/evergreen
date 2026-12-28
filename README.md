@@ -159,7 +159,11 @@ Evergreen ships an agent kit, so an AI agent can run the same TTL check. Setup f
 - **MCP server** ([`@evergreen-stellar/mcp`](packages/mcp/README.md)) with three read-only tools: `scan`, `cost`, and `watchtower` (the ten mainnet DeFi contracts on the [Watchtower](https://useevergreen.dev/dashboard/watchtower/)).
 
   ```bash
+  # testnet (default)
   claude mcp add evergreen -- npx -y @evergreen-stellar/mcp
+
+  # mainnet, needed for `watchtower` and any mainnet contract
+  claude mcp add evergreen-mainnet -e SOROBAN_RPC_URL=https://rpc.lightsail.network -- npx -y @evergreen-stellar/mcp --network mainnet
   ```
 
 - **Stellar CLI plugin.** After `npm i -g @evergreen-stellar/cli`, run `stellar evergreen scan <contract-id>`.
