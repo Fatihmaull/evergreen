@@ -38,6 +38,10 @@
 
 ---
 
+## Current — scheduler prune of auth tables (`#421`), 2026-12-28
+
+No backlog ID. Wiring `public.prune_auth_tables()` into the scheduler tick so expired `wallet_challenges` and old `auth_rate_counters` rows are deleted. Migration 0014 is already applied on preview and production and has never been called. Hourly on cron (`*/15`, UTC minute 0) and on every manual `POST /tick`. A prune failure is logged and does not fail the tick. The change is in the PR for this note. This session does not deploy. Notion sync is pending: there is no task ID to mirror.
+
 ## Current — agent kit (`PH2-E6`), 2026-12-25
 
 CLI 0.2.2 and MCP 0.1.0 are on npm, and `/agents/` is live. `PH2-E6-02` is done: one `--build-only` transaction per network is signed and on chain ([record](evidence/2026-12-25-build-only-signed/README.md)). The clearer `--build-only` errors from #806 are on `main` and ship with the next CLI release; 0.2.2 does not have them.

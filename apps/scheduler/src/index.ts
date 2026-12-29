@@ -27,6 +27,7 @@ import { parseSweepConfig, runSweepTick } from './sweep.js';
 import { pgSubmittedStore, type Query } from './hosted-store.js';
 import { evaluate } from './evaluate.js';
 import { observeAll } from './observe.js';
+import { pruneAuthTables } from './prune.js';
 import { dryRunTenantPlans } from './tenant-dry-run.js';
 import { DEFAULT_RPC_TIMEOUT_MS, TickError, runTick } from './tick.js';
 
@@ -43,6 +44,14 @@ export function productionRuntime(env: Env): Runtime {
   };
   return {
     log: (entry) => console.log(JSON.stringify(entry)),
+    // #421: hourly prune of expired challenges and old rate-limit counters. A write, so it
+    // uses sql.query directly rather than readOnlyQuery. Default retention is 1 day.
+    prune: async () => {
+      const sql = neon(databaseUrl());
+      return pruneAuthTables(
+        async (text) => (await sql.query(text)) as readonly Record<string, unknown>[],
+      );
+    },
     // Stage 1, read-only and dry-run (src/evaluate.ts). Only reached after a recorded heartbeat,
     // so DATABASE_URL is present by then.
     evaluate: async () => {
@@ -226,8 +235,8 @@ export function productionRuntime(env: Env): Runtime {
 // handler object as the default export.
 // eslint-disable-next-line no-restricted-syntax
 export default {
-  scheduled(_controller: { cron: string; scheduledTime: number }, env: Env): Promise<void> {
-    return handleScheduled(env, productionRuntime(env));
+  scheduled(controller: { cron: string; scheduledTime: number }, env: Env): Promise<void> {
+    return handleScheduled(env, productionRuntime(env), controller.scheduledTime);
   },
   fetch(request: Request, env: Env): Promise<Response> {
     return handleFetch(request, env, productionRuntime(env));
@@ -284,3 +293,10 @@ export type { DueCounts, DueVerdict, FetchReaderOptions } from './due.js';
 export type { EvaluationErrorCode, EvaluationSummary } from './evaluate.js';
 export { INSERT_TICK_SQL, TickError, runTick } from './tick.js';
 export type { FetchLike, TickDeps, TickErrorCode } from './tick.js';
+export {
+  PRUNE_AUTH_TABLES_SQL,
+  pruneAuthTables,
+  pruneCountsFromRows,
+  shouldRunAuthPrune,
+} from './prune.js';
+export type { PruneCounts, PruneQuery } from './prune.js';
