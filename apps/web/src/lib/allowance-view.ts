@@ -115,6 +115,13 @@ export function revokeOutcomeHtml(o: RevokeOutcome, network: string = 'testnet')
           o.hash,
         )}</span>; its outcome is undetermined. This page will not send another.`,
       );
+    case 'expired':
+      return panel(
+        'error',
+        `The network did not include the revoke before it expired. Transaction <span class="mono">${esc(
+          o.hash,
+        )}</span> can no longer be applied, so nothing was revoked and you can sign again.`,
+      );
     case 'not-installed':
       return panel('error', 'Varial is not installed in this browser.');
     case 'locked':
@@ -406,6 +413,13 @@ export function approveOutcomeHtml(o: ApproveOutcome, network: string = 'testnet
         `The network accepted the approve but it was not confirmed while we waited. Transaction <span class="mono">${esc(
           o.hash,
         )}</span>; its outcome is undetermined. This page will not send another.`,
+      );
+    case 'expired':
+      return panel(
+        'error',
+        `The network did not include the approve before it expired. Transaction <span class="mono">${esc(
+          o.hash,
+        )}</span> can no longer be applied, so the cap is unchanged and you can sign again.`,
       );
     case 'not-installed':
       return panel('error', 'Varial is not installed in this browser.');

@@ -123,3 +123,34 @@ describe('mainnet rows (fase B2): a tag, and nothing that pays or scans', () => 
     expect(html).not.toContain('data-autopilot-off');
   });
 });
+
+describe('the allowance cell names the network it was read on', () => {
+  const W = `G${'H'.repeat(55)}`;
+  test('a live mainnet allowance carries the mainnet tag', () => {
+    const html = factsHtml(
+      [healthy],
+      {
+        kind: 'live',
+        wallet: W,
+        network: 'mainnet',
+        amountStroops: 50_000_000n,
+        liveUntilLedger: 66_505_956,
+        observedAtLedger: 60_000_000,
+      },
+      NOW,
+    );
+    expect(html).toContain('50,000,000');
+    expect(html).toContain('<span class="net-tag">mainnet</span>');
+    expect(html).not.toContain('Not approved');
+  });
+  test('a missing mainnet allowance links to the mainnet allowance page', () => {
+    const html = factsHtml([healthy], { kind: 'none', wallet: W, network: 'mainnet' }, NOW);
+    expect(html).toContain('href="/dashboard/allowance/?network=mainnet"');
+    expect(html).toContain(' on mainnet');
+  });
+  test('testnet stays as it was', () => {
+    const html = factsHtml([healthy], { kind: 'none', wallet: W }, NOW);
+    expect(html).toContain('href="/dashboard/allowance/">Not approved');
+    expect(html).not.toContain('net-tag');
+  });
+});

@@ -297,7 +297,7 @@ export function protocolCardsHtml(
           .map(
             (
               r,
-            ) => `<div class="wt-contract${r.contract.id === openId ? ' open' : ''}" data-open="${esc(r.contract.id)}" tabindex="0" role="button" aria-label="${esc(r.contract.name)}: details">
+            ) => `<div class="wt-contract${r.contract.id === openId ? ' open' : ''}" data-open="${esc(r.contract.id)}" tabindex="0" role="button" aria-label="${esc(r.contract.name)}: details"${r.contract.id === openId ? ' aria-current="true"' : ''}>
           <div class="name"><span>${esc(r.contract.name)}</span><span class="id">${esc(short(r.contract.id, 4, 4))}</span><span class="small muted">${esc(r.contract.role)}</span></div>
           ${r.entries.length === 0 ? '<p class="small muted">No entry came back from this read.</p>' : `<ul class="wt-entries">${r.entries.map((e) => entryLine(e, longest, now)).join('')}</ul>`}
         </div>`,

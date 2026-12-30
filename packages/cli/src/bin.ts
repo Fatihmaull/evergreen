@@ -20,6 +20,8 @@ import {
   priceExtend,
   planUnsignedExtension,
   buildUnsignedExtensions,
+  ExtensionBuildError,
+  NetworkMismatchError,
 } from '@evergreen-stellar/core';
 import type { PreparedExtension } from '@evergreen-stellar/core';
 import { extensionPreview } from './extend.js';
@@ -187,10 +189,15 @@ async function runBuildOnly(
   request: BuildOnlyRequest,
 ): Promise<BuildOnlyReport> {
   const server = new rpc.Server(choice.rpcUrl, { timeout: 10_000 });
+  // An unanswered read becomes our own words here: the provider's can carry the endpoint.
+  const unanswered = (error: unknown): never => {
+    if (error instanceof NetworkMismatchError) throw error;
+    throw new ExtensionBuildError('rpc', 'The RPC did not answer');
+  };
   // connectNetwork compares the RPC's passphrase with the chosen network.
-  const reader = await connectNetwork(choice, server);
+  const reader = await connectNetwork(choice, server).catch(unanswered);
   const scan = await scanContract(reader, { id: request.contractId }, request.dataKeys);
-  const settings = await readStateArchivalSettings(server);
+  const settings = await readStateArchivalSettings(server).catch(unanswered);
   const plan = planUnsignedExtension(scan, {
     contractId: request.contractId,
     additionalLedgers: request.additionalLedgers,

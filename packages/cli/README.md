@@ -208,7 +208,7 @@ SOROBAN_RPC_URL=<mainnet-rpc> npx @evergreen-stellar/cli --network mainnet \
   extend <contract-id> --ledgers 120960 --source-account <G-public-account> --build-only
 ```
 
-Plans and simulates the extend exactly as above, then prints each transaction **unsigned**: its XDR, hash, payer, sequence number, simulated fee and the time it stops being valid (30 minutes). Sign it with the payer's own wallet (Freighter, or paste the XDR into [Stellar Lab](https://lab.stellar.org/transaction/sign)) and submit it yourself; several transactions must be submitted in the order printed. Evergreen signs and sends nothing in this mode, so it takes no secret: `--submit`, `--secret-env`, `--max-fee-stroops` and `--dry-run` are refused alongside it. `--json` prints the same report as one object. This is what an AI agent should use: it can prepare an extend without ever holding a key.
+Plans and simulates the extend exactly as above, then prints each transaction **unsigned**: its XDR, hash, payer, sequence number, simulated fee and the time it stops being valid (30 minutes). Sign it with the payer's own wallet (Freighter, or paste the XDR into [Stellar Lab](https://lab.stellar.org/transaction/sign)) and submit it yourself; several transactions must be submitted in the order printed. On mainnet, Stellar Lab first needs an RPC URL in its network menu (top right); without one its Simulate and Sign buttons stay off. Evergreen signs and sends nothing in this mode, so it takes no secret: `--submit`, `--secret-env`, `--max-fee-stroops` and `--dry-run` are refused alongside it. `--json` prints the same report as one object. This is what an AI agent should use: it can prepare an extend without ever holding a key.
 
 ### As a Stellar CLI plugin
 

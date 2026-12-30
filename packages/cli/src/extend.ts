@@ -1,4 +1,11 @@
-import { isValidContractId, isValidPayerAccount } from '@evergreen-stellar/core';
+import {
+  ExtensionBuildError,
+  NetworkConfigError,
+  NetworkMismatchError,
+  RPC_PROVIDERS_URL,
+  isValidContractId,
+  isValidPayerAccount,
+} from '@evergreen-stellar/core';
 import type {
   ExtensionExecutionResult,
   ExtensionPlan,
@@ -239,9 +246,10 @@ export async function runExtendCli(
         stderr: '',
         exitCode: 0,
       };
-    } catch {
+    } catch (error) {
       return fail(
-        `Unsigned build failed. Check the ${network} RPC (SOROBAN_RPC_URL), that the payer account exists on ${network}, and the selected keys. Nothing was signed or sent.`,
+        `Unsigned build failed. ${buildOnlyFailure(error, { network, contractId, sourceAccount })}\n` +
+          'Nothing was signed or sent.',
       );
     }
   }
@@ -287,6 +295,35 @@ export async function runExtendCli(
   }
 }
 
+/**
+ * Why an unsigned build stopped and what to do next. It names the step and never
+ * prints the provider's own text: an RPC error can carry the endpoint and its key.
+ */
+function buildOnlyFailure(
+  error: unknown,
+  at: { readonly network: string; readonly contractId: string; readonly sourceAccount: string },
+): string {
+  // These two are written for a person and name an exact fix (PH2-E1-03).
+  if (error instanceof NetworkConfigError || error instanceof NetworkMismatchError)
+    return error.message;
+  const tryAgain =
+    'A public RPC sheds load at times: run the same command again.\n' +
+    `If it keeps failing, set SOROBAN_RPC_URL to another ${at.network} RPC (${RPC_PROVIDERS_URL}).`;
+  if (error instanceof ExtensionBuildError) {
+    switch (error.step) {
+      case 'rpc':
+        return `The ${at.network} RPC did not answer a read. ${tryAgain}`;
+      case 'simulation':
+        return `The ${at.network} RPC gave no usable simulation, asked up to three times. ${tryAgain}`;
+      case 'payer':
+        return `The payer account could not be loaded. Check that ${at.sourceAccount}\nexists on ${at.network} and holds XLM.`;
+      case 'selection':
+        return `This extend cannot be planned: ${error.message}.\nTo see each entry: evergreen scan ${at.contractId} --network ${at.network}`;
+    }
+  }
+  return `Check the ${at.network} RPC (SOROBAN_RPC_URL), that the payer account exists on ${at.network}, and the selected keys.`;
+}
+
 /** Human output for `--build-only`: what to sign, in which order, and until when. */
 export function formatBuildOnly(report: BuildOnlyReport): string {
   const lines = [
@@ -314,6 +351,9 @@ export function formatBuildOnly(report: BuildOnlyReport): string {
       report.transactions.length > 1
         ? 'and submit the transactions in the order above, before they expire.'
         : 'and submit it before it expires.',
+      ...(report.network === 'mainnet'
+        ? ['On mainnet, Stellar Lab first needs an RPC URL in its network menu (top right).']
+        : []),
     );
   return lines.join('\n');
 }

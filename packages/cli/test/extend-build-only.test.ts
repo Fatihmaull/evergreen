@@ -1,4 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  ExtensionBuildError,
+  NetworkConfigError,
+  NetworkMismatchError,
+} from '@evergreen-stellar/core';
 import { formatBuildOnly, runExtendCli } from '../src/extend.js';
 import type { BuildOnlyReport, BuildOnlyRequest } from '../src/extend.js';
 
@@ -136,6 +141,36 @@ describe('extend --build-only (PH2-E6-02)', () => {
     expect(result.stderr).not.toContain('SECRET');
   });
 
+  // One message used to cover every failure, so when a mainnet build failed on a
+  // user's machine (2026-12-25) with a good payer, keys and RPC, its output could
+  // not say which step had stopped.
+  it.each([
+    ['rpc', 'did not answer a read', 'run the same command again'],
+    ['simulation', 'no usable simulation', 'run the same command again'],
+    ['payer', 'payer account could not be loaded', G],
+    ['selection', 'a selected entry is expired', `evergreen scan ${A} --network mainnet`],
+  ] as const)('names the %s step and what to do about it', async (step, what, next) => {
+    const d = deps('mainnet');
+    d.buildOnly.mockRejectedValueOnce(new ExtensionBuildError(step, 'a selected entry is expired'));
+    const result = await runExtendCli(BUILD, d);
+    expect(result.exitCode).toBe(2);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain(what);
+    expect(result.stderr).toContain(next);
+    expect(result.stderr).toContain('Nothing was signed or sent');
+  });
+
+  it('prints a network choice problem as it is: it already names the fix', async () => {
+    for (const error of [
+      new NetworkConfigError('mainnet has no default RPC endpoint. Set SOROBAN_RPC_URL'),
+      new NetworkMismatchError('mainnet', 'Test SDF Network ; September 2015'),
+    ]) {
+      const d = deps('mainnet');
+      d.buildOnly.mockRejectedValueOnce(error);
+      expect((await runExtendCli(BUILD, d)).stderr).toContain(error.message);
+    }
+  });
+
   it('tells a human to submit several transactions in order', () => {
     const r = report('mainnet');
     const two = {
@@ -144,6 +179,11 @@ describe('extend --build-only (PH2-E6-02)', () => {
     };
     expect(formatBuildOnly(two)).toContain('in the order above');
     expect(formatBuildOnly(two)).toContain('Transaction 2 of 2');
+  });
+
+  it('says Stellar Lab needs an RPC URL on mainnet, and only there', () => {
+    expect(formatBuildOnly(report('mainnet'))).toContain('Stellar Lab first needs an RPC URL');
+    expect(formatBuildOnly(report('testnet'))).not.toContain('first needs an RPC URL');
   });
 
   it('documents the mode in extend --help', async () => {

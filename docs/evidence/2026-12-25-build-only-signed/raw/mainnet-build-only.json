@@ -1,0 +1,55 @@
+{
+  "mode": "build-only",
+  "network": "mainnet",
+  "plan": {
+    "contractId": "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH",
+    "additionalLedgers": 1000,
+    "entries": [
+      {
+        "entryKey": "AAAABgAAAAEN1ccQ6mpKI7MiB/0TDq35yc6Jn0MI6T5P/lP7rxCKBAAAABQAAAAB",
+        "kind": "instance",
+        "contracts": [
+          "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH"
+        ],
+        "before": {
+          "observedAtLedger": 66186956,
+          "endsAtLedger": 67255250
+        },
+        "extendToLedgers": 1069294,
+        "wasCapped": false,
+        "skip": false
+      }
+    ],
+    "warnings": [
+      "Only selected keys are extended; storage is not enumerated and whole-contract protection is not established."
+    ]
+  },
+  "transactions": [
+    {
+      "entry": {
+        "entryKey": "AAAABgAAAAEN1ccQ6mpKI7MiB/0TDq35yc6Jn0MI6T5P/lP7rxCKBAAAABQAAAAB",
+        "kind": "instance",
+        "contracts": [
+          "CAG5LRYQ5JVEUI5TEID72EYOVX44TTUJT5BQR2J6J77FH65PCCFAJDDH"
+        ],
+        "before": {
+          "observedAtLedger": 66186956,
+          "endsAtLedger": 67255250
+        },
+        "extendToLedgers": 1069294,
+        "wasCapped": false,
+        "skip": false
+      },
+      "sourceAccount": "GAHVRI6PCPCZ4EFXDHGVGZGZUSCXFQDQZME7XULLRI6FIYD3DIVFHLD3",
+      "transactionXdr": "AAAAAgAAAAAPWKPPE8WeELcZzVNk2aSFcsBwywn70WuKPFRgexoqUwAAHgED7uNuAAAAAwAAAAEAAAAAAAAAAAAAAABrLshAAAAAAAAAAAEAAAAAAAAAGQAAAAAAEFDuAAAAAQAAAAAAAAABAAAABgAAAAEN1ccQ6mpKI7MiB/0TDq35yc6Jn0MI6T5P/lP7rxCKBAAAABQAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB2dAAAAAA==",
+      "transactionHash": "bb4bc8a422a50bf613097331bdbc8c2f4c5cd142eab175e5317503a50bf40167",
+      "feeStroops": "7681",
+      "simulatedAtLedger": 66186956,
+      "network": "mainnet",
+      "networkPassphrase": "Public Global Stellar Network ; September 2015",
+      "sequence": "283413888156827651",
+      "validUntil": "2026-12-25T19:47:12.000Z"
+    }
+  ],
+  "skipped": []
+}

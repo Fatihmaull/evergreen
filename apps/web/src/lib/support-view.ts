@@ -103,6 +103,13 @@ export function tipOutcomeHtml(o: TipOutcome, sent?: { stroops: bigint; to: stri
           o.hash,
         )}</span>; its outcome is undetermined. This page will not send another.`,
       );
+    case 'expired':
+      return panel(
+        'error',
+        `The network did not include the payment before it expired. Transaction <span class="mono">${esc(
+          o.hash,
+        )}</span> can no longer be applied, so nothing was paid and you can send again.`,
+      );
     case 'not-installed':
       return panel('error', 'Varial is not installed in this browser.');
     case 'locked':

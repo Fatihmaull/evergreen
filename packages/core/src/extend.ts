@@ -35,6 +35,21 @@ export interface ExtensionPlan {
   readonly warnings: readonly string[];
 }
 
+/**
+ * Which step an unsigned build stopped at. The message is always ours, never the
+ * provider's: an RPC error can carry the endpoint URL and the key in it.
+ */
+export type ExtensionBuildStep = 'rpc' | 'selection' | 'payer' | 'simulation';
+export class ExtensionBuildError extends Error {
+  constructor(
+    readonly step: ExtensionBuildStep,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'ExtensionBuildError';
+  }
+}
+
 /** Strict base64 round trip, with no Node global (#311): a lenient decode repairs invalid input. */
 export function extensionKey(text: string): xdr.LedgerKey {
   if (!text || !isCanonicalBase64(text)) throw new Error('Invalid extension ledger key');
@@ -58,7 +73,19 @@ export function planExtension(scan: ScanResult, options: ExtensionOptions): Exte
 export function planUnsignedExtension(scan: ScanResult, options: ExtensionOptions): ExtensionPlan {
   if (scan.network !== 'testnet' && scan.network !== 'mainnet')
     throw new Error('Extension requires a known network');
-  return planAny(scan, options);
+  try {
+    return planAny(scan, options);
+  } catch (error) {
+    // The scan reports an unanswered read as an issue, and planAny then finds the
+    // entry missing. Say which of the two happened.
+    if (scan.issues.some((i) => i.kind === 'rpc-error' || i.kind === 'invalid-response'))
+      throw new ExtensionBuildError('rpc', 'The RPC did not answer the read of this contract');
+    // planAny reads nothing, so its message is ours and safe to show.
+    throw new ExtensionBuildError(
+      'selection',
+      error instanceof Error ? error.message : 'This extend cannot be planned',
+    );
+  }
 }
 
 function planAny(scan: ScanResult, options: ExtensionOptions): ExtensionPlan {

@@ -127,8 +127,13 @@ export async function requestChallenge(
   account: string,
   csrfToken: string,
   f?: FetchLike,
+  network: 'testnet' | 'mainnet' = 'testnet',
 ): Promise<ChallengeResult> {
-  const o = await apiRequest<unknown>('/wallets/challenge', postInit({ account }, csrfToken), f);
+  const o = await apiRequest<unknown>(
+    '/wallets/challenge',
+    postInit({ account, network }, csrfToken),
+    f,
+  );
   if (o.kind === 'ok' && o.status === 200) {
     const c = o.data as Partial<Challenge> | null;
     if (typeof c?.challengeXdr === 'string' && typeof c.networkPassphrase === 'string') {

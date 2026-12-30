@@ -13,13 +13,14 @@ vi.mock('../src/lib/evergreen', () => ({
 import {
   describeTxResult,
   isMoneyFailure,
+  maxTimeOf,
   rpcChain,
   signAndSubmit,
   type ChainPort,
 } from '../src/lib/wallet-money';
 import { isWalletFailure, type Wallet } from '../src/lib/wallet';
 import { NETWORK } from '../src/lib/network';
-import { rpc, xdr } from '@stellar/stellar-sdk';
+import { Account, Operation, TransactionBuilder, rpc, xdr } from '@stellar/stellar-sdk';
 
 const ME = 'GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const noSleep = async () => {};
@@ -142,6 +143,115 @@ describe('signAndSubmit', () => {
   });
 });
 
+/** Any valid account: the envelope is never submitted. */
+const SOURCE = 'GAK4TOWXK6OP5YSUSANEEPCOQKT76RMEDWOKBUGB47ZNS3PIGBYYAAWW';
+
+/** A real envelope with `maxTime`, so `signAndSubmit` can read the time bound. */
+function boundedXdr(maxTime: number): string {
+  return new TransactionBuilder(new Account(SOURCE, '1'), {
+    fee: '1000',
+    networkPassphrase: NETWORK.passphrase,
+  })
+    .addOperation(Operation.bumpSequence({ bumpTo: '2' }))
+    .setTimebounds(0, maxTime)
+    .build()
+    .toXDR();
+}
+
+describe('a transaction that is accepted and then dropped (26 Dec 2026, bb2ca496…)', () => {
+  const MAX = 1_800_000_000;
+  const signedWith = (x: string) => wallet({ signTransaction: async () => ({ signedXdr: x }) });
+
+  test('maxTimeOf reads the bound, and undefined for an envelope without one or no envelope', () => {
+    expect(maxTimeOf(boundedXdr(MAX), NETWORK.passphrase)).toBe(MAX);
+    expect(maxTimeOf(boundedXdr(0), NETWORK.passphrase)).toBeUndefined();
+    expect(maxTimeOf('not-xdr', NETWORK.passphrase)).toBeUndefined();
+  });
+
+  test('NOT_FOUND about a ledger closed after maxTime is expired: final, nothing applied', async () => {
+    let reads = 0;
+    const c = chain({
+      status: async () => {
+        reads++;
+        return { status: 'NOT_FOUND', latestLedgerCloseTime: reads < 4 ? MAX - 10 : MAX + 5 };
+      },
+    });
+    expect(
+      await signAndSubmit(signedWith(boundedXdr(MAX)), 'T', ME, {
+        chain: c,
+        sleep: noSleep,
+        pollIntervalMs: 1,
+        pollTimeoutMs: 1,
+      }),
+    ).toEqual({ kind: 'expired', hash: 'H' });
+    // It kept reading past pollTimeoutMs because the bound had not passed yet.
+    expect(reads).toBe(4);
+    expect(c.sent).toHaveLength(1);
+  });
+
+  test('a ledger closed exactly at maxTime is not yet expired', async () => {
+    const c = chain({ status: async () => ({ status: 'NOT_FOUND', latestLedgerCloseTime: MAX }) });
+    expect(
+      await signAndSubmit(signedWith(boundedXdr(MAX)), 'T', ME, {
+        chain: c,
+        sleep: noSleep,
+        pollIntervalMs: 1,
+        maxWaitMs: 3,
+      }),
+    ).toEqual({ kind: 'pending', hash: 'H' });
+  });
+
+  test('a read-back that throws is never taken as expired', async () => {
+    const c = chain({
+      status: async () => {
+        throw new Error('rpc down');
+      },
+    });
+    expect(
+      await signAndSubmit(signedWith(boundedXdr(MAX)), 'T', ME, {
+        chain: c,
+        sleep: noSleep,
+        pollIntervalMs: 1,
+        maxWaitMs: 3,
+      }),
+    ).toEqual({ kind: 'pending', hash: 'H' });
+  });
+
+  test('without a time bound, a close time does not make it expired', async () => {
+    const c = chain({
+      status: async () => ({ status: 'NOT_FOUND', latestLedgerCloseTime: MAX + 99 }),
+    });
+    expect(
+      await signAndSubmit(wallet(), 'T', ME, {
+        chain: c,
+        sleep: noSleep,
+        pollIntervalMs: 1,
+        pollTimeoutMs: 3,
+      }),
+    ).toEqual({ kind: 'pending', hash: 'H' });
+  });
+
+  test('onSent gets the hash once, after send and before the read-back settles', async () => {
+    const seen: string[] = [];
+    const c = chain();
+    await signAndSubmit(wallet(), 'T', ME, {
+      chain: c,
+      sleep: noSleep,
+      onSent: (h) => seen.push(`${h}:${c.sent.length}`),
+    });
+    expect(seen).toEqual(['H:1']);
+  });
+
+  test('onSent is not called when nothing was sent', async () => {
+    const seen: string[] = [];
+    await signAndSubmit(wallet({ signTransaction: async () => ({ kind: 'rejected' }) }), 'T', ME, {
+      chain: chain(),
+      onSent: (h) => seen.push(h),
+    });
+    expect(seen).toEqual([]);
+  });
+});
+
 describe('MoneyFailure and WalletFailure are told apart', () => {
   test('no money kind passes isWalletFailure, and no wallet kind passes isMoneyFailure', () => {
     for (const kind of [
@@ -151,6 +261,7 @@ describe('MoneyFailure and WalletFailure are told apart', () => {
       'submit-failed',
       'failed-on-chain',
       'pending',
+      'expired',
     ]) {
       expect(isWalletFailure({ kind })).toBe(false);
       expect(isMoneyFailure({ kind })).toBe(true);
@@ -200,6 +311,18 @@ describe('rpcChain status', () => {
       detail: 'txBadSeq',
     });
     expect(fake.calls).toBe(before + 1);
+  });
+  test('NOT_FOUND carries the latest ledger close time as a number', async () => {
+    fake.server = {
+      getTransaction: async () => ({
+        status: rpc.Api.GetTransactionStatus.NOT_FOUND,
+        latestLedgerCloseTime: '1798272391',
+      }),
+    } as unknown as rpc.Server;
+    expect(await rpcChain().status('H')).toEqual({
+      status: 'NOT_FOUND',
+      latestLedgerCloseTime: 1798272391,
+    });
   });
 });
 

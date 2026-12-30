@@ -5,6 +5,7 @@
  * and the open job in `?j=`, so a reload or a shared link reopens the panel.
  */
 import { apiRequest } from '../lib/api';
+import { focusPanel } from '../lib/panel-focus';
 import { signedOutHtml } from '../lib/signed-out';
 import {
   DAY_MS,
@@ -108,8 +109,7 @@ function render(): void {
 function select(id: string | undefined): void {
   setParam('j', openId() === id ? undefined : id);
   render();
-  if (openId() !== undefined)
-    $('side-panel').querySelector<HTMLElement>('[data-panel-close]')?.focus();
+  if (openId() !== undefined) focusPanel($('side-panel'));
 }
 
 document.addEventListener('click', (ev) => {

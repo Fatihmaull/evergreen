@@ -155,11 +155,16 @@ function switchHtml(kind: OptionalKind, enabled: boolean, title: string): string
   return `<button type="button" class="alert-switch" role="switch" aria-checked="${enabled ? 'true' : 'false'}" aria-label="${esc(title)}" data-kind="${kind}"><span class="track" aria-hidden="true"><span class="knob"></span></span></button>`;
 }
 
-/** The short "when" beside each optional switch; the full rule is under "How alerts work". */
+/**
+ * The short "when" beside each optional switch; the full rule is under "How alerts work".
+ * "not sent yet": production has no sender for these three (only the F1/F2 refusal
+ * alerts, Extend now and sign-in mail go out), so a switch shown on must not read as live.
+ * Drop the words in the PR that ships the sender.
+ */
 const WHEN: Readonly<Record<OptionalKind, string>> = {
-  allowance_expiring: 'at 30, 7 and 1 days',
-  approaching_critical: 'at 1 day, autopilot off',
-  extend_succeeded: 'one email per extend',
+  allowance_expiring: 'at 30, 7 and 1 days · not sent yet',
+  approaching_critical: 'at 1 day, autopilot off · not sent yet',
+  extend_succeeded: 'one email per extend · not sent yet',
 };
 
 function optionalRow(kind: OptionalKind, item: PreferenceItem, watchlist: WatchlistFact): string {

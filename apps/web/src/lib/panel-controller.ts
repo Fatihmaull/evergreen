@@ -9,6 +9,7 @@
  * clicks. Remove and Turn off are here because both live in the panel.
  */
 import { panelNameHtml, renameFormHtml } from './overview-view';
+import { focusPanel } from './panel-focus';
 import {
   labelProblem,
   removeFromWatchlist,
@@ -83,7 +84,7 @@ export function mountPanel(
     history.replaceState(null, '', url);
     host.renderList(id);
     render();
-    if (id !== undefined) panel.querySelector<HTMLElement>('[data-panel-close]')?.focus();
+    if (id !== undefined) focusPanel(panel);
   };
 
   const toggle = (id: string): void => setOpen(openIdFromUrl() === id ? undefined : id);

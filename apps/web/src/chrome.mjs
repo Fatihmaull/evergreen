@@ -91,14 +91,19 @@ function navHtml(active) {
 }
 
 /**
- * The status bar carries two things only: which network, and which ledger we are
- * reading. The ledger is filled in by a live read and says so if it fails; it is
+ * The status bar carries the networks and the ledger each is on. Evergreen
+ * watches and extends on mainnet and testnet in one flow (fatih, 2026-12-25:
+ * no separate per-network flows), so the bar names both rather than one
+ * network a person must switch to. Each ledger is filled in by a live read
+ * that checks the network's passphrase first and says so if it fails; it is
  * never a number baked into the page.
  */
 function statusBar(cadence) {
+  const net = (name, label) =>
+    `<span class="status-item net" data-net="${name}"><span class="dot"></span>${label} <span class="dim">ledger</span> <span class="mono" data-live-ledger="${name}">reading…</span></span>`;
   return `<div class="statusbar">
-      <span class="status-item"><span class="dot"></span>Soroban testnet</span>
-      <span class="status-item">ledger <span class="mono" id="live-ledger" data-live-ledger>reading…</span></span>
+      ${net('mainnet', 'Mainnet')}
+      ${net('testnet', 'Testnet')}
       <span class="status-item dim" title="Measured: ${cadence.value}">Ledger close ≈ 5 s</span>
     </div>`;
 }

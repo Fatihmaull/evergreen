@@ -516,6 +516,107 @@ describe('Stage 1 evaluation step', () => {
   });
 });
 
+describe('auth table prune step', () => {
+  const COUNTS = { challengesDeleted: 2, countersDeleted: 3 };
+  const HOUR = Date.UTC(2026, 11, 28, 14, 0, 0);
+  const QUARTER = Date.UTC(2026, 11, 28, 14, 15, 0);
+
+  const withPrune = (
+    prune: () => Promise<typeof COUNTS>,
+    tick = () => Promise.resolve({ observedLedger: 7 }),
+  ) => {
+    const logs: Record<string, unknown>[] = [];
+    let prunes = 0;
+    const rt: Runtime = {
+      runTick: tick,
+      prune: async () => {
+        prunes++;
+        return prune();
+      },
+      log: (entry) => logs.push({ ...entry }),
+    };
+    return { rt, logs, prunes: () => prunes };
+  };
+
+  it('runs after a successful tick on the hour and logs counts only', async () => {
+    const { rt, logs, prunes } = withPrune(() => Promise.resolve(COUNTS));
+    await handleScheduled({ ENVIRONMENT: 'production' }, rt, HOUR);
+    expect(prunes()).toBe(1);
+    expect(logs.map((l) => l['event'])).toEqual(['scheduler.tick', 'scheduler.prune']);
+    expect(logs[1]).toEqual({
+      event: 'scheduler.prune',
+      trigger: 'cron',
+      environment: 'production',
+      challengesDeleted: 2,
+      countersDeleted: 3,
+    });
+  });
+
+  it('does not run on a cron tick whose UTC minute is not 0', async () => {
+    const { rt, logs, prunes } = withPrune(() => Promise.resolve(COUNTS));
+    await handleScheduled({ ENVIRONMENT: 'production' }, rt, QUARTER);
+    expect(prunes()).toBe(0);
+    expect(logs.map((l) => l['event'])).toEqual(['scheduler.tick']);
+  });
+
+  it('runs on every manual POST /tick', async () => {
+    const { rt, logs, prunes } = withPrune(() => Promise.resolve(COUNTS));
+    const res = await handleFetch(post(TOKEN), { TICK_TOKEN: TOKEN, ENVIRONMENT: 'preview' }, rt);
+    expect(res.status).toBe(200);
+    expect(prunes()).toBe(1);
+    expect(logs.map((l) => l['event'])).toEqual(['scheduler.tick', 'scheduler.prune']);
+    expect(logs[1]).toMatchObject({ trigger: 'manual', environment: 'preview' });
+  });
+
+  it('does not run when the heartbeat failed', async () => {
+    const { rt, prunes } = withPrune(
+      () => Promise.resolve(COUNTS),
+      () => Promise.reject(new TickError('DB_FAILED')),
+    );
+    await expect(handleScheduled({}, rt, HOUR)).rejects.toBeInstanceOf(TickError);
+    expect(prunes()).toBe(0);
+  });
+
+  it('a database rejection is logged by code and does not fail the tick', async () => {
+    const { rt, logs } = withPrune(() =>
+      Promise.reject(new Error('permission denied for function prune_auth_tables')),
+    );
+    await expect(handleScheduled({ ENVIRONMENT: 'preview' }, rt, HOUR)).resolves.toBeUndefined();
+    expect(logs[1]).toEqual({
+      event: 'scheduler.prune_failed',
+      trigger: 'cron',
+      environment: 'preview',
+      code: 'PRUNE_FAILED',
+    });
+    expect(JSON.stringify(logs)).not.toContain('permission denied');
+  });
+
+  it('a fault of ours in prune is not hidden', async () => {
+    const { rt } = withPrune(() => Promise.reject(new TypeError('bug')));
+    await expect(handleScheduled({}, rt, HOUR)).rejects.toBeInstanceOf(TypeError);
+  });
+
+  it('still runs the later stages after a prune failure', async () => {
+    const logs: Record<string, unknown>[] = [];
+    const rt: Runtime = {
+      runTick: () => Promise.resolve({ observedLedger: 7 }),
+      prune: () => Promise.reject(new Error('db down')),
+      evaluate: () =>
+        Promise.resolve({
+          summary: { dryRun: true, payers: 0, items: 0, itemsWithoutBudget: 0 },
+          plans: [],
+        }),
+      log: (entry) => logs.push({ ...entry }),
+    };
+    await handleScheduled({ ENVIRONMENT: 'preview' }, rt, HOUR);
+    expect(logs.map((l) => l['event'])).toEqual([
+      'scheduler.tick',
+      'scheduler.prune_failed',
+      'scheduler.evaluate',
+    ]);
+  });
+});
+
 describe('engine observation step', () => {
   it('🔴 runs last on a tick, even when the evaluation failed, and logs counts only', async () => {
     const logs: Record<string, unknown>[] = [];

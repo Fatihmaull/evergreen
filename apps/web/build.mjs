@@ -109,6 +109,25 @@ function readTestnetNetwork() {
 
 const TESTNET = readTestnetNetwork();
 
+/**
+ * The mainnet passphrase, for the status bar's second readout only (the
+ * header names both networks the product serves, fatih 2026-12-26). Read from
+ * the same table, with the same refusal if its shape moves.
+ */
+function readMainnetPassphrase() {
+  const src = readFileSync(join(repo, 'packages/core/src/networks.ts'), 'utf8');
+  const block = src.match(/mainnet:\s*\{([\s\S]*?)\n {2}\}/)?.[1];
+  const passphrase = block?.match(/passphrase:\s*'([^']+)'/)?.[1];
+  if (!passphrase) {
+    throw new Error(
+      'packages/core/src/networks.ts moved under the web build: no mainnet passphrase',
+    );
+  }
+  return passphrase;
+}
+
+const MAINNET_PASSPHRASE = readMainnetPassphrase();
+
 const WEB_RPC_URL = process.env.EVERGREEN_WEB_RPC_URL;
 
 /**
@@ -141,6 +160,7 @@ const NETWORK_DEFINE = {
   // `resolveNetwork`: an explicit override, else the table's default.
   __EVERGREEN_RPC_URL__: JSON.stringify(WEB_RPC_URL || TESTNET.defaultRpcUrl),
   __EVERGREEN_PASSPHRASE__: JSON.stringify(TESTNET.passphrase),
+  __EVERGREEN_MAINNET_PASSPHRASE__: JSON.stringify(MAINNET_PASSPHRASE),
 };
 
 /**

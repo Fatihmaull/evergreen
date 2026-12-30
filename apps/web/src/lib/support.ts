@@ -19,13 +19,13 @@
 import {
   Account,
   Address,
-  BASE_FEE,
   Contract,
   StrKey,
   TransactionBuilder,
   nativeToScVal,
 } from '@stellar/stellar-sdk';
 import { verifiedServer } from './evergreen';
+import { SOROBAN_INCLUSION_FEE } from './fees';
 import { NETWORK } from './network';
 import { nativeSac } from './allowance';
 import type { Wallet } from './wallet';
@@ -53,7 +53,7 @@ export function rpcSupportChain(): SupportChain {
       const server = await verifiedServer();
       const source = await server.getAccount(from);
       return new TransactionBuilder(new Account(from, source.sequenceNumber()), {
-        fee: BASE_FEE,
+        fee: SOROBAN_INCLUSION_FEE,
         networkPassphrase: NETWORK.passphrase,
       })
         .addOperation(
@@ -94,6 +94,7 @@ const NOTHING_SENT: ReadonlySet<string> = new Set<string>([
   'wrong-network',
   'account-mismatch',
   'unavailable',
+  'expired',
 ]);
 
 export function tipMayHaveSent(outcome: TipOutcome): boolean {

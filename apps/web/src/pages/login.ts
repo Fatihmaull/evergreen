@@ -53,7 +53,8 @@ import {
   setCodeFormVisible,
   unlinkOutcomeHtml,
 } from '../lib/login-view';
-import { NETWORK } from '../lib/network';
+import { networkChoice } from '../lib/network';
+import type { NetworkName } from '../../../../packages/shared-types/src/index';
 import { createWallet, isWalletFailure, type WalletFailure } from '../lib/wallet';
 import { freighterPort } from '../lib/wallet-freighter';
 import type { WatchItem } from '../lib/watchlist-view';
@@ -64,6 +65,8 @@ const $ = <T extends HTMLElement>(id: string): T => document.getElementById(id) 
 let me: Me | undefined;
 let pendingEmail: string | undefined;
 let connected: string | undefined;
+/** The network the wallet reported at connect; the link challenge is issued for it. */
+let connectedNetwork: NetworkName | undefined;
 /** Cancels the running "too many codes" countdown. Set only while the button is locked by one. */
 let cancelCooldown: (() => void) | undefined;
 
@@ -81,7 +84,7 @@ function nextPath(): string | undefined {
 
 const STEPS = {
   1: {
-    eyebrow: 'Stellar testnet',
+    eyebrow: 'Stellar testnet and mainnet',
     sub: 'Your email is your account. Use the same address to sign in or to start one.',
   },
   2: { eyebrow: 'Check your email', sub: '' },
@@ -340,7 +343,7 @@ function walletSentence(f: WalletFailure): string {
     case 'not-connected':
       return 'Varial did not share an account with this page. It may be locked or not yet allowed; this page cannot tell which.';
     case 'wrong-network':
-      return `Varial is on a different network (it reports “${esc(f.reported)}”). Switch it to testnet.`;
+      return `Varial is on a different network (it reports “${esc(f.reported)}”). Switch it to testnet or mainnet.`;
     case 'account-mismatch':
       return `Varial's active account is <span class="mono">${esc(short(f.reported))}</span>, not <span class="mono">${esc(short(f.expected))}</span>. Switch account, or connect again.`;
     case 'rejected':
@@ -352,7 +355,21 @@ function walletSentence(f: WalletFailure): string {
   }
 }
 
-const wallet = createWallet(freighterPort());
+const port = freighterPort();
+const wallet = createWallet(port);
+
+/**
+ * Testnet or mainnet, from the passphrase the wallet reports. A link proves who
+ * holds the key, and the key is the same on both, so either works and the user
+ * is never asked to switch (fatih, 25 Dec 2026). Anything else (Futurenet, a
+ * local network) has no answer here.
+ */
+function linkableNetwork(passphrase: string): NetworkName | undefined {
+  for (const name of ['testnet', 'mainnet'] as const) {
+    if (networkChoice(name).passphrase === passphrase) return name;
+  }
+  return undefined;
+}
 
 async function connectWallet(): Promise<void> {
   const out = $('wallet-result');
@@ -361,20 +378,26 @@ async function connectWallet(): Promise<void> {
     out.innerHTML = note(walletSentence(r));
     return;
   }
-  const network = await wallet.assertTestnet();
-  if (network !== true) {
-    out.innerHTML = note(walletSentence(network));
+  const reported = await wallet.reportedNetwork();
+  if (isWalletFailure(reported)) {
+    out.innerHTML = note(walletSentence(reported));
+    return;
+  }
+  const name = linkableNetwork(reported.passphrase);
+  if (name === undefined) {
+    out.innerHTML = note(walletSentence({ kind: 'wrong-network', reported: reported.passphrase }));
     return;
   }
   connected = r.account;
+  connectedNetwork = name;
   out.innerHTML = note(
-    `Connected: <span class="mono">${esc(r.account)}</span>, on testnet. Not linked yet: linking needs you to be signed in, and a signature.`,
+    `Connected: <span class="mono">${esc(r.account)}</span>, on ${name}. Not linked yet: linking needs you to be signed in, and a signature.`,
   );
 }
 
 async function linkWallet(): Promise<void> {
   const out = $('wallet-result');
-  if (!connected) {
+  if (!connected || !connectedNetwork) {
     out.innerHTML = note('Connect Varial first.');
     return;
   }
@@ -382,7 +405,8 @@ async function linkWallet(): Promise<void> {
     out.innerHTML = note('Sign in with your email first: a wallet is linked to an account.');
     return;
   }
-  const challenge = await requestChallenge(connected, me.csrfToken);
+  const net = networkChoice(connectedNetwork);
+  const challenge = await requestChallenge(connected, me.csrfToken, undefined, net.name);
   if (challenge.kind === 'signed-out') {
     signedOut();
     out.innerHTML = note('Your session ended. Sign in again, then link.');
@@ -393,13 +417,15 @@ async function linkWallet(): Promise<void> {
     return;
   }
   const { challengeXdr, networkPassphrase } = challenge.challenge;
-  if (networkPassphrase !== NETWORK.passphrase) {
+  if (networkPassphrase !== net.passphrase) {
     out.innerHTML = note(
       'The service issued a challenge for a different network than this site reads. Nothing was signed.',
     );
     return;
   }
-  const signed = await wallet.signTransaction(challengeXdr, {
+  // Signs on the network the wallet was on at connect, and still checks that it
+  // is: a switch in between says so instead of signing for the other network.
+  const signed = await createWallet(port, { network: net }).signTransaction(challengeXdr, {
     networkPassphrase,
     address: connected,
   });

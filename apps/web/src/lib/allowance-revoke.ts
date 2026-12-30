@@ -35,6 +35,7 @@ const NOTHING_SENT: ReadonlySet<string> = new Set<string>([
   'wrong-network',
   'account-mismatch',
   'unavailable',
+  'expired',
 ]);
 
 export function mayHaveSent(outcome: RevokeOutcome): boolean {
@@ -50,6 +51,8 @@ export interface RevokerDeps {
   /** Test seam for `signAndSubmit`'s chain; the site always uses the real one. */
   moneyChain?: ChainPort;
   sleep?: (ms: number) => Promise<void>;
+  /** Called with the hash once the network has accepted the revoke. */
+  onSent?: (hash: string) => void;
 }
 
 export interface Revoker {
@@ -61,7 +64,7 @@ export interface Revoker {
 }
 
 export function createRevoker(deps: RevokerDeps): Revoker {
-  const { wallet, allowanceChain, moneyChain, sleep, net } = deps;
+  const { wallet, allowanceChain, moneyChain, sleep, net, onSent } = deps;
   const spender = spenderFrom(deps);
   let busy = false;
   let locked = false;
@@ -90,6 +93,7 @@ export function createRevoker(deps: RevokerDeps): Revoker {
           ...(net ? { net } : {}),
           ...(moneyChain ? { chain: moneyChain } : {}),
           ...(sleep ? { sleep } : {}),
+          ...(onSent ? { onSent } : {}),
         });
         if (mayHaveSent(outcome)) locked = true;
         return outcome;

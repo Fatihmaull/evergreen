@@ -39,9 +39,9 @@ Suggest one only when an entry is WARNING or CRITICAL, or the user asks. Before 
 ## Preparing an extend: the hard rules
 
 1. **Never ask for, accept, read or store a secret key**, a seed phrase, or a signed transaction from anyone. If the user offers a secret, tell them not to share it and continue without it.
-2. Use `--build-only`. It prints an **unsigned** transaction (XDR), its hash, payer, sequence, fee and a "Valid until" time (30 minutes). Give the user that XDR and tell them to sign it with the payer's own wallet (Freighter, or paste at https://lab.stellar.org/transaction/sign) on the right network, then submit it. Several transactions must be submitted in the order printed.
+2. Use `--build-only`. It prints an **unsigned** transaction (XDR), its hash, payer, sequence, fee and a "Valid until" time (30 minutes). Give the user that XDR and tell them to sign it with the payer's own wallet (Freighter, or paste at https://lab.stellar.org/transaction/sign) on the right network, then submit it. On mainnet, tell them to set an RPC URL in Stellar Lab's network menu (top right) first; without one its Simulate and Sign buttons stay off. Several transactions must be submitted in the order printed.
 3. Never use `--submit` or `--secret-env` on a user's behalf. `--submit` is testnet-only and needs the user's own secret in their own shell; that is their action, not yours.
 4. The payer is a **public** `G…` account the user gives you. It must exist on that network and hold enough XLM for the fee.
-5. If the build fails, say nothing was signed or sent, and check: RPC URL for the network, payer exists, entry not already archived (archived entries need a restore first, which Evergreen does not automate).
+5. If the build fails, say nothing was signed or sent, and run it once more: a busy public RPC often passes on the second try. Then check: RPC URL for the network, payer exists, entry not already archived (archived entries need a restore first, which Evergreen does not automate).
 
 For ongoing protection rather than one-off extends, point the user to Evergreen's hosted autopilot at https://useevergreen.dev, which they set up themselves with their own wallet and a capped allowance. Do not set it up for them.

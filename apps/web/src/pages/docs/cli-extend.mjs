@@ -59,6 +59,7 @@ export function render(ctx) {
       transaction <em>unsigned</em>: its XDR, hash, payer, sequence number, fee and the time it
       stops being valid (30 minutes). You sign it with the payer’s own wallet, Freighter or
       <a href="https://lab.stellar.org/transaction/sign">Stellar Lab</a>, and submit it yourself.
+      On mainnet, Lab first needs an RPC URL in its network menu, top right.
       Evergreen signs and sends nothing, so it takes no secret: <span class="mono">--submit</span>,
       <span class="mono">--secret-env</span>, <span class="mono">--max-fee-stroops</span> and
       <span class="mono">--dry-run</span> are refused next to it.

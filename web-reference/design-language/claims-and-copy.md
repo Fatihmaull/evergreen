@@ -29,7 +29,7 @@ named by their registered task IDs in `BACKLOG.md` § Phase 2 (`PH2-…`).
 
 | Never | Why | Lifts when |
 |---|---|---|
-| Any **mainnet** reference, path or promise | Testnet only. The config compares the network passphrase rather than trusting a label | Mainnet **read-only scan** may be named once it ships (`PH2-E1-03`). Mainnet writes, extends and autopilot: not until DoD-2 is met (`PH2-E5-02`) and the mainnet launch ships (`PH2-E5-04`) |
+| Any **mainnet** promise beyond what production has shown | Name mainnet only for what has run there: read-only scans, the Watchtower, `extend --build-only`, and the hosted autopilot within the custody statement's caps (first production mainnet extend 26 Dec 2026, `PH2-E5-04`) | Anything larger (higher caps, other wallets, paid RPC) waits until it runs in production |
 | A **protocol version number** | This project does not publish one. The design export said "Testnet v21"; it was removed | Never |
 | **Wallet connect**, sign-in, accounts, or a disabled control standing in for one of them or for any other **unbuilt** feature | Cut deliberately as the next scope's headline. A disabled control for a feature that does not exist is a promise with a date on it | Login and wallet linking ship (`PH2-E3-01`). **A disabled control is allowed when its feature is built but not configured, and the reason is shown next to it** (Fatih, K28, 2026-11-05). The example is `/allowance/` "Revoke allowance" (#567): the revoke is built, the button stays disabled until the engine's spender address is published, and the page prints that reason beneath it (`SPENDER_UNSET_TEXT`, `apps/web/src/lib/allowance-view.ts`). A control for an unbuilt feature never appears |
 | "**Non-custodial**", "zero-privilege", "no keys" | False. The engine holds a funded testnet payer. A "Zero-Privilege Node · No Keys" panel was removed from the export for exactly this | Only in the words of the **public custody statement Fatih approves** (`PH2-E4-06`), quoted, not paraphrased. The allowance design is "allowance, not custody" in the plan; that phrase is not copy until then |
@@ -77,8 +77,10 @@ These are load-bearing and should be quoted rather than paraphrased:
 
 ## Obligatory
 
-The footer states on every page: **"Testnet only."** Any deliverable that
-shows the product should be able to say the same without qualification. On a
+The footer states on every page: **"Testnet and mainnet."** (until 2026-12-26 it said
+"Testnet only."; changed after the first production mainnet extend that moved TTL,
+job 85bb98ad, 26 Dec 2026). Mainnet amounts and caps are stated only as the
+[custody statement](https://useevergreen.dev/docs/custody/) states them. On a
 canvas it is the label line "Stellar testnet" ([`formats.md`](formats.md)).
 
 **No surface says the site never signs** (Fatih, 2026-10-22). "Read-only: these

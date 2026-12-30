@@ -377,6 +377,11 @@ async function walletChallenge(request: Request, deps: AuthDeps): Promise<Respon
   if (typeof account !== 'string' || !StrKey.isValidEd25519PublicKey(account)) {
     return authError(400, 'CHALLENGE_INVALID', 'account must be a G… address.');
   }
+  // The network the wallet is on. Absent means testnet, as before.
+  const network = body?.['network'] ?? 'testnet';
+  if (network !== 'testnet' && network !== 'mainnet') {
+    return authError(400, 'CHALLENGE_INVALID', 'network must be testnet or mainnet.');
+  }
   const now = deps.now();
   const issued = await issueWalletChallenge({
     serverKeypair: deps.challengeKeypair,
@@ -386,6 +391,7 @@ async function walletChallenge(request: Request, deps: AuthDeps): Promise<Respon
     sessionTokenHash: authed.row.tokenHash,
     now,
     store: deps.store.challenges,
+    network,
   });
   return jsonResponse(200, {
     challengeXdr: issued.challengeXdr,

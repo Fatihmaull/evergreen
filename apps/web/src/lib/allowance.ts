@@ -30,7 +30,6 @@ import {
   Account,
   Address,
   Asset,
-  BASE_FEE,
   Contract,
   TransactionBuilder,
   nativeToScVal,
@@ -38,6 +37,7 @@ import {
   xdr,
 } from '@stellar/stellar-sdk';
 import { verifiedServer } from './evergreen';
+import { SOROBAN_INCLUSION_FEE } from './fees';
 import type { NetworkChoice } from '../../../../packages/core/src/index';
 import { NETWORK } from './network';
 
@@ -283,7 +283,7 @@ export function rpcAllowanceChain(net: NetworkChoice = NETWORK): AllowanceChain 
       const server = await verifiedServer(net);
       const source = await server.getAccount(from);
       return new TransactionBuilder(new Account(from, source.sequenceNumber()), {
-        fee: BASE_FEE,
+        fee: SOROBAN_INCLUSION_FEE,
         networkPassphrase: net.passphrase,
       })
         .addOperation(
@@ -304,7 +304,7 @@ export function rpcAllowanceChain(net: NetworkChoice = NETWORK): AllowanceChain 
       const server = await verifiedServer(net);
       const source = await server.getAccount(from);
       return new TransactionBuilder(new Account(from, source.sequenceNumber()), {
-        fee: BASE_FEE,
+        fee: SOROBAN_INCLUSION_FEE,
         networkPassphrase: net.passphrase,
       })
         .addOperation(

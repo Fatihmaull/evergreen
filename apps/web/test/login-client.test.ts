@@ -245,7 +245,10 @@ describe('wallet linking (POST /wallets/challenge, POST /wallets)', () => {
     });
     expect(calls[0]!.url).toBe('/api/v1/wallets/challenge');
     expect(headers(calls[0]!)['X-Evergreen-CSRF']).toBe('tok');
-    expect(JSON.parse(calls[0]!.init!.body as string)).toEqual({ account: 'GABC' });
+    expect(JSON.parse(calls[0]!.init!.body as string)).toEqual({
+      account: 'GABC',
+      network: 'testnet',
+    });
   });
 
   test('challenge 200 missing a field is undetermined', async () => {

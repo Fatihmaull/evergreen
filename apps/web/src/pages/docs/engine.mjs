@@ -58,7 +58,8 @@ export function render() {
       nothing needing to happen. That is the failure mode this shape introduces, so it is treated
       as one: a missed run is meant to be noticed rather than silently absorbed. A heartbeat check
       now alerts the team if the scheduler stops running for about 45 minutes. A single missed
-      run is still not alerted on, and alerts to users are not switched on yet.
+      run is still not alerted on. Users are emailed when autopilot is refused and on every Extend
+      now; the email for an entry nearing expiry is not sent yet.
     </p>
   `;
 }

@@ -280,7 +280,7 @@ export function render(ctx) {
         <div class="hcopy"><h1>Your contract expires. You just don't know when.</h1>
           <p class="sub">Soroban state runs on a timer measured in ledgers, about five seconds each, and nothing tells you it is running out.</p>
           <div class="cta"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a>${install}</div>
-          ${checks(['No key and no account to scan', 'Stellar testnet', 'Public on GitHub under MIT'])}
+          ${checks(['No key and no account to scan', 'Testnet and mainnet', 'Public on GitHub under MIT'])}
         </div>
         <div class="shot"><div class="glass"><div class="photo" style="background-image:url(${IMG}/stock-office.jpg)">
           <div class="app"><img src="${IMG}/hero-real.jpg" alt="The Evergreen dashboard overview: the contract that ends first, autopilot on, allowance left, and recent autopilot extends" /></div>
@@ -314,7 +314,7 @@ export function render(ctx) {
     {
       img: 'contracts.jpg',
       title: 'Watch',
-      body: 'Each entry you <a href="/docs/engine/config/">configure</a> is read against two thresholds: seven days for a warning, one day to act. Email alerts for those thresholds are written but not switched on yet.',
+      body: 'Each entry you <a href="/docs/engine/config/">configure</a> is read against two thresholds: seven days for a warning, one day to act. Email alerts go out today when autopilot is refused and on every Extend now; the email for those thresholds is written but not sent yet.',
       label: 'Watchlist',
       href: signInFirst('/dashboard/contracts/'),
     },
@@ -513,7 +513,7 @@ export function render(ctx) {
       </section>`;
 
   const closing = `<section class="ctab"><h2>Ready to see what expires first in your Soroban contracts?</h2>
-        <p class="lede">Open the dashboard, run the CLI against any contract, or read the evidence we recorded doing it. Stellar testnet. You need no key and no account to scan; an account is optional, and <a href="/docs/account/">what it does today</a> is written down.</p>
+        <p class="lede">Open the dashboard, run the CLI against any contract, or read the evidence we recorded doing it. Testnet and mainnet. You need no key and no account to scan; an account is optional, and <a href="/docs/account/">what it does today</a> is written down.</p>
         <div class="cmd"><span>$ <code>${esc(command)}</code></span><button type="button" data-copy="${esc(command)}" hidden>Copy</button></div>
         <div class="row"><a class="btn p" href="${signInFirst()}">Open dashboard <span aria-hidden="true">→</span></a><a class="btn s" href="${GITHUB}">View on GitHub</a></div>
       </section></div>`;
@@ -563,8 +563,8 @@ export function render(ctx) {
     thesis,
     how,
     watch,
-    agents,
     capture,
+    agents,
     four,
     cases,
     xwall,
