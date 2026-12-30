@@ -25,8 +25,8 @@ importers:
         specifier: 10.0.1
         version: 10.0.1(eslint@10.17.0(supports-color@7.2.0))
       '@stellar/freighter-api':
-        specifier: 6.0.1
-        version: 6.0.1
+        specifier: 6.0.2
+        version: 6.0.2
       '@stellar/stellar-sdk':
         specifier: 17.5.0
         version: 17.5.0(debug@4.4.3(supports-color@7.2.0))(supports-color@7.2.0)
@@ -623,8 +623,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@stellar/freighter-api@6.0.1':
-    resolution: {integrity: sha512-eqwakEqSg+zoLuPpSbKyrX0pG8DQFzL/J5GtbfuMCmJI+h+oiC9pQ5C6QLc80xopZQKdGt8dUAFCmDMNdAG95w==}
+  '@stellar/freighter-api@6.0.2':
+    resolution: {integrity: sha512-J/jOPuwbcfXOJJ0djxzC2+lW06nB7rBXJ1AvwQX+83ohqsSE5q64rbdqe/qzA+teKD7mDNkeaAc6OwR5TSZTlg==}
     deprecated: '@stellar/freighter-api is deprecated. Use @stellar/varial-sdk for new features. Bug fixes continue for now.'
 
   '@stellar/js-xdr@5.0.0':
@@ -1994,7 +1994,7 @@ snapshots:
   '@rollup/rollup-win32-x64-msvc@4.63.1':
     optional: true
 
-  '@stellar/freighter-api@6.0.1':
+  '@stellar/freighter-api@6.0.2':
     dependencies:
       buffer: 6.0.3
       semver: 7.7.1
